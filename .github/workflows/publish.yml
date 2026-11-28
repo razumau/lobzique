@@ -1,0 +1,115 @@
+name: Publish
+
+on:
+  # Instead of running CI twice, we start publishing when it passes.
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+
+jobs:
+  version:
+    # workflow_run's branch filter matches a fork's pull request from a branch
+    # named main, so the event has to be push too.
+    if: >-
+      github.repository == 'razumau/lobzique' && (
+        (github.event_name == 'workflow_run' &&
+          github.event.workflow_run.event == 'push' &&
+          github.event.workflow_run.conclusion == 'success') ||
+        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      sha: ${{ steps.version.outputs.sha }}
+      version: ${{ steps.version.outputs.version }}
+      released: ${{ steps.version.outputs.released }}
+    env:
+      # github.sha of a workflow_run is main's head, which may be newer than the commit CI passed on.
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SHA }}
+          persist-credentials: false
+      - name: Check CI passed on this commit
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          state=$(gh run list --workflow ci.yml --commit "$SHA" --event push --limit 1 \
+            --json status,conclusion --jq '.[0] | .conclusion // .status // empty')
+          if [ "$state" != success ]; then
+            echo "::error::CI on $SHA: ${state:-no run}"
+            exit 1
+          fi
+      - id: version
+        run: |
+          version=$(ruby -e 'puts Gem::Specification.load("lobzique.gemspec").version')
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then
+            echo "v$version is tagged already, nothing to publish"
+            echo "released=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "released=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  gems:
+    needs: version
+    if: needs.version.outputs.released == 'false'
+    uses: ./.github/workflows/gems.yml
+    with:
+      ref: ${{ needs.version.outputs.sha }}
+    permissions:
+      contents: read
+      packages: write
+
+  push:
+    name: Push to RubyGems.org
+    needs: [version, gems]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    env:
+      SHA: ${{ needs.version.outputs.sha }}
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: "{source-gem,cross-gem-*}"
+          path: pkg
+          merge-multiple: true
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ruby
+          rubygems: 4.1.1
+      - uses: rubygems/configure-rubygems-credentials@c6ca7f4bac0e29c9bde8eeae0a0a986b27efa05f # v2.2.0
+        with:
+          owner: "182437"
+      - name: Push the gems
+        shell: ruby {0}
+        run: |
+          require "rubygems/package"
+          version = ENV.fetch("VERSION")
+          gems = Dir["pkg/*.gem"].map { [_1, Gem::Package.new(_1).spec] }
+          abort "No source gem for #{version}" unless gems.any? { |_, spec| spec.platform == Gem::Platform::RUBY }
+          other = gems.reject { |_, spec| spec.version.to_s == version }
+          abort "Not version #{version}: #{other.map(&:first).join(", ")}" if other.any?
+          # The source gem last, so an install meanwhile does not compile it
+          gems.sort_by { |_, spec| (spec.platform == Gem::Platform::RUBY) ? 1 : 0 }.each do |path, _|
+            system("gem", "push", path, exception: true)
+          end
+      - name: Tag the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/v$VERSION" -f sha="$SHA"

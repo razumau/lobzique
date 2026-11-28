@@ -3,7 +3,7 @@
 # Adapted from Nokogiri 1.19.7, lib/nokogiri.rb (MIT, see LICENSE-NOKOGIRI.md).
 # The extension defines the native classes first. These files reopen them.
 
-require "lobzique/lobzique"
+require_relative "lobzique/extension"
 
 require_relative "lobzique/version"
 require_relative "lobzique/class_resolver"

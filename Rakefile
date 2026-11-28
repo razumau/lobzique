@@ -29,6 +29,7 @@ GEMSPEC = Gem::Specification.load("lobzique.gemspec")
 
 extension = RbSys::ExtensionTask.new("lobzique", GEMSPEC) do |ext|
   ext.lib_dir = "lib/lobzique"
+  ext.content_addressable = ENV.key?("RUBY_TARGET")
 end
 
 # The default CLEAN globs **/*~ and **/*.bak match upstream files that are data.

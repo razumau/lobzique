@@ -4,8 +4,8 @@ on:
   push:
     branches:
       - main
+    # Builds the gems without publishing them
     tags:
-      - "v*"
       - "cross-gem/*"
 
   pull_request:
@@ -167,62 +167,10 @@ jobs:
     with:
       seconds: 60
 
-  ci-data:
-    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    outputs:
-      result: ${{ steps.fetch.outputs.result }}
-    steps:
-      - uses: oxidize-rb/actions/fetch-ci-data@v1
-        id: fetch
-        with:
-          supported-ruby-platforms: |
-            exclude: ["arm-linux", "x64-mingw32"]
-          stable-ruby-versions: |
-            exclude: ["head"]
-
-  source-gem:
-    name: Build source gem
+  gems:
     if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
     needs: [lint, test, gc-stress]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: ruby/setup-ruby@v1
-      # Not `rake build`: it compiles the extension first, which a source gem
-      # does not ship.
-      - name: Build gem
-        run: gem build lobzique.gemspec
-      - uses: actions/upload-artifact@v7
-        with:
-          name: source-gem
-          path: "*.gem"
-
-  cross-gem:
-    name: Compile native gem for ${{ matrix.platform }}
-    needs: [ci-data, lint, test, gc-stress]
-    runs-on: ubuntu-latest
+    uses: ./.github/workflows/gems.yml
     permissions:
       contents: read
       packages: write
-    strategy:
-      matrix:
-        platform: ${{ fromJSON(needs.ci-data.outputs.result).supported-ruby-platforms }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: ruby/setup-ruby@v1
-        with:
-          bundler-cache: true
-      - uses: oxidize-rb/actions/cross-gem@v1
-        id: cross-gem
-        with:
-          platform: ${{ matrix.platform }}
-          ruby-versions: ${{ join(fromJSON(needs.ci-data.outputs.result).stable-ruby-versions, ',') }}
-      - uses: actions/upload-artifact@v7
-        with:
-          name: cross-gem-${{ matrix.platform }}
-          path: ${{ steps.cross-gem.outputs.gem-path }}

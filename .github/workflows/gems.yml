@@ -1,0 +1,103 @@
+name: Build gems
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit to build, by default the one that triggered the caller
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  ci-data:
+    runs-on: ubuntu-latest
+    outputs:
+      result: ${{ steps.fetch.outputs.result }}
+    steps:
+      - uses: oxidize-rb/actions/fetch-ci-data@v1
+        id: fetch
+        with:
+          supported-ruby-platforms: |
+            exclude: ["arm-linux", "x64-mingw32"]
+          stable-ruby-versions: |
+            exclude: ["head"]
+
+  source-gem:
+    name: Build source gem
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: ruby/setup-ruby@v1
+      - name: Build gem
+        run: gem build lobzique.gemspec
+      - uses: actions/upload-artifact@v7
+        with:
+          name: source-gem
+          path: "*.gem"
+
+  cross-gem:
+    name: Compile native gem for ${{ matrix.platform }}
+    needs: ci-data
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        platform: ${{ fromJSON(needs.ci-data.outputs.result).supported-ruby-platforms }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: ruby/setup-ruby@v1
+        with:
+          bundler-cache: true
+      - uses: oxidize-rb/actions/cross-gem@v1
+        id: cross-gem
+        with:
+          platform: ${{ matrix.platform }}
+          ruby-versions: ${{ join(fromJSON(needs.ci-data.outputs.result).stable-ruby-versions, ',') }}
+          pre-script: gem update --system 4.1.1 --no-document
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cross-gem-${{ matrix.platform }}
+          path: pkg/*.gem
+          if-no-files-found: error
+
+  native-gem:
+    name: Install native gems on Ruby ${{ matrix.ruby }}
+    needs: [ci-data, cross-gem]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby: ${{ fromJSON(needs.ci-data.outputs.result).stable-ruby-versions }}
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: cross-gem-x86_64-linux
+          path: pkg
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.ruby }}
+          rubygems: 4.1.1
+      # Each loads its binary from lib/lobzique/<abi>/ (lib/lobzique/extension.rb).
+      - name: Install the multi-ABI gem and this Ruby's content-addressable gem
+        shell: ruby {0}
+        run: |
+          require "rubygems/package"
+          gems = Dir["pkg/*.gem"].to_h { [Gem::Package.new(_1).spec.ruby_abi, _1] }
+          check = 'require "lobzique"; abort unless Lobzique::HTML5("<p>ok").at_css("p").text == "ok"'
+          [gems.fetch(nil), gems.fetch(RUBY_VERSION[/\A\d+\.\d+/])].each do |path|
+            puts "== #{path}"
+            system("gem", "install", "--local", "--no-document", path, exception: true)
+            system(Gem.ruby, "-e", check, exception: true)
+            system("gem", "uninstall", "lobzique", "--all", "--executables", exception: true)
+          end
