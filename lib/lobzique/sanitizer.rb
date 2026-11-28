@@ -12,6 +12,7 @@
 
 require "lobzique"
 require "loofah"
+require "action_view/helpers" if defined?(ActionView) && ActionView.autoload?(:Helpers)
 require "rails-html-sanitizer"
 
 module Lobzique
