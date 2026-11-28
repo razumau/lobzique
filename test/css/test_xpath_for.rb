@@ -110,12 +110,21 @@ class TestXPathForLobzique < Minitest::Test
   # the core refuses with a CSS::SyntaxError
   NOKOGIRI_ERRORS = [Nokogiri::CSS::SyntaxError, Racc::ParseError, NoMethodError, ArgumentError].freeze
 
-  def selectors
-    cases = []
-    Differential::Corpus.each_wpt_selector { cases << _1 }
-    Differential::Corpus.each_nokogiri_selector { cases << _1 }
-    cases.flat_map(&:selectors).uniq
+  SELECTOR_CORPORA = {
+    "wpt-selectors/ParentNode-querySelector-All-content.html" => :each_wpt_selector,
+    "nokogiri/files/tlm.html" => :each_nokogiri_selector
+  }.freeze
+
+  # Read once per process: each_nokogiri_selector runs Ripper
+  def self.selectors_by_document
+    @selectors_by_document ||= SELECTOR_CORPORA.transform_values do |corpus|
+      Differential::Corpus.to_enum(corpus).map { _1.selectors.first }
+    end
   end
+
+  def selectors_by_document = unstressed { self.class.selectors_by_document }
+
+  def selectors = selectors_by_document.values.flatten.uniq
 
   def translate(mod, selector, configuration)
     mod::CSS.xpath_for(selector, visitor: mod::CSS::XPathVisitor.new(**configuration), cache: false)
@@ -129,8 +138,8 @@ class TestXPathForLobzique < Minitest::Test
     translated = 0
     CONFIGURATIONS.each do |configuration|
       selectors.each do |selector|
-        expected = translate(Nokogiri, selector, configuration)
-        assert_equal expected, translate(Lobzique, selector, configuration), "#{selector.inspect} with #{configuration}"
+        expected = unstressed { translate(Nokogiri, selector, configuration) }
+        assert_equal expected, translate(Lobzique, selector, configuration), -> { "#{selector.inspect} with #{configuration}" }
         translated += 1 unless expected == :error
       end
     end
@@ -139,15 +148,11 @@ class TestXPathForLobzique < Minitest::Test
 
   # The strings mean what the compiled selector means
   def test_translations_find_what_css_finds
-    {
-      "wpt-selectors/ParentNode-querySelector-All-content.html" => :each_wpt_selector,
-      "nokogiri/files/tlm.html" => :each_nokogiri_selector
-    }.each do |file, corpus|
+    selectors_by_document.each do |file, selectors|
       doc = Lobzique::HTML5::Document.parse(File.binread(File.join(Differential::Corpus::FIXTURES, file)))
       visitor = Lobzique::CSS::XPathVisitor.new(builtins: :always, doctype: :html5)
       compared = 0
-      Differential::Corpus.public_send(corpus) do |kase|
-        selector = kase.selectors.first
+      selectors.each do |selector|
         found = [
           -> { doc.css(selector) },
           -> { doc.xpath(Lobzique::CSS.xpath_for(selector, visitor: visitor).join("|")) }

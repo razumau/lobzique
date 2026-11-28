@@ -18,6 +18,17 @@ end
 
 Minitest::Test.include(DeprecationWarnings)
 
+module GCStressExemption
+  def unstressed
+    stress, GC.stress = GC.stress, false
+    yield
+  ensure
+    GC.stress = stress
+  end
+end
+
+Minitest::Test.include(GCStressExemption)
+
 if ENV["LOBZIQUE_GC_STRESS"]
   # Collect garbage on every allocation while a test runs, so a Ruby object
   # that Rust holds without marking gets freed while it is still in use.
