@@ -64,7 +64,8 @@ jobs:
         with:
           platform: ${{ matrix.platform }}
           ruby-versions: ${{ join(fromJSON(needs.ci-data.outputs.result).stable-ruby-versions, ',') }}
-          pre-script: gem update --system 4.1.1 --no-document
+          # The container's user can't overwrite the image's RubyGems files. sudo resets PATH, which drops rbenv's shims.
+          pre-script: sudo "$(rbenv which gem)" update --system 4.1.1 --no-document
       - uses: actions/upload-artifact@v7
         with:
           name: cross-gem-${{ matrix.platform }}
