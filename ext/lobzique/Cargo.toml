@@ -11,7 +11,7 @@ crate-type = ["cdylib"]
 
 [dependencies]
 lobzique-core = { path = "../../crates/lobzique-core" }
-magnus = { version = "0.8.2", features = ["rb-sys"] }
+magnus = { version = "0.9.4", features = ["rb-sys"] }
 rb-sys = { version = "0.9", features = ["stable-api-compiled-fallback"] }
 
 [features]
