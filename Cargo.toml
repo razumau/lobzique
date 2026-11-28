@@ -5,7 +5,6 @@
 members = ["./crates/lobzique-core", "./ext/lobzique"]
 resolver = "2"
 
-[profile.release]
-# Keep debug symbols in the release build, so that the final binary is easy
-# to debug.
-debug = true
+# The release profile keeps Cargo's default of no debug info, which also strips
+# std's DWARF; the symbol table stays for backtraces. With debug = true, DWARF
+# was ~90% of each Linux and mingw binary (a 30 MB gem instead of ~3 MB).
