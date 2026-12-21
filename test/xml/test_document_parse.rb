@@ -214,6 +214,14 @@ module XMLParseContract
     assert_equal %(<a><p xmlns:svg="http://www.w3.org/2000/svg">x<svg:svg/></p></a>), doc.root.to_xml(save_with: 0)
   end
 
+  def test_html_nodes_with_empty_names_in_an_xml_document
+    svg = root::HTML5("<svg></svg>").at_css("svg")
+    svg.name = ""
+    copy = root.XML("<r/>").root.add_child(svg)
+    assert_equal ["", "svg"], [copy.name, copy.namespace.prefix]
+    assert_equal '<svg: xmlns:svg="http://www.w3.org/2000/svg"/>', copy.to_xml
+  end
+
   def test_subclasses
     subclass = Class.new(root::XML::Document)
     assert_instance_of subclass, subclass.parse("<a/>")
