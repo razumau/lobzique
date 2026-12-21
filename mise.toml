@@ -109,3 +109,11 @@ run = "bundle exec rake progress:missing"
 [tasks."fixtures:verify"]
 description = "Check test/fixtures against MANIFEST.json, offline"
 run = "script/fetch_fixtures --verify"
+
+[tasks.clean]
+description = "Delete builds, test app checkouts and logs; lists them and asks first (--all, --dry-run, see script/clean)"
+usage = '''
+arg "[args]..." help="Passed to script/clean, e.g. --dry-run, or group names" var=#true
+'''
+run = "script/clean {{usage.args | default(value=[]) | join(sep=' ')}}"
+raw = true

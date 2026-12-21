@@ -1,0 +1,132 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Deletes builds, checkouts and logs that the repo's scripts can make again.
+# Lists what goes, with sizes, and asks first.
+#
+#   script/clean                   the default groups
+#   script/clean builds logs       only these groups
+#   script/clean --all             the default groups and the optional ones
+#   script/clean --dry-run         only list
+#   script/clean --yes             do not ask
+#
+# Git-tracked files are never deleted. From inventory/raw, the inputs
+# of aggregate.rb (traces, scans, rank, lockfiles) always stay.
+
+require "fileutils"
+require "find"
+require "open3"
+require "optparse"
+
+ROOT = File.expand_path("..", __dir__)
+
+Group = Struct.new(:about, :globs, :optional)
+GROUPS = {
+  "builds" => Group.new("Cargo and rake-compiler output, packaged gems",
+    %w[target fuzz/target pkg tmp/rb-sys-dock tmp/*-{darwin,linux}* mkmf.log ext/**/mkmf.log]),
+  "checkouts" => Group.new("test apps, Rails and gems of measure:*, with their bundles",
+    %w[tmp/{apps,html4,rails}/{src,bundle}]),
+  "logs" => Group.new("logs and results of measure:* and of the inventory suites",
+    %w[tmp/{apps,html4,rails}/out tmp/rails/*.txt inventory/raw/logs logs_ci]),
+  "junk" => Group.new(".DS_Store files", []),
+  "inventory" => Group.new("inventory checkouts, bundles and packages (setup.rb and fetch_gems get them again)",
+    %w[inventory/raw/{src,bundle,gems,unpacked}], true),
+  "crawl" => Group.new("Common Crawl sample (mise run crawl:fetch gets it again)", %w[tmp/crawl], true),
+  "fuzz" => Group.new("fuzz corpus and crash inputs; these can't be downloaded again",
+    %w[fuzz/corpus fuzz/artifacts], true)
+}.freeze
+
+# Large or third-party trees, not searched for .DS_Store.
+SKIP = %w[.git target fuzz/target fuzz/corpus inventory/raw test/fixtures
+  tmp/apps/src tmp/apps/bundle tmp/html4/src tmp/html4/bundle tmp/rails/src tmp/rails/bundle].freeze
+
+def ds_stores
+  found = []
+  Find.find(".") do |path|
+    path = path.delete_prefix("./")
+    Find.prune if SKIP.include?(path)
+    found << path if File.basename(path) == ".DS_Store"
+  end
+  found
+end
+
+def tracked?(path)
+  out, status = Open3.capture2("git", "ls-files", "-z", "--", path)
+  abort "git ls-files failed" unless status.success?
+  !out.empty?
+end
+
+def kilobytes(paths)
+  return {} if paths.empty?
+  # du exits 1 on an unreadable directory and still prints the rest.
+  out, = Open3.capture2("du", "-sk", "--", *paths)
+  out.lines(chomp: true).to_h { |line| line.split("\t", 2).then { |size, path| [path, size.to_i] } }
+end
+
+def human(kilobytes)
+  return "#{kilobytes} KB" if kilobytes < 1024
+  return format("%.0f MB", kilobytes / 1024.0) if kilobytes < 1024 * 1024
+  format("%.1f GB", kilobytes / 1024.0 / 1024)
+end
+
+options = {}
+parser = OptionParser.new do |o|
+  o.banner = "Usage: script/clean [options] [GROUP...]"
+  o.on("-a", "--all", "Optional groups too") { options[:all] = true }
+  o.on("-n", "--dry-run", "Only list") { options[:dry_run] = true }
+  o.on("-y", "--yes", "Do not ask") { options[:yes] = true }
+  o.separator "\nGroups:"
+  GROUPS.each { |name, group| o.separator format("  %-10s %s%s", name, group.about, (" [optional]" if group.optional)) }
+end
+begin
+  parser.parse!
+rescue OptionParser::ParseError => e
+  abort "#{e.message}\n\n#{parser}"
+end
+unknown = ARGV - GROUPS.keys
+abort "unknown group: #{unknown.join(", ")}\n\n#{parser}" if unknown.any?
+abort "--all and group names exclude each other" if options[:all] && ARGV.any?
+
+names = ARGV.any? ? GROUPS.keys & ARGV : GROUPS.keys.select { options[:all] || !GROUPS[_1].optional }
+
+Dir.chdir(ROOT)
+found = names.to_h do |name|
+  paths = (name == "junk") ? ds_stores : Dir.glob(GROUPS[name].globs)
+  kept, paths = paths.uniq.partition { tracked?(_1) }
+  kept.each { warn "skipping #{_1}: it has git-tracked files" }
+  [name, paths]
+end
+# A .DS_Store inside a directory that goes anyway.
+if found["junk"]
+  directories = found.except("junk").values.flatten
+  found["junk"].reject! { |path| directories.any? { path.start_with?("#{_1}/") } }
+end
+found.reject! { |_, paths| paths.empty? }
+if found.empty?
+  puts "Nothing to delete."
+  exit
+end
+
+sizes = kilobytes(found.values.flatten)
+found.each do |name, paths|
+  puts "#{name}: #{GROUPS[name].about}"
+  paths.sort_by { -sizes.fetch(_1, 0) }.each { puts format("  %8s  %s", human(sizes.fetch(_1, 0)), _1) }
+end
+puts "Total: #{human(sizes.values.sum)}"
+exit if options[:dry_run]
+
+unless options[:yes]
+  abort "Not a terminal: pass --yes to delete." unless $stdin.tty?
+  print "Delete? [y/N] "
+  abort "Nothing deleted." unless $stdin.gets.to_s.strip.match?(/\Ay(es)?\z/i)
+end
+
+failed = found.values.flatten.reject do |path|
+  FileUtils.rm_r(path, secure: true)
+  true
+rescue SystemCallError, ArgumentError => e
+  warn "#{path}: #{e.message}"
+  false
+end
+abort "Not deleted, or only in part: #{failed.join(", ")}" if failed.any?
+puts "Deleted."
