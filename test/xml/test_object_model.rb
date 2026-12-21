@@ -35,6 +35,14 @@ module ObjectModelContract
     assert_equal root::XML::Node::DOCUMENT_NODE, root::XML::Document.new.type
   end
 
+  def test_an_empty_name_keeps_the_namespace
+    svg = root::HTML5('<svg xlink:href="a"></svg>').at_css("svg")
+    href = svg.attribute_nodes.fetch(0)
+    [svg, href].each { _1.name = "" }
+    assert_equal [["", "svg"], ["", "xlink"]], [svg, href].map { [_1.name, _1.namespace.prefix] }
+    assert_equal '<svg: xlink:="a"/>', svg.to_xml
+  end
+
   def test_html_documents_start_with_a_doctype
     dtd = root::HTML5::Document.new.internal_subset
     assert_equal "html", dtd.name

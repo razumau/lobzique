@@ -48,7 +48,12 @@ fuzz_target!(|data: &[u8]| {
         let end = markup.len().min(start + usize::from(length % 32));
         &markup[start..end]
     };
-    let name = |at: u8, length: u8| String::from_utf8_lossy(bytes(at, length)).into_owned();
+    // An empty name keeps its prefix, as in Nokogiri, but `check_invariants`
+    // takes that for a badly split name.
+    let name = |at: u8, length: u8| match bytes(at, length) {
+        b"" => "x".to_owned(),
+        name => String::from_utf8_lossy(name).into_owned(),
+    };
 
     for &[kind, x, y, flags] in ops.as_chunks::<4>().0 {
         let [this, other] = &mut docs;
