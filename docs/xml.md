@@ -1,0 +1,164 @@
+# XML support
+
+A plan to replace plan.md decision 4 ("HTML first, XML users wait"). Today
+`XML::Document.parse`, `Nokogiri::XML()`, `Reader`, SAX and `Builder` are
+missing, and on the facade they raise `NotImplementedError`
+(`facade/lib/nokogiri/unsupported.rb`). So the facade works only for apps
+without XML gems, and Campfire's suite shows how thin that line is: Action
+Dispatch parses any `*xml` response with `XML::Document.parse`, so
+`assert_select` on an SVG avatar fails (`docs/app-suites.md`).
+
+## What exists
+
+- `xml/serialize.rs`: libxml2's `xmlSaveTree`, so `to_xml`, `write_xml_to`
+  and `SaveOptions` work.
+- `dom/namespace.rs`: namespaces, definitions and scopes.
+- XPath with `register_ns`, `register_variable` and prefixed node tests.
+  `Searchable` already passes `document.root.namespaces` by default.
+- The CSS visitor takes `namespaces:` and `doctype: :xml`.
+- `XML::Document.new`: elements made with `Node.new` are in no namespace.
+
+Missing: a parser, the APIs built on one (fragments in XML documents,
+`Reader`, SAX), adding namespace definitions, `Builder`, and C14N.
+
+## Decision: the spec, not libxml2
+
+On well-formed input the XML and Namespaces specs fix the tree, and libxml2
+conforms to them, so the tree matches Nokogiri's at no cost. Office files,
+SVG from tools, SAML messages and API responses are well-formed. libxml2's
+own behavior matters only at the edges, and there lobzique follows the
+spec, or a choice listed in ARCHITECTURE.md's departures where the spec has
+none:
+
+- **Errors.** A fatal error ends the parse. Nokogiri's default `RECOVER`
+  returns the tree built so far with the error in `document.errors`.
+  `STRICT` raises `XML::SyntaxError`. libxml2's guesses at broken markup
+  aren't copied; a recovery is added only for a case that real input
+  needs (malformed feeds are the likely first one).
+- **Entities.** Character references and the five predefined entities are
+  expanded, as in libxml2. Entities declared in the internal subset are
+  expanded too, as the Infoset has it, with a limit on expansion. libxml2
+  without `NOENT` keeps them as `EntityReference` nodes. External
+  entities and DTDs are never loaded, which Nokogiri's defaults (`NONET`,
+  no `DTDLOAD`) already do.
+- **`NOBLANKS`.** Whitespace-only text between elements is dropped, except
+  under `xml:space="preserve"`. libxml2 decides with a heuristic
+  (`areBlanks`) that gives the same result on data-oriented XML.
+- **Encodings.** UTF-8 and UTF-16, which the spec requires, detected from
+  the byte order mark or the XML declaration (Appendix F). Others are
+  transcoded in Ruby before the core sees them, as the HTML4 names do.
+- **Messages, line and column numbers, error codes** are lobzique's.
+  `XML::SyntaxError` and its attributes keep Nokogiri's names.
+- **Parse options.** Each option's constant exists. Those listed above
+  (`RECOVER`, `STRICT`, `NOBLANKS`, `NONET`, `NOENT`) are read; the rest are
+  ignored, and the README lists them.
+
+## Parser
+
+The core gets its own tokenizer, written to the grammar of XML 1.0, fifth
+edition, and Namespaces in XML 1.0. quick-xml checks little of
+well-formedness and returns the internal subset as raw text, so most of
+the checks would have to be written on top of it anyway. roxmltree conforms
+well, but only builds read-only trees and can't stream. A tokenizer of the
+core's own can:
+
+- take input a chunk at a time, so a long parse handles interrupts
+  (memory model, rule 4) and `Reader` and SAX can stream;
+- report the byte offset, line and column of each error;
+- check names, duplicate attributes, namespace constraints and entity
+  limits;
+- stay inside `#![forbid(unsafe_code)]`.
+
+It has three consumers:
+
+1. **The tree builder**, into the arena: `XML::Document.parse`,
+   `Nokogiri::XML()`, `XML.fragment`, and `Node#parse`/`in_context` in XML
+   documents, which parses with the context node's namespaces in scope.
+2. **`XML::Reader`**: a pull cursor over the tokenizer, with no arena.
+   `outer_xml` and `inner_xml` buffer the current node's subtree.
+3. **SAX**: the events of one chunk are collected, then delivered to the
+   Ruby handler between chunks. No arena is involved, so memory-model
+   rule 3 holds without anything new.
+
+Each is an entry point that takes untrusted input, so each gets a fuzz
+target.
+
+## Tiers
+
+The gems are those the inventory lists for each API (`inventory/summary.md`,
+the "XML gems" column).
+
+| tier | what | who needs it |
+|---|---|---|
+| 1 | the parser and tree builder; `XML.parse`, `XML()`, `XML.fragment`, `Node#parse` in XML documents; XPath and CSS in XML documents (case-sensitive names, the root's namespaces); `remove_namespaces!`; processing instruction, CDATA and DTD nodes from the parser; `Reader` | actionpack (`parsed_body` for XML responses), inline_svg, docx and roo when they read, creek, activemerchant, feedjira |
+| 2 | adding namespace definitions (`add_namespace_definition`, `namespace=`, `default_namespace=`, `create_element` with `xmlns`); `Builder` and `Builder.with`, ported from Nokogiri's Ruby | rubyXL, representable, roo's and fog's builders, the request and logout messages of SAML gems |
+| 3 | `XML::SAX::Parser`, `PushParser` and `Document` | ActiveSupport's `XmlMini` Nokogiri backends, nori, multi_xml, sax-machine, simple_xlsx_reader, fog-xml |
+| 4 | `canonicalize`: exclusive C14N 1.0, with the inclusive prefix list; then C14N 1.0 and 1.1 | signature checks in ruby-saml, saml_idp, samlr, akami, activemerchant |
+
+Tier 1 alone makes the facade work for Campfire and for apps whose only XML
+gems read documents. Each tier ends with the facade's stubs for it removed,
+`inventory/scope.yml` updated, and its gems' suites run through `measure:apps`
+or from `test/fixtures`.
+
+C14N fixes the output byte for byte, and the signer used its own
+implementation, so conforming to the spec is what counts here, not
+matching libxml2. A wrong byte makes a digest mismatch, so bugs fail
+closed.
+
+## Testing
+
+- **Parsing.** The W3C XML Conformance Test Suite (xmlconf), added to
+  `test/fixtures` through `sources.yml`: well-formed cases must parse to
+  the expected output, and not-well-formed cases must fail.
+- **Differential.** `script/differential` gets an XML mode: on the
+  well-formed xmlconf cases and Nokogiri's XML test files, the tree dump,
+  `to_xml`, and what the contract's XPath and CSS find must match
+  Nokogiri. Malformed input is compared only for "does it raise under
+  `STRICT`". The differences are listed in `known.yml`.
+- **C14N.** The test vectors of the W3C specs, plus differential runs
+  against Nokogiri on signed SAML documents and adversarial variants
+  (comments, whitespace, namespace redeclarations, wrapped signatures).
+- **Ported suites.** Nokogiri's XML tests that only use in-scope API, run on
+  both roots as the existing behavior tests are.
+- **Fuzzing.** Targets for the tree builder, `Reader`, SAX and
+  `canonicalize`, and the XML APIs in `fuzz/ruby/api.rb` with Nokogiri as
+  the oracle.
+
+## Out of scope
+
+XSLT, DTD validation, RelaxNG, XInclude, external entities, and the
+namespace axis in XPath (decision 2). `validate`, `XML.Schema` and
+`XML.RelaxNG` keep raising `NotImplementedError` on the facade.
+
+## Open question: XSD
+
+`Nokogiri::XML::Schema` is libxml2's XSD validator (`xmlschemas.c`, about
+30k lines of C), and no mature XSD validator exists in Rust. Whether to
+build one is decided after tier 4, with these facts:
+
+- **Who needs it.** samlr validates every response it parses against the
+  SAML schemas it bundles (which import xmldsig and xenc) and refuses one
+  that fails, unless the app sets `Samlr.validation_mode = :log`. ruby-saml
+  validates against its own SAML schemas. The inventory also finds
+  `validate` calls in caxlsx and docx, not yet read.
+- **Why it matters.** SAML is where libxml2 is most exposed: the XML comes
+  from the browser before login. It is also where a bug is an
+  authentication bypass. ruby-saml's bypasses of 2024–25 were parser
+  differentials between REXML and Nokogiri.
+
+The options:
+
+1. **Leave XSD out.** Apps with a SAML gem stay in seam mode: Rails' HTML
+   avoids libxml2, the SAML path keeps it.
+2. **A validator for the XSD the SAML schemas use**: sequences, choices,
+   simple types with facets, `any`/`anyAttribute` with namespace
+   constraints, imports. These schemas are fixed and fairly plain. Still
+   an XSD implementation that has to be right, perhaps 3–5k lines, tested
+   against libxml2 on the SAML schemas and on the parts of the W3C XSD
+   test suite they use.
+3. **Setting `validation_mode = :log`**, or the like, in apps. Not
+   recommended: validation is one of the defenses against malformed and
+   wrapped messages.
+
+To find out before deciding: which XSD features the SAML schemas of samlr
+and ruby-saml use, and whether a general XSD crate has appeared.
