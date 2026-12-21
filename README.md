@@ -133,6 +133,8 @@ CI runs it next to the Rust targets.
 
 `--mode action_text` reads the sanitize mode's inputs, and the markup in Action Text's tests, as `ActionText::Content` with Action Text's document classes set to Nokogiri's and then to lobzique's, and compares `to_html`, `to_trix_html` (and what saving it back stores), `to_plain_text`, the attachments, galleries and links. CI runs it next to the other modes.
 
+`--mode xml` parses the W3C XML Conformance Test Suite (`script/fetch_xmlconf` first; it isn't committed, as its licence forbids that) with `XML::Document.parse` and compares the trees, `to_xml` and what the selectors and XPaths find. `test/xml/test_conformance.rb` checks the same suite against its own expectations.
+
 Crawled pages aren't committed: `test/differential/crawl.yml` pins byte ranges of WARC files with their SHA-256, and `script/fetch_crawl` downloads them into `tmp/crawl/`. A difference found on a crawled page becomes a small case in `cases.yml`. Accepted differences go in `test/differential/known.yml` with a reason.
 
 ## License

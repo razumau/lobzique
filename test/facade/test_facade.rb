@@ -89,17 +89,20 @@ class TestFacade < Minitest::Test
     assert_equal "x", Nokogiri(html).at_css("p").text
     assert_equal "p", Nokogiri.make("<p>x</p>").name
     Nokogiri.parse(html) { |doc| assert_kind_of Nokogiri::HTML4::Document, doc }
+    assert_instance_of Nokogiri::XML::Document, Nokogiri.parse("<a/>")
+  end
+
+  def test_xml_parsing
+    assert_equal "Nokogiri::XML::Document", Nokogiri::XML("<a/>").class.name
+    error = assert_raises(Nokogiri::XML::SyntaxError) { Nokogiri::XML("<a>", &:strict) }
+    assert_equal "Nokogiri::XML::SyntaxError", error.class.name
   end
 
   # What lobzique leaves out raises with a reason, not NoMethodError.
   def test_unsupported_methods
     [
-      ["Nokogiri.XML", -> { Nokogiri::XML("<a/>") }],
-      ["Nokogiri.XML", -> { Nokogiri.parse("<a/>") }],
-      ["Nokogiri::XML.parse", -> { Nokogiri::XML.parse("<a/>") }],
       ["Nokogiri::XML.Reader", -> { Nokogiri::XML::Reader("<a/>") }],
-      ["Nokogiri::XML::Document.parse", -> { Nokogiri::XML::Document.parse("<a/>", nil, nil, 0) }],
-      ["Nokogiri::XML::DocumentFragment.parse", -> { Nokogiri::XML::DocumentFragment.parse("<a/>") }],
+      ["Nokogiri::XML.Schema", -> { Nokogiri::XML::Schema("<a/>") }],
       ["Nokogiri.XSLT", -> { Nokogiri::XSLT("<a/>") }],
       ["Nokogiri::CSS.parse", -> { Nokogiri::CSS.parse("p") }],
       ["Nokogiri.Slop", -> { Nokogiri::Slop("<a/>") }],
@@ -109,12 +112,6 @@ class TestFacade < Minitest::Test
       assert_match(/\A#{Regexp.escape(name)} isn't supported: the nokogiri facade is lobzique/, error.message)
       assert_match(/lobzique's seams/, error.message)
     end
-  end
-
-  def test_unsupported_methods_name_subclasses
-    subclass = Class.new(Nokogiri::XML::Document)
-    error = assert_raises(NotImplementedError) { subclass.parse("<a/>") }
-    assert_match(/\A#{Regexp.escape(subclass.inspect)}\.parse isn't supported/, error.message)
   end
 
   def test_html_parsing_is_not_stubbed

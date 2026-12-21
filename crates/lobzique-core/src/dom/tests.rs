@@ -419,6 +419,7 @@ fn paths_number_steps_that_share_a_name() {
         name: "html".into(),
         public_id: None,
         system_id: None,
+        internal_subset: None,
     });
     assert_eq!(doc.path(doctype), None);
 }
@@ -509,14 +510,14 @@ fn namespace_scopes_take_the_nearest_definition_of_each_prefix() {
     assert_eq!(scopes(text), [pair("a", "urn:inner"), pair("b", "urn:b")]);
     assert_eq!(scopes(outer), [pair("a", "urn:outer"), pair("b", "urn:b")]);
     assert_eq!(
-        doc.search_namespace(text, b"a").map(|ns| ns.href),
+        doc.search_namespace(text, Some(b"a")).map(|ns| ns.href),
         Some("urn:inner")
     );
     assert_eq!(
-        doc.search_namespace(text, b"xml").map(|ns| ns.href),
+        doc.search_namespace(text, Some(b"xml")).map(|ns| ns.href),
         Some("http://www.w3.org/XML/1998/namespace")
     );
-    assert_eq!(doc.search_namespace(text, b"c"), None);
+    assert_eq!(doc.search_namespace(text, Some(b"c")), None);
 }
 
 #[test]
@@ -526,10 +527,10 @@ fn an_ancestors_own_namespace_is_in_scope() {
     let g = doc.create_element(QualName::new(None, ns!(svg), local_name!("g")));
     doc.append_child(svg, g).unwrap();
     assert_eq!(
-        doc.search_namespace(g, b"svg").map(|ns| ns.href),
+        doc.search_namespace(g, Some(b"svg")).map(|ns| ns.href),
         Some(&*ns!(svg))
     );
-    assert_eq!(doc.search_namespace(svg, b"svg"), None);
+    assert_eq!(doc.search_namespace(svg, Some(b"svg")), None);
 }
 
 #[test]
@@ -724,6 +725,7 @@ fn a_document_copy_leaves_unlinked_nodes_behind() {
         name: b"html".to_vec(),
         public_id: None,
         system_id: None,
+        internal_subset: None,
     });
     assert!(doctype.is_some());
     let copy = doc.copy_document(true);
@@ -882,6 +884,7 @@ fn roots_and_internal_subsets() {
         name: b"r".to_vec(),
         public_id: None,
         system_id: None,
+        internal_subset: None,
     };
     let dtd = xml.create_internal_subset(doctype.clone()).unwrap();
     assert_eq!(children(&xml, NodeId::DOCUMENT), [comment, dtd, root]);

@@ -86,6 +86,10 @@ run = "ruby script/rails/run.rb {{usage.suites | default(value=[]) | join(sep=' 
 description = "Download the pinned Common Crawl sample into tmp/crawl/"
 run = "script/fetch_crawl"
 
+[tasks."xmlconf:fetch"]
+description = "Download the W3C XML Conformance Test Suite into tmp/xmlconf/"
+run = "script/fetch_xmlconf"
+
 [tasks.deny]
 description = "Check dependencies for RustSec advisories, licenses and sources (deny.toml; needs cargo-deny)"
 run = "cargo deny check"

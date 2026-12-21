@@ -329,10 +329,6 @@ module Lobzique
 
         return NodeSet.new(document) if contents.empty?
 
-        # lobzique: in_context parses HTML only. XML parsing is out of scope
-        # (plan.md decision 4).
-        raise NotImplementedError, "#{XML::Document}.parse isn't supported" unless document.html?
-
         error_count = document.errors.length
         node_set = in_context(contents, options.to_i)
 
@@ -341,7 +337,7 @@ module Lobzique
 
           # lobzique: the fallback of Nokogiri to a fragment parsed
           # without the context is dropped. It emulates recovery for libxml2
-          # < 2.13, and the HTML5 parser always recovers.
+          # < 2.13. The parsers here keep what they parsed.
         end
 
         node_set

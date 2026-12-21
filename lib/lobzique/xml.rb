@@ -1,8 +1,31 @@
 # frozen_string_literal: true
 
 # Adapted from Nokogiri 1.19.7, lib/nokogiri/xml.rb (MIT, see
-# LICENSE-NOKOGIRI.md). XML parsing waits for plan.md decision 4. The XML
-# classes are here because the HTML ones inherit from them.
+# LICENSE-NOKOGIRI.md). lobzique: XML::Reader, SAX, Builder, Schema
+# and the C14N modes are left out (docs/xml.md).
+
+module Lobzique
+  class << self
+    # Convenience method for Lobzique::XML::Document.parse
+    def XML(...)
+      Lobzique::XML::Document.parse(...)
+    end
+  end
+
+  module XML
+    class << self
+      # Convenience method for Lobzique::XML::Document.parse
+      def parse(...)
+        Document.parse(...)
+      end
+
+      # Convenience method for Lobzique::XML::DocumentFragment.parse
+      def fragment(...)
+        XML::DocumentFragment.parse(...)
+      end
+    end
+  end
+end
 
 require_relative "xml/pp"
 require_relative "xml/parse_options"
@@ -16,6 +39,7 @@ require_relative "xml/cdata"
 require_relative "xml/text"
 require_relative "xml/document"
 require_relative "xml/document_fragment"
+require_relative "xml/processing_instruction"
 require_relative "xml/node_set"
 require_relative "xml/syntax_error"
 require_relative "xml/xpath"

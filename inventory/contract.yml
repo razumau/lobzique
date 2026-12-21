@@ -744,8 +744,8 @@ entries:
       - lib/azure/storage/common/service/serialization.rb:317
 - api: Nokogiri.XML
   kind: singleton
-  scope: later:xml
-  note: only mechanize among HTML-domain gems (XML responses); XML comes after the HTML work (plan.md decision 4)
+  scope: in
+  note: only mechanize among HTML-domain gems (XML responses) (docs/xml.md)
   usage: runtime
   domains:
   - html
@@ -4328,8 +4328,8 @@ entries:
       - lib/twilio-ruby/twiml/twiml.rb:65
 - api: Nokogiri::XML::Document.parse
   kind: singleton
-  scope: later:xml
-  note: inline_svg parses SVG files with it at runtime; Loofah's XML document classes use it; XML comes after the HTML work (plan.md decision 4)
+  scope: in
+  note: inline_svg parses SVG files with it at runtime; Loofah's XML document classes use it (docs/xml.md)
   usage: runtime
   domains:
   - html

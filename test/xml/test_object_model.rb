@@ -243,13 +243,6 @@ class TestObjectModelLobzique < Minitest::Test
     assert_operator ObjectSpace.memsize_of(doc), :>=, empty + 1000 * 100
   end
 
-  # A departure: XML parsing is out of scope (plan.md decision 4)
-  def test_xml_fragments_without_a_context_are_not_parsed
-    doc = Lobzique::XML::Document.new
-    error = assert_raises(NotImplementedError) { Lobzique::XML::DocumentFragment.new(doc, "<a/>") }
-    assert_equal "Lobzique::XML::Document.parse isn't supported", error.message
-  end
-
   # A departure: Nokogiri keeps any bytes as a name
   def test_names_must_be_utf8
     doc = Lobzique::HTML5::Document.new

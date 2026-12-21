@@ -45,6 +45,7 @@ impl Document {
         let mut copy = Document::new(self.kind);
         copy.encoding.clone_from(&self.encoding);
         copy.version.clone_from(&self.version);
+        copy.standalone = self.standalone;
         if !deep {
             return copy;
         }
@@ -126,15 +127,27 @@ impl Document {
                 attributes = element
                     .attributes
                     .iter()
-                    .filter_map(|&attribute| match src.node_kind(attribute) {
-                        NodeKind::Attribute(attribute) => Some(attribute.clone()),
+                    .filter_map(|&id| match src.node_kind(id) {
+                        NodeKind::Attribute(attribute) => {
+                            let mut attribute = attribute.clone();
+                            attribute.name = adopt_name(attribute.name, id, src, self.kind);
+                            Some(attribute)
+                        }
                         _ => None,
                     })
                     .collect();
                 let mut copy = element.clone();
                 copy.attributes.clear();
-                copy.name = adopt_name(copy.name, src.kind, self.kind);
+                if copy.name.prefix.is_none() && copy.name.ns == no_namespace(src.kind) {
+                    copy.name.ns = no_namespace(self.kind);
+                }
+                copy.name = adopt_name(copy.name, id, src, self.kind);
                 NodeKind::Element(copy)
+            }
+            NodeKind::Attribute(attribute) => {
+                let mut copy = attribute.clone();
+                copy.name = adopt_name(copy.name, id, src, self.kind);
+                NodeKind::Attribute(copy)
             }
             kind => kind.clone(),
         };
@@ -168,9 +181,10 @@ impl Document {
         let Some(namespace) = self.namespace(id) else {
             return;
         };
-        let Some(prefix) = namespace.prefix.filter(|&prefix| prefix != "xml") else {
+        let prefix = namespace.prefix;
+        if prefix == Some("xml") {
             return;
-        };
+        }
         let element = match self.node_kind(id) {
             NodeKind::Attribute(_) => self.parent(id),
             _ => Some(id),
@@ -179,11 +193,11 @@ impl Document {
             iter::once(element)
                 .chain(self.ancestors(element))
                 .flat_map(|node| self.namespace_definitions(node))
-                .any(|definition| definition.prefix.as_deref() == Some(prefix))
+                .any(|definition| definition.prefix.as_deref() == prefix)
         });
         if !defined {
-            let (prefix, href) = (Prefix::from(prefix), Namespace::from(namespace.href));
-            self.define_namespace(root, Some(prefix), href);
+            let (prefix, href) = (prefix.map(Prefix::from), Namespace::from(namespace.href));
+            self.define_namespace(root, prefix, href);
         }
     }
 
@@ -218,12 +232,13 @@ fn no_namespace(kind: DocumentKind) -> Namespace {
     }
 }
 
-/// An element name from a document of kind `from`, as a document of kind
-/// `to` writes it.
-fn adopt_name(name: QualName, from: DocumentKind, to: DocumentKind) -> QualName {
-    if name.prefix.is_none() && name.ns == no_namespace(from) {
-        QualName::new(None, no_namespace(to), name.local)
-    } else {
-        name
+/// The name of a node of `source` as a document of kind `to` writes it. An HTML
+/// document leaves the prefix of a foreign namespace implied.
+fn adopt_name(mut name: QualName, id: NodeId, source: &Document, to: DocumentKind) -> QualName {
+    if source.kind == DocumentKind::Html && to == DocumentKind::Xml {
+        if let Some(namespace) = source.namespace(id) {
+            name.prefix = namespace.prefix.map(Prefix::from);
+        }
     }
+    name
 }

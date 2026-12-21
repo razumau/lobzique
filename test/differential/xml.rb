@@ -1,0 +1,43 @@
+# frozen_string_literal: true
+
+require_relative "harness"
+
+module Differential
+  # The xml mode (docs/xml.md): each document parsed with XML::Document.parse.
+  # Well-formed ones are compared as the parse mode compares HTML, with
+  # entities expanded on both sides. For the others only whether STRICT raises
+  # is compared.
+  class XMLHarness < Harness
+    MODE = "xml"
+
+    # These find IDs, which libxml2 also takes from the DTD.
+    XPATHS = Harness::XPATHS.grep_v(/\Aid\(/).freeze
+
+    def observe(root, kase)
+      doc = root::XML(kase.input) { |options| options.strict.noent }
+      tree = dump(root, doc)
+      # libxml2's XPath finds comments and entities in the DTD.
+      doc.internal_subset&.unlink
+      {encoding: doc.encoding.to_s, version: doc.version, tree: tree, queries: queries(doc),
+       selected: select(root, doc, SELECTORS) + evaluate(doc, XPATHS),
+       html: "", xml: [doc.root.to_xml(encoding: "UTF-8"), doc.root.to_xhtml(encoding: "UTF-8")].map(&:b)}
+    rescue root::XML::SyntaxError
+      {error: "not well-formed"}
+    end
+
+    private
+
+    # Nokogiri has nodes for the declarations of a DTD (ARCHITECTURE.md,
+    # Departures).
+    def children(node) = (node.type == Nokogiri::XML::Node::DTD_NODE) ? [] : super
+
+    # The doctype and the declarations of each element are compared too.
+    def describe(root, node)
+      line = super
+      return "#{line} #{node.external_id.inspect} #{node.system_id.inspect}" if node.type == root::XML::Node::DTD_NODE
+      return line unless node.element?
+
+      "#{line} #{node.namespace_definitions.map { [_1.prefix, _1.href] }}"
+    end
+  end
+end

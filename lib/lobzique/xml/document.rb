@@ -2,6 +2,8 @@
 
 # Adapted from Nokogiri 1.19.7, lib/nokogiri/xml/document.rb (MIT, see LICENSE-NOKOGIRI.md).
 
+require "pathname"
+
 module Lobzique
   module XML
     class Document < Node
@@ -14,11 +16,73 @@ module Lobzique
       OBJECT_CLONE_METHOD = Object.instance_method(:clone)
       private_constant :OBJECT_DUP_METHOD, :OBJECT_CLONE_METHOD
 
+      class << self
+        # Parse XML input from a String or IO object, and return a new XML::Document.
+        def parse(
+          string_or_io,
+          url_ = nil, encoding_ = nil, options_ = XML::ParseOptions::DEFAULT_XML,
+          url: url_, encoding: encoding_, options: options_
+        )
+          options = XML::ParseOptions.new(options) if Integer === options
+          yield options if block_given?
+
+          url ||= string_or_io.respond_to?(:path) ? string_or_io.path : nil
+
+          if empty_doc?(string_or_io)
+            if options.strict?
+              raise XML::SyntaxError, "Empty document"
+            else
+              return encoding ? new.tap { |i| i.encoding = encoding } : new
+            end
+          end
+
+          # lobzique: Nokogiri then processes XInclude, which is out of scope.
+          if string_or_io.respond_to?(:read)
+            if string_or_io.is_a?(Pathname)
+              # resolve the Pathname to the file and open it as an IO object, see #2110
+              string_or_io = string_or_io.expand_path.open
+              url ||= string_or_io.path
+            end
+
+            read_io(string_or_io, url, encoding, options.to_i)
+          else
+            # read_memory pukes on empty docs
+            read_memory(string_or_io, url, encoding, options.to_i)
+          end
+        end
+
+        # lobzique: native in Nokogiri (xmlReadIO of libxml2).
+        def read_io(io, url, encoding, options)
+          read_memory(io.read.to_s, url, encoding, options)
+        end
+
+        private
+
+        def empty_doc?(string_or_io)
+          string_or_io.nil? ||
+            (string_or_io.respond_to?(:empty?) && string_or_io.empty?) ||
+            (string_or_io.respond_to?(:eof?) && string_or_io.eof?)
+        end
+
+        # lobzique: called by read_memory for an encoding that the core can't
+        # decode. The text up to the first invalid bytes and whether that
+        # is all of it, or nil for an unknown encoding.
+        def transcode(bytes, encoding_name)
+          encoding, = HTML4::EncodingReader.send(:open_decoder, encoding_name)
+          return unless encoding
+          return [bytes, true] if encoding == Encoding::UTF_8
+
+          text = +""
+          result = Encoding::Converter.new(encoding, Encoding::UTF_8).primitive_convert(bytes, text)
+          [text, result == :finished]
+        end
+      end
+
       attr_accessor :errors
       attr_accessor :namespace_inheritance
 
-      # lobzique: native in Nokogiri (URL of libxml2). The HTML parsers keep
-      # it in @url, as the HTML5 parser of Nokogiri does.
+      # lobzique: native in Nokogiri (URL of libxml2). The parsers keep it
+      # in @url, as the HTML5 parser of Nokogiri does.
       attr_reader :url
 
       # Every way of making a document runs this, parsing included,
@@ -106,6 +170,11 @@ module Lobzique
 
       def namespaces
         root ? root.namespaces : {}
+      end
+
+      # A DocumentFragment of this document, parsed in the context of its root.
+      def fragment(tags = nil)
+        DocumentFragment.new(self, tags, root)
       end
 
       # lobzique: Nokogiri also undefines default_namespace=,

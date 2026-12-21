@@ -263,6 +263,7 @@ fn syntax_errors(ruby: &Ruby, errors: Vec<ParseError>, file: Value) -> Result<RA
             level: 2, // XML_ERR_ERROR
             file,
             line: error.line,
+            column: 0,
             str1: None,
         };
         array.push(syntax_error::wrap(ruby, class, &error)?)?;

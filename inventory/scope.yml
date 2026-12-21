@@ -77,8 +77,8 @@ rules:
     scope: in
     note: HTML4 names and hierarchy kept, but they parse and serialize with the HTML5 parser (plan.md decision 3)
   - match: '\ANokogiri::XML::Document\.parse\z'
-    scope: later:xml
-    note: inline_svg parses SVG files with it at runtime; Loofah's XML document classes use it; XML comes after the HTML work (plan.md decision 4)
+    scope: in
+    note: inline_svg parses SVG files with it at runtime; Loofah's XML document classes use it (docs/xml.md)
   - match: '\ANokogiri\.XML\z'
-    scope: later:xml
-    note: only mechanize among HTML-domain gems (XML responses); XML comes after the HTML work (plan.md decision 4)
+    scope: in
+    note: only mechanize among HTML-domain gems (XML responses) (docs/xml.md)

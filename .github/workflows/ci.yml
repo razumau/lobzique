@@ -74,6 +74,8 @@ jobs:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
           cargo-cache: true
+      - name: Fetch the XML conformance suite
+        run: script/fetch_xmlconf
       # A Ruby built without the JIT only warns about the option.
       - name: Enable ${{ matrix.jit }}
         if: matrix.jit
@@ -95,6 +97,8 @@ jobs:
         run: bundle exec ruby -Ilib script/differential --mode action_text
       - name: Compare HTML4 decoding with libxml2's
         run: bundle exec ruby -Ilib script/differential --mode html4
+      - name: Compare XML parsing with libxml2's
+        run: bundle exec ruby -Ilib script/differential --mode xml
 
   gc-stress:
     name: GC.stress on Ruby ${{ matrix.ruby }}

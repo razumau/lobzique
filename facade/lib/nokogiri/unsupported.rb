@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # lobzique's own: the entry points of Nokogiri to what lobzique leaves out
-# (plan.md, "Out"). Without this file they fail with NoMethodError
+# (plan.md, "Out", and docs/xml.md). Without this file they fail with NoMethodError
 # or an uninitialized constant. On the facade, nothing before that says Nokogiri
 # is not there: Bundler, VERSION and uses_libxml? all answer as Nokogiri.
 # These methods raise NotImplementedError, and the constants raise NameError,
@@ -37,14 +37,16 @@ module Nokogiri
         mod.singleton_class.prepend(hook)
       end
 
-      xml = "no XML parser"
-      stub_methods(xml, Nokogiri, :XML)
-      stub_methods(xml, XML, :parse, :fragment, :Reader, :Schema, :RelaxNG)
-      stub_methods(xml, XML::Document, :parse, :read_io, :read_memory)
-      stub_methods(xml, XML::DocumentFragment, :parse)
-      stub_constants(xml, XML,
-        :Reader, :Schema, :RelaxNG, :ProcessingInstruction, :EntityReference,
-        :AttributeDecl, :ElementDecl, :EntityDecl, :ElementContent, :Notation)
+      reader = "no XML::Reader"
+      stub_methods(reader, XML, :Reader)
+      stub_constants(reader, XML, :Reader)
+
+      schema = "no schema validation"
+      stub_methods(schema, XML, :Schema, :RelaxNG)
+      stub_constants(schema, XML, :Schema, :RelaxNG)
+
+      stub_constants("no nodes for entity references and DTD declarations", XML,
+        :EntityReference, :AttributeDecl, :ElementDecl, :EntityDecl, :ElementContent, :Notation)
 
       builder = "no Builder"
       stub_constants(builder, XML, :Builder)

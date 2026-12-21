@@ -90,6 +90,10 @@ jobs:
           if [ "$TARGET" = html5 ] || [ "$TARGET" = html5_in_context ] || [ "$TARGET" = html5_round_trip ] || [ "$TARGET" = dom ]; then
             seeds=(test/fixtures/wpt-parsing/tree-construction test/fixtures/html5lib-tests/tokenizer)
           fi
+          if [ "$TARGET" = xml ]; then
+            script/fetch_xmlconf
+            seeds=(tmp/xmlconf/xmltest tmp/xmlconf/eduni tmp/xmlconf/sun)
+          fi
           dict=()
           if [ -f "fuzz/$TARGET.dict" ]; then
             dict=(-dict="$PWD/fuzz/$TARGET.dict")

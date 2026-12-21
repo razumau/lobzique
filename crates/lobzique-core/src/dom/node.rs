@@ -64,6 +64,7 @@ impl NodeKind {
                 doctype.name.capacity()
                     + doctype.public_id.as_ref().map_or(0, Vec::capacity)
                     + doctype.system_id.as_ref().map_or(0, Vec::capacity)
+                    + doctype.internal_subset.as_ref().map_or(0, Vec::capacity)
             }
             NodeKind::ProcessingInstruction(pi) => pi.target.capacity() + pi.data.capacity(),
         }
@@ -97,6 +98,8 @@ pub struct Doctype {
     pub name: Vec<u8>,
     pub public_id: Option<Vec<u8>>,
     pub system_id: Option<Vec<u8>>,
+    /// The source between `[` and `]`, as an XML parse read it.
+    pub internal_subset: Option<Vec<u8>>,
 }
 
 #[derive(Clone, Debug)]

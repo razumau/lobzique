@@ -3,13 +3,14 @@
 use super::ELEMENT;
 use super::{
     attr::ATTR, cdata::CDATA, comment::COMMENT, document, document_fragment::DOCUMENT_FRAGMENT,
-    dtd::DTD, namespace, node_set, text::TEXT,
+    dtd::DTD, namespace, node_set, parse, processing_instruction::PROCESSING_INSTRUCTION,
+    text::TEXT,
 };
 use crate::html5ever;
 use crate::support::{c_string, call_initialize, obj_class, warn_deprecated, yield_to_block};
 use crate::XML;
 use lobzique_core::dom::{
-    self, CopyDepth, Doctype, NamespaceRef, NodeId, NodeType, Position, ReparentError,
+    self, CopyDepth, Doctype, DocumentKind, NamespaceRef, NodeId, NodeType, Position, ReparentError,
 };
 use lobzique_core::{html5, xml};
 use magnus::{
@@ -435,15 +436,14 @@ impl Node {
         rb_self.with_arena(ruby, html5::prepend_newline)
     }
 
-    /// The options are the parser options of libxml2. The HTML5 parser does
-    /// not use them, but they are still converted as Nokogiri converts them.
-    fn in_context(
-        ruby: &Ruby,
-        rb_self: &Self,
-        input: Value,
-        _options: i32,
-    ) -> Result<Value, Error> {
-        html5ever::in_context(ruby, rb_self, input)
+    /// The options are the parser options of libxml2. Only the XML parser uses
+    /// them.
+    fn in_context(ruby: &Ruby, rb_self: &Self, input: Value, options: i32) -> Result<Value, Error> {
+        let kind = rb_self.with_arena(ruby, |arena, _| arena.kind())?;
+        match kind {
+            DocumentKind::Html => html5ever::in_context(ruby, rb_self, input),
+            DocumentKind::Xml => parse::in_context(ruby, rb_self, input, options),
+        }
     }
 
     fn add_child_node(ruby: &Ruby, rb_self: &Self, node: Value) -> Result<Value, Error> {
@@ -510,6 +510,7 @@ impl Node {
             name: optional_c_string(name)?.unwrap_or_default(),
             public_id: optional_c_string(external_id)?,
             system_id: optional_c_string(system_id)?,
+            internal_subset: None,
         };
         let document = rb_self.document(ruby)?;
         let dtd = document::with_arena_mut(ruby, document, |arena| {
@@ -791,8 +792,7 @@ fn cache_index(id: NodeId) -> isize {
     isize::try_from(id.index()).expect("node ids fit in an isize")
 }
 
-/// The table of Nokogiri from node type to class, for the types of an HTML
-/// tree.
+/// The table of Nokogiri from node type to class, for the types of a tree here.
 fn class_for(ruby: &Ruby, node_type: NodeType) -> RClass {
     match node_type {
         NodeType::Element => ruby.get_inner(&ELEMENT),
@@ -802,9 +802,8 @@ fn class_for(ruby: &Ruby, node_type: NodeType) -> RClass {
         NodeType::DocumentFragment => ruby.get_inner(&DOCUMENT_FRAGMENT),
         NodeType::Dtd => ruby.get_inner(&DTD),
         NodeType::Attribute => ruby.get_inner(&ATTR),
-        NodeType::ProcessingInstruction | NodeType::Document | NodeType::HtmlDocument => {
-            ruby.get_inner(&NODE)
-        }
+        NodeType::ProcessingInstruction => ruby.get_inner(&PROCESSING_INSTRUCTION),
+        NodeType::Document | NodeType::HtmlDocument => ruby.get_inner(&NODE),
     }
 }
 

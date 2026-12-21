@@ -8,7 +8,29 @@ without XML gems, and Campfire's suite shows how thin that line is: Action
 Dispatch parses any `*xml` response with `XML::Document.parse`, so
 `assert_select` on an SVG avatar fails (`docs/app-suites.md`).
 
-## What exists
+## Status
+
+Tier 1 is done except `XML::Reader`: the tokenizer, the tree builder,
+`XML::Document.parse`, `XML()`, `XML.fragment`, `Node#parse` in XML documents,
+`remove_namespaces!`, the facade's stubs, conformance tests, the
+differential's XML mode and a fuzz target. What building it showed:
+
+- **xmlconf can't be a fixture.** James Clark's cases may be redistributed
+  only as his unmodified archive. `script/fetch_xmlconf` downloads the suite,
+  pinned by checksum, into `tmp/xmlconf/`, as the crawl is.
+- **The trees do differ from Nokogiri's in one well-formed case**: attribute
+  defaults declared in the internal subset, which libxml2 applies only with
+  `DTDATTR`. lobzique follows the spec. ARCHITECTURE.md has the rest.
+- **Undefined namespace prefixes aren't fatal**, in Nokogiri's `STRICT`
+  either, so the element keeps `prefix:name` as its name.
+- **`HUGE` is read**: it allows deeper trees, as in libxml2.
+- **Input can't be fed in pieces yet.** The tokenizer yields events, so a parse
+  handles interrupts, but it holds the whole input. `PushParser` (tier 3)
+  needs more.
+- **`to_html` in XML documents** still raises: it is libxml2's HTML serializer.
+  The inventory has inline_svg as a possible caller, to check next.
+
+## What exists before this plan
 
 - `xml/serialize.rs`: libxml2's `xmlSaveTree`, so `to_xml`, `write_xml_to`
   and `SaveOptions` work.
@@ -49,9 +71,9 @@ none:
   transcoded in Ruby before the core sees them, as the HTML4 names do.
 - **Messages, line and column numbers, error codes** are lobzique's.
   `XML::SyntaxError` and its attributes keep Nokogiri's names.
-- **Parse options.** Each option's constant exists. Those listed above
-  (`RECOVER`, `STRICT`, `NOBLANKS`, `NONET`, `NOENT`) are read; the rest are
-  ignored, and the README lists them.
+- **Parse options.** Each option's constant exists. `RECOVER`, `STRICT`,
+  `NOBLANKS` and `HUGE` are read. `NONET` and `NOENT` describe what always
+  happens. The rest are ignored.
 
 ## Parser
 
@@ -107,9 +129,9 @@ closed.
 
 ## Testing
 
-- **Parsing.** The W3C XML Conformance Test Suite (xmlconf), added to
-  `test/fixtures` through `sources.yml`: well-formed cases must parse to
-  the expected output, and not-well-formed cases must fail.
+- **Parsing.** The W3C XML Conformance Test Suite (xmlconf), fetched into
+  `tmp/xmlconf`: well-formed cases must parse to the expected output, and
+  not-well-formed cases must fail.
 - **Differential.** `script/differential` gets an XML mode: on the
   well-formed xmlconf cases and Nokogiri's XML test files, the tree dump,
   `to_xml`, and what the contract's XPath and CSS find must match

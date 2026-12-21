@@ -68,6 +68,9 @@ pub struct Document {
     encoding: Option<Vec<u8>>,
     /// libxml2's `doc->version`. Only XML documents have it.
     version: Option<Vec<u8>>,
+    /// The standalone declaration, if there is one. `htmlNewDocNoDtD` makes HTML
+    /// documents standalone.
+    standalone: Option<bool>,
     /// The tree root and position in that tree of each node. Built
     /// when comparisons have walked as many links as there are nodes. Dropped
     /// when the tree changes (`tree::document_order`).
@@ -82,6 +85,7 @@ impl Document {
             nodes: vec![Node::new(NodeKind::Document)],
             encoding: None,
             version: None,
+            standalone: (kind == DocumentKind::Html).then_some(true),
             order: OnceCell::new(),
             order_walked: Cell::new(0),
         }
@@ -96,12 +100,14 @@ impl Document {
                 name: "html".into(),
                 public_id: Some("-//W3C//DTD HTML 4.0 Transitional//EN".into()),
                 system_id: Some("http://www.w3.org/TR/REC-html40/loose.dtd".into()),
+                internal_subset: None,
             }
         } else {
             Doctype {
                 name: "html".into(),
                 public_id,
                 system_id,
+                internal_subset: None,
             }
         };
         let doctype = document.create_doctype(doctype);
@@ -129,6 +135,14 @@ impl Document {
 
     pub fn set_version(&mut self, version: Option<Vec<u8>>) {
         self.version = version;
+    }
+
+    pub fn standalone(&self) -> Option<bool> {
+        self.standalone
+    }
+
+    pub fn set_standalone(&mut self, standalone: Option<bool>) {
+        self.standalone = standalone;
     }
 
     pub fn node_ids(&self) -> impl ExactSizeIterator<Item = NodeId> {
@@ -179,10 +193,19 @@ impl Document {
     }
 
     pub fn create_element(&mut self, name: QualName) -> NodeId {
+        self.create_element_defining(name, Vec::new())
+    }
+
+    /// An element with namespace definitions. Their prefixes must differ.
+    pub(crate) fn create_element_defining(
+        &mut self,
+        name: QualName,
+        namespace_definitions: Vec<NamespaceDefinition>,
+    ) -> NodeId {
         self.create(NodeKind::Element(Element {
             name,
             attributes: Vec::new(),
-            namespace_definitions: Vec::new(),
+            namespace_definitions,
         }))
     }
 

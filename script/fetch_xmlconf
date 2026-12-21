@@ -1,0 +1,32 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Downloads the W3C XML Conformance Test Suite into tmp/xmlconf/, for
+# test/xml/test_conformance.rb. It is never committed: James Clark's cases in it
+# may be redistributed only as his unmodified archive.
+
+require "digest"
+require "fileutils"
+require "open-uri"
+require "tmpdir"
+
+URL = "https://www.w3.org/XML/Test/xmlts20130923.tar.gz"
+SHA256 = "9b61db9f5dbffa545f4b8d78422167083a8568c59bd1129f94138f936cf6fc1f"
+TARGET = File.expand_path("../tmp/xmlconf", __dir__)
+
+if File.exist?(File.join(TARGET, "xmlconf.xml"))
+  puts "#{TARGET} is there already"
+  exit
+end
+
+archive = URI.parse(URL).open("rb", &:read)
+actual = Digest::SHA256.hexdigest(archive)
+abort "#{URL}: expected SHA-256 #{SHA256}, got #{actual}" unless actual == SHA256
+
+FileUtils.mkdir_p(File.dirname(TARGET))
+Dir.mktmpdir("xmlconf", File.dirname(TARGET)) do |dir|
+  IO.popen(["tar", "xzf", "-", "-C", dir], "wb") { _1.write(archive) }
+  abort "tar failed" unless $?.success?
+  FileUtils.mv(File.join(dir, "xmlconf"), TARGET)
+end
+puts "fetched #{TARGET}"

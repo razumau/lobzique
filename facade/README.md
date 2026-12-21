@@ -1,7 +1,7 @@
 # nokogiri, by lobzique
 
 [lobzique](https://github.com/razumau/lobzique) under Nokogiri's name, for
-apps that need Nokogiri only for HTML. Rails, Loofah, rails-html-sanitizer
+apps that need Nokogiri only for HTML and for reading XML. Rails, Loofah, rails-html-sanitizer
 and rails-dom-testing run on it unpatched, and libxml2 leaves the bundle.
 
 ```ruby
@@ -21,12 +21,12 @@ Only if nothing in the bundle needs what lobzique leaves out. Each of these
 raises `NotImplementedError` or `NameError` at the first call, with a message
 that names the facade:
 
-- XML parsing: `Nokogiri::XML()`, `XML::Document.parse`, `XML::Reader`,
-  schemas. That rules out inline_svg, ruby-saml, fog-xml, twilio-ruby and
-  most API clients that parse XML. In tests, `assert_select` and
-  `assert_dom` on a response whose media type ends in `xml` (an SVG, a
-  feed, a sitemap) parse it as XML and raise too;
-- `Builder`, SAX, XSLT and `Slop`;
+- `XML::Reader`, SAX, `Builder`, schemas, XSLT and `Slop`. That rules out
+  ruby-saml, fog-xml and most API clients that write XML;
+- `to_html` and `inner_html` on nodes of an XML document, which is libxml2's
+  HTML serializer. `to_xml` works;
+- adding namespace definitions (`create_element` with `xmlns`,
+  `namespace=`);
 - `Nokogiri::CSS.parse`, `CSS::Node` and `CSS::Tokenizer`: CSS is parsed
   natively, so there is no syntax tree in Ruby. `CSS.xpath_for` works
   (Capybara's rack_test driver and the xpath gem use it), but an
@@ -73,5 +73,9 @@ config.action_text.sanitizer_vendor = Rails::HTML5::Sanitizer
 config.dom_testing_default_html_version = :html5
 ```
 
-Loofah's `text`/`to_text` and its other entry points work as on Nokogiri;
-`Loofah.xml_document` and `xml_fragment` need the XML parser.
+Loofah's `text`/`to_text` and its other entry points work as on Nokogiri.
+
+`Nokogiri::XML` gives Nokogiri's tree for well-formed input. A fatal error
+ends the parse, and `document.root` has what came before it; libxml2 goes on
+and guesses. Entities declared in the document are always expanded, and the
+parse options other than `RECOVER`, `NOBLANKS` and `HUGE` are ignored.

@@ -127,6 +127,7 @@ fn doctypes_quote_as_libxml2_does() {
         name: b"html".to_vec(),
         public_id: Some(b"a\"b".to_vec()),
         system_id: None,
+        internal_subset: None,
     });
     assert_eq!(
         string(&document, doctype, None, AS_XML),
@@ -136,6 +137,7 @@ fn doctypes_quote_as_libxml2_does() {
         name: b"html".to_vec(),
         public_id: None,
         system_id: Some(b"'\"".to_vec()),
+        internal_subset: None,
     });
     assert_eq!(
         string(&document, doctype, None, AS_XML),

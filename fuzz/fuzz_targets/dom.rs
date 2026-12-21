@@ -95,6 +95,7 @@ fuzz_target!(|data: &[u8]| {
                     name: bytes(x, y).to_vec(),
                     public_id: None,
                     system_id: None,
+                    internal_subset: None,
                 })
             }
             17 => _ = doc.create_cdata(bytes(x, y).to_vec()),

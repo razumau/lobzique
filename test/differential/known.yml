@@ -4,7 +4,8 @@
 #
 #   - match: regexp against the case id (e.g. \Awpt-parsing/tree-construction/tests1\.dat#12\z)
 #     reason: why lobzique differs and why that is acceptable
-#     mode: the script/differential --mode it is for: sanitize, action_text or html4 (default: parse)
+#     mode: the script/differential --mode it is for: sanitize, action_text, html4 or xml
+#       (default: parse)
 #     platform: regexp against RUBY_PLATFORM, for a difference Nokogiri has only on some
 #       platforms (default: all). CI runs on Linux.
 - match: \Awpt-parsing/tree-construction/(menuitem-element\.dat#14|tests1\.dat#(30|100)|tests10\.dat#(4|5|17|18)|tests18\.dat#(14|15)|tests7\.dat#34|tests9\.dat#(5|6|18|19)|tests_innerHTML_1\.dat#(77|78)|webkit02\.dat#(19|36|38|39|40|41|42|43))\z
@@ -140,3 +141,36 @@
   reason: >-
     Bytes invalid in the page's declared encoding (above): Nokogiri raises,
     lobzique reads them as U+FFFD.
+- mode: xml
+  match: \Axmlconf/(xmlconf\.xml|(eduni|eduni/(errata-[234]e|misc|namespaces|namespaces/errata-1e)|xmltest)/xmlconf\.xml|eduni/errata-2e/E(18|19|38)\.xml|eduni/errata-3e/E13\.xml|eduni/errata-4e/incl(8bom(bom|boom)?|bom(bom|boom)?_[bl]e)\.xml|ibm/not-wf/P7(7/ibm77n0[12]|8/ibm78n0[12])\.xml|ibm/valid/P(09/ibm09v0[35]|32/ibm32v02|78/ibm78v01)\.xml|sun/not-wf/encoding07\.xml|sun/valid/(ext0[12]|not-sa03|pe00)\.xml|xmltest/(not-wf|valid)/ext-sa/\d+\.xml|xmltest/valid/not-sa/031\.xml)\z
+  reason: >-
+    An entity that is external, or declared where neither parser looks, is
+    text as written; libxml2 makes an empty entity reference node
+    (ARCHITECTURE.md, Departures).
+- mode: xml
+  match: \Axmlconf/(ibm/invalid/P(32/ibm32i04|56/ibm56i03)|oasis/p(52|60)pass1|sun/invalid/(attr09|attr10|id04|id05)|sun/valid/(not-sa04|sa02|sa04|sgml01)|xmltest/valid/not-sa/(006|009|010)|xmltest/valid/sa/(044|045|046|080|091|094|096|097))\.xml\z
+  reason: >-
+    The defaults of declared attributes apply, as XML 1.0 (3.3.2) has it;
+    libxml2 applies them only with DTDATTR.
+- mode: xml
+  match: \Axmlconf/xmltest/valid/sa/(068|108)\.xml\z
+  reason: >-
+    The suite's own output is lobzique's: a carriage return from a character
+    reference in an entity stays one, and an entity's spaces in an NMTOKENS
+    value are collapsed.
+- mode: xml
+  match: \Axmlconf/eduni/misc/00[78]\.xml\z
+  reason: >-
+    A byte order mark and a declaration that disagree: both parsers go by the
+    mark, but document.encoding is the declared name here.
+- mode: xml
+  match: \Axmlconf/(eduni/namespaces/1\.0/016|sun/not-wf/uri01)\.xml\z
+  reason: >-
+    Errors that both report or that XML 1.0 doesn't call fatal: `xmlns:=""`
+    is dropped here and kept as an attribute by libxml2, and a system
+    identifier with a fragment is accepted.
+- mode: xml
+  match: \Axmlconf/(oasis/p18pass1|xmltest/valid/sa/out/01[67])\.xml\z
+  reason: >-
+    An empty CDATA section is a node, which libxml2 drops, and a processing
+    instruction without data is written `<?x?>` however it was spaced.

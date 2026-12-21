@@ -29,8 +29,8 @@ and native halves of `XML::Node`. Every class follows the same path scheme.
 - A method of an in-scope class comes over once the native methods it calls
   exist. That covers every such method, not just the inventory's contract
   entries, because gems reach Nokogiri methods through each other.
-- A method is left out only when it needs something out of scope: XML
-  parsing, adding namespace definitions, XInclude, C14N, SAX, XSLT.
+- A method is left out only when it needs something out of scope: adding
+  namespace definitions, XInclude, C14N, SAX, XSLT.
 - JRuby branches are dropped.
 
 **Departures are marked.** Every change to ported code has a comment starting
@@ -147,14 +147,14 @@ Nokogiri's path, a header naming it, `# lobzique:` on changes.
 
 On the facade nothing at boot says that Nokogiri isn't there, so what
 lobzique leaves out fails loudly at the first call:
-`facade/lib/nokogiri/unsupported.rb` defines Nokogiri's entry points to XML
-parsing, the Builder, SAX, XSLT, the CSS syntax tree and Slop (`Nokogiri::XML()`,
-`XML::Document.parse`, `CSS.parse`, …) to raise `NotImplementedError`,
+`facade/lib/nokogiri/unsupported.rb` defines Nokogiri's entry points to
+`XML::Reader`, schemas, the Builder, SAX, XSLT, the CSS syntax tree and Slop
+(`XML::Reader()`, `CSS.parse`, …) to raise `NotImplementedError`,
 and makes their constants (`XML::Builder`, `XML::SAX`, …) raise `NameError`
 from `const_missing`, both naming the facade and pointing to seam mode.
 `const_missing` keeps `defined?` false for them. `Nokogiri.parse`, `make`
 and `Nokogiri()` are ported in `facade/lib/nokogiri.rb`, so HTML input
-works and XML input reaches the stub.
+works, and so does XML input.
 
 One patch to Loofah, which otherwise runs unchanged:
 `facade/lib/nokogiri/loofah.rb` prepends to `Loofah::ScrubBehavior::Node` the
@@ -370,6 +370,8 @@ assemble it.
 | `dom::text` | content, `native_content=` (`xmlNodeSetContent`); `blank?`, `encode_special_chars` |
 | `html5::parse` | html5ever `TreeSink` into the arena: documents, fragments with a context node (appended to a fragment, or unlinked for `in_context`, whose context the core finds from the node; a fragment is parsed in a scratch document and copied in), a chunk of input at a time (`DocumentParser`, `FragmentParser`), `max_tree_depth`/`max_attributes`, quirks mode, errors; adjacent text in one node, as gumbo collects it |
 | `html5::serialize` | `html_standard_serialize`, byte for byte with Nokogiri::HTML5 |
+| `xml::input`, `xml::tokenizer`, `xml::dtd` | the XML parser (docs/xml.md): encoding detection and decoding, a pull parser that checks well-formedness and namespaces and expands entities, the internal subset |
+| `xml::parse` | the tokenizer's events into the arena, a chunk at a time: documents (`DocumentParser`) and content in the scope of a node (`FragmentParser`, in a scratch document) |
 | `xml::serialize` | `native_write_to`: libxml2's `xmlSaveTree` for XML and XHTML output, with its escaping, formatting, XHTML 1.0 appendix C rules and encoding switch; the binding transcodes the result |
 | `css` | Nokogiri's CSS front end, ported: `tokenizer` (rex rules in order), `parser` (racc's parse loop over `tables`, which `script/generate_css_tables` generates from Nokogiri's parser, and the grammar's actions), `translate` (`XPathVisitor`, building `xpath` trees where it writes strings) and `write` (`XPathVisitor` again, writing the strings, for `CSS.xpath_for`) |
 | `xpath` | `ast` (expressions as trees, operators of one precedence as lists), `eval` (libxml2's evaluation: XPath 1.0 values, comparisons and functions, node sets in document order, positions per step, libxml2's evaluation errors, custom calls answered in rounds), `parse` (XPath strings read as libxml2 reads them, with its error codes); `XML::XPathContext` errors |
@@ -383,8 +385,10 @@ assemble it.
   `Node#namespace` shows that namespace as `nil`, as Nokogiri does.
 - A parse defines each foreign namespace it uses on the top-level element
   above it (the `html` element of a document), as gumbo's binding does. So
-  `namespaces` and prefixed lookups with `[]` answer as in Nokogiri. Nothing
-  else defines namespaces.
+  `namespaces` and prefixed lookups with `[]` answer as in Nokogiri.
+- In an XML document a name has the prefix it was written with, and elements
+  the definitions they were written with. XHTML elements show their
+  namespace. A node copied from an HTML document gets gumbo's prefixes.
 - An element made with `Node.new` takes the document's namespace: HTML in
   HTML documents, none in XML documents.
 
@@ -417,11 +421,11 @@ assemble it.
 | HTML4 names | libxml2's HTML4 parser and serializer | the HTML5 parser and serializer, with libxml2's encoding handling (HTML4 names, above); `HTML5::Node`'s overrides apply to any `HTML4::Document`, which parses and serializes `noscript` content as markup; no HTML 4.0 doctype is added to parsed documents; parse options are ignored; html5ever's errors, at most 100 a parse, after libxml2's encoding warnings and errors | decision 3 |
 | bytes invalid in an HTML4 document's encoding | raw in UTF-8 text, ISO-8859-1 in attributes; in an iconv encoding the parse stops | U+FFFD, and the parse goes on | the HTML5 parser takes only valid UTF-8; open, `docs/html4-invalid-bytes.md` |
 | HTML4 input decoders | libxml2's and iconv's: glibc's on Linux, which ignores punctuation in a name (`"utf-8"` is UTF-8), GNU libiconv's on macOS and Windows, which doesn't | Ruby's transcoders, with iconv's other names for them, looked up as glibc does; a name Ruby can't transcode from is unsupported, as is one of punctuation only (the locale's encoding in glibc) | the core has no transcoders; Rails apps run on Linux; a few East Asian characters map differently (`test/differential/known.yml`) |
-| `Node#parse` / `in_context` | libxml2's HTML4 parser, even in HTML5 documents; libxml2's XML parser in XML documents | the HTML5 fragment parser with the document's quirks mode and `parse_noscript_content_as_text`, in the context of the nearest element, or in `body` where there is none or it is in a namespace the parser has no rules for; html5ever's errors, at most 100 a parse as libxml2 keeps; `NotImplementedError` in XML documents | one parser; XML parsing is out of scope (decision 4) |
+| `Node#parse` / `in_context` | libxml2's HTML4 parser, even in HTML5 documents; libxml2's XML parser in XML documents | the HTML5 fragment parser with the document's quirks mode and `parse_noscript_content_as_text`, in the context of the nearest element, or in `body` where there is none or it is in a namespace the parser has no rules for; html5ever's errors, at most 100 a parse as libxml2 keeps; the XML parser in XML documents | one parser for HTML |
 | `Node#parse` after errors with nothing parsed | parses again as a fragment without the context, in a new document | returns the empty NodeSet | the fallback emulates recovery for libxml2 < 2.13; the HTML5 parser always recovers |
 | nodes `in_context` returns | unlinked, but each keeps its `previous_sibling` | unlinked from each other too | a stale link into nodes that aren't siblings |
 | parse error text | gumbo's, with line and column | html5ever's, with line only | different parsers; listed in `test/differential/known.yml` if compared |
-| libxml2's HTML serializer | `to_html` of nodes in XML documents, and save options that ask for it | `NotImplementedError` | HTML documents use the HTML5 serializer (decision 3); XML documents are out of scope (decision 4) |
+| libxml2's HTML serializer | `to_html` of nodes in XML documents, and save options that ask for it | `NotImplementedError` | HTML documents use the HTML5 serializer (decision 3); for XML documents it is not ported yet |
 | output encodings for `to_xml` and `to_xhtml` | libxml2's encoding handlers and names; output stops at invalid UTF-8 | Ruby's transcoders and encoding names, with `&#NNN;` for characters the encoding lacks, as libxml2 writes them; invalid UTF-8 is replaced; a name Ruby doesn't know writes nothing, as one libxml2 doesn't know does | the core has no transcoders; names differ only outside the common ones |
 | `native_write_to` writes | one `io.write` per 4 KB | one `io.write` | only an IO object that counts its calls can tell |
 | CDATA sections in SVG and MathML | a CDATA node, which also takes in the text next to the section; `to_html` writes it raw, so `&lt;img&gt;` beside a section is written as `<img>` | text, as in the HTML standard; the parser makes no CDATA nodes | the output parses back as the tree it came from; sanitized output differs from Rails::HTML5's, which has Loofah's escaping of CDATA on top (`<![CDATA[a<b]]>` is `a&amp;lt;b` there and `a&lt;b` here), `known.yml` lists the cases |
@@ -429,6 +433,14 @@ assemble it.
 | `//` from a fragment, before a step with predicates | `.//p[@id]` skips the fragment's children, though `.//p` finds them: libxml2's `node()` doesn't pass a fragment, and `descendant-or-self::node()/child::p` becomes `descendant::p` only without predicates | `descendant-or-self::node()` with a step after it goes on from a fragment, so both find them; the fragment itself is still in no node set but `.` | a predicate shouldn't lose nodes; only adds nodes to what Nokogiri finds |
 | `<select>` contents | dropped, as the HTML standard did before 2025 | kept, as the standard and browsers now do (customizable select) | html5ever implements the current standard; `known.yml` lists the cases |
 | `max_tree_depth` | counted on gumbo's stack of open elements | each element's depth where it is inserted, void elements excepted | html5ever doesn't expose its stack; the two agree on ordinary nesting and can differ after the adoption agency moves elements |
+| malformed XML | libxml2 reports the error, guesses at what was meant and goes on; `RECOVER` keeps the result | a fatal error ends the parse; `RECOVER` keeps the tree so far, `STRICT` raises. Namespace errors aren't fatal in either | the spec, not libxml2's guesses (docs/xml.md) |
+| XML error messages, lines and columns | libxml2's | lobzique's, with libxml2's `code`, `domain` and `level` where one fits; the position is where the problem was found | different parsers |
+| entities in XML | an entity reference node without `NOENT` | declared entities are always expanded; one that is external, or that an unread part of the DTD may declare, is text as written, with a warning in `errors` | no entity reference nodes; nothing external is ever loaded |
+| limits on XML | expansion to 5 times the input past 1 MB, 40 levels of entities, 256 levels of elements; `HUGE` lifts them | the same; attribute defaults count as expansion; `HUGE` allows 2048 levels and changes nothing else | |
+| attribute defaults in the internal subset | applied with `DTDATTR`, `xmlns` ones always | always applied | XML 1.0, 3.3.2 |
+| the internal subset | nodes for its declarations, comments and processing instructions, which XPath finds; `to_xml` writes them anew | its source on the DTD node, written back as it was | nothing in the inventory reads declarations |
+| XML in other encodings than UTF-8 and UTF-16 | libxml2's and iconv's decoders | Ruby's transcoders, with the names the HTML4 decoder takes (HTML4 names, above); bytes invalid in the encoding end the parse | as for HTML4; XML 1.0, 4.3.3 |
+| XML parse options | libxml2's | `RECOVER`, `NOBLANKS` and `HUGE` are read. `NOBLANKS` drops white space next to a tag, comment or processing instruction, unless it is all an element has, is next to CDATA, was written as a reference, or `xml:space="preserve"` applies | docs/xml.md |
 | `XML::Namespace` objects | one per libxml2 `xmlNs`, shared by the nodes that use it | a new object per call to `namespace`, `namespace_definitions` or `namespace_scopes` | the arena keeps namespaces as names, not objects; Loofah and rails-html-sanitizer read only `prefix` and `href` |
 | `Node#pointer_id` | the libxml2 node's address | the address of the document's data, which doesn't move, and the node id | arena nodes have no address of their own; the value is still unique among live nodes, which is what `==` needs |
 | native parser module | `Gumbo` | `Html5ever` | named after the engine it binds |
@@ -444,6 +456,9 @@ assemble it.
   `HTML4::Document.parse` → `EncodingReader.detect_encoding` →
   `read_memory` → `EncodingReader.decode` → `Html5ever.parse` → the
   decoded `encoding` and libxml2's encoding errors.
+  `XML(string)` → `XML::Document.parse` → native `read_memory` → the core
+  detects the encoding, or `Document.transcode` decodes it in Ruby → the core
+  builds an arena, a chunk at a time → `@url`, `@errors`.
 - **Mutation.** `node.add_child("<b>x</b>")` → `coerce` → `fragment`, which
   parses in the context of `node` (`HTML5::Node#fragment`) →
   `add_child_node_and_reparent_attrs` → native `add_child_node` → core

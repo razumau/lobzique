@@ -240,10 +240,9 @@ impl Document {
     }
 
     /// A name written `prefix:local`, with no namespace or the default one,
-    /// takes the namespace that the prefix now refers to. Attributes
-    /// with `xmlns` stay as they are. libxml2 also gives an element
-    /// without a prefix the default namespace in scope. Nothing here defines
-    /// one.
+    /// takes the namespace that the prefix now refers to. An element without
+    /// a prefix takes the default namespace in scope, if there is one.
+    /// Attributes with `xmlns` stay as they are.
     fn resolve_prefix(&mut self, id: NodeId, is_element: bool) {
         if self
             .namespace(id)
@@ -254,17 +253,22 @@ impl Document {
         let Some(name) = self.local_name(id) else {
             return;
         };
-        let Some((prefix, local)) = split_qualified_name(name) else {
-            return;
+        let (prefix, local) = match split_qualified_name(name) {
+            Some((prefix, local)) => (Some(prefix), local),
+            None => (None, &**name),
         };
-        if !is_element && prefix == "xmlns" {
+        if !is_element && matches!(prefix, None | Some("xmlns")) {
             return;
         }
-        let Some(namespace) = self.search_namespace(id, prefix.as_bytes()) else {
+        // `xmlns=""` puts no default namespace in scope.
+        let Some(namespace) = self
+            .search_namespace(id, prefix.map(str::as_bytes))
+            .filter(|namespace| prefix.is_some() || !namespace.href.is_empty())
+        else {
             return;
         };
         let name = QualName::new(
-            Some(Prefix::from(prefix)),
+            prefix.map(Prefix::from),
             Namespace::from(namespace.href),
             LocalName::from(local),
         );

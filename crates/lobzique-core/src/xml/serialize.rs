@@ -207,8 +207,10 @@ impl Saver<'_> {
                     }
                     self.out.extend_from_slice(b"<?");
                     self.out.extend_from_slice(c_string(&pi.target));
-                    self.out.push(b' ');
-                    self.out.extend_from_slice(c_string(&pi.data));
+                    if !pi.data.is_empty() {
+                        self.out.push(b' ');
+                        self.out.extend_from_slice(c_string(&pi.data));
+                    }
                     self.out.extend_from_slice(b"?>");
                 }
                 NodeKind::Comment(text) => {
@@ -288,10 +290,10 @@ impl Saver<'_> {
                 self.out.extend_from_slice(b" encoding=");
                 self.quoted(encoding);
             }
-            // htmlNewDocNoDtD makes HTML documents standalone. xmlNewDoc leaves
-            // it unset.
-            if document.kind() == DocumentKind::Html {
-                self.out.extend_from_slice(b" standalone=\"yes\"");
+            match document.standalone() {
+                Some(true) => self.out.extend_from_slice(b" standalone=\"yes\""),
+                Some(false) => self.out.extend_from_slice(b" standalone=\"no\""),
+                None => {}
             }
             self.out.extend_from_slice(b"?>\n");
         }
@@ -322,6 +324,11 @@ impl Saver<'_> {
         } else if let Some(system_id) = &doctype.system_id {
             self.out.extend_from_slice(b" SYSTEM ");
             self.quoted(system_id);
+        }
+        if let Some(internal_subset) = &doctype.internal_subset {
+            self.out.extend_from_slice(b" [");
+            self.out.extend_from_slice(c_string(internal_subset));
+            self.out.push(b']');
         }
         self.out.push(b'>');
     }

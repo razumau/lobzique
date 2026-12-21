@@ -469,7 +469,7 @@ are in `inventory/raw/src`.
    `load_defaults 7.1`, so on the facade those apps sanitize with the HTML5
    parser. rails-html-sanitizer's suite passes that way. The facade README
    still recommends 7.1+ defaults or setting `Rails::HTML5::Sanitizer`.
-4. **XML parsing for SVG.** inline_svg calls `XML::Document.parse` on SVG
+4. **XML parsing for SVG.** Superseded by `docs/xml.md`. inline_svg calls `XML::Document.parse` on SVG
    files at runtime (5 of 19 apps).
 
    Decided: HTML first. XML users wait, smallest first: inline_svg (parse,

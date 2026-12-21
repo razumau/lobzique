@@ -1,0 +1,265 @@
+# frozen_string_literal: true
+
+require "test_helper"
+require "nokogiri"
+require "stringio"
+require "tempfile"
+
+# XML::Document.parse and what is built on it, on well-formed input and in how
+# errors are reported (docs/xml.md). The same tests run against Nokogiri.
+module XMLParseContract
+  XML = <<~XML
+    <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+    <?style a="b"?>
+    <!DOCTYPE feed SYSTEM "feed.dtd">
+    <feed xmlns="urn:feed" xmlns:m="urn:media" m:kind="x">
+      <entry id="1">café &amp; <![CDATA[<b>]]></entry>
+      <m:thumb xml:lang="en"/>
+      <!-- note -->
+    </feed>
+  XML
+
+  def test_entry_points
+    [root.XML("<a/>"), root::XML.parse("<a/>"), root::XML::Document.parse("<a/>")].each do |doc|
+      assert_instance_of root::XML::Document, doc
+      assert_predicate doc, :xml?
+      assert_equal "a", doc.root.name
+      assert_empty doc.errors
+    end
+  end
+
+  def test_document_properties
+    doc = root.XML(XML, "http://example.com/feed")
+    assert_equal ["1.0", "UTF-8", "http://example.com/feed"], [doc.version, doc.encoding, doc.url]
+    assert_equal ["feed", nil, "feed.dtd"], [doc.internal_subset.name, doc.internal_subset.external_id, doc.internal_subset.system_id]
+    assert_equal XML, doc.to_xml
+    assert_equal XML, doc.dup.to_xml
+  end
+
+  def test_node_classes
+    doc = root.XML(XML)
+    instruction, doctype, feed = doc.children.to_a
+    assert_instance_of root::XML::ProcessingInstruction, instruction
+    assert_equal ["style", 'a="b"'], [instruction.name, instruction.content]
+    assert_predicate instruction, :processing_instruction?
+    assert_instance_of root::XML::DTD, doctype
+    assert_equal [root::XML::Text, root::XML::CDATA], feed.element_children[0].children.map(&:class)
+    assert_equal "café & <b>", feed.element_children[0].text
+    assert_equal " note ", doc.at_xpath("//comment()").content
+  end
+
+  def test_new_processing_instruction
+    doc = root.XML("<a/>")
+    instruction = root::XML::ProcessingInstruction.new(doc, "p", "q")
+    doc.root << instruction
+    assert_equal "<a><?p q?></a>", doc.root.to_xml(save_with: 0)
+  end
+
+  def test_namespaces
+    feed = root.XML(XML).root
+    assert_equal({"xmlns" => "urn:feed", "xmlns:m" => "urn:media"}, feed.namespaces)
+    assert_equal [nil, "urn:feed"], [feed.namespace.prefix, feed.namespace.href]
+    thumb = feed.element_children[1]
+    assert_equal ["thumb", "m", "urn:media"], [thumb.name, thumb.namespace.prefix, thumb.namespace.href]
+    assert_equal "en", thumb["xml:lang"]
+    assert_equal "x", feed["m:kind"]
+    assert_equal "x", feed.attribute_with_ns("kind", "urn:media").value
+    assert_equal "/*/m:thumb", thumb.path
+  end
+
+  def test_html_namespaces_keep_their_own_prefixes
+    doc = root.XML(%(<s:svg xmlns:s="http://www.w3.org/2000/svg" xmlns:q="http://www.w3.org/1999/xlink" q:href="1"/>))
+    assert_equal ["s", "q"], [doc.root.namespace.prefix, doc.root.attribute_nodes[0].namespace.prefix]
+    doc = root.XML(%(<html xmlns="http://www.w3.org/1999/xhtml"><br/></html>))
+    assert_equal "http://www.w3.org/1999/xhtml", doc.at_css("br").namespace.href
+    assert_empty doc.xpath("//br")
+  end
+
+  def test_searching
+    doc = root.XML(XML)
+    assert_equal "1", doc.at_css("entry")["id"]
+    assert_empty doc.css("ENTRY")
+    assert_empty doc.xpath("//entry")
+    assert_equal 1, doc.xpath("//xmlns:entry").size
+    assert_equal 1, doc.xpath("//m:thumb").size
+    assert_equal 1, doc.css("m|thumb").size
+    assert_equal 1, doc.xpath("//x:thumb", "x" => "urn:media").size
+  end
+
+  def test_remove_namespaces
+    doc = root.XML(XML)
+    assert_same doc, doc.remove_namespaces!
+    assert_equal 1, doc.xpath("//entry").size
+    assert_equal %(<feed kind="x">), doc.root.to_xml.lines.first.chomp
+    assert_nil doc.root.namespace
+  end
+
+  def test_io
+    assert_equal "a", root.XML(StringIO.new("<a/>")).root.name
+    Tempfile.create(["doc", ".xml"]) do |file|
+      file.write("<a/>")
+      file.flush
+      File.open(file.path) { assert_equal [file.path, "a"], root.XML(_1).then { |doc| [doc.url, doc.root.name] } }
+      assert_equal file.path, root.XML(Pathname(file.path)).url
+    end
+  end
+
+  def test_empty_input
+    [nil, "", StringIO.new("")].each do |input|
+      assert_nil root.XML(input).root
+      error = assert_raises(root::XML::SyntaxError) { root.XML(input, &:strict) }
+      assert_equal "Empty document", error.message
+    end
+    assert_equal "UTF-8", root.XML("", nil, "UTF-8").encoding
+  end
+
+  def test_encodings
+    text = "<a>é</a>"
+    [
+      [text, nil, nil],
+      ["\uFEFF#{text}", nil, nil],
+      ["\uFEFF#{text}".encode("UTF-16LE"), nil, nil],
+      [%(<?xml version="1.0" encoding="iso-8859-1"?>#{text}).encode("ISO-8859-1"), nil, "iso-8859-1"],
+      [%(\uFEFF<?xml version="1.0" encoding="UTF-16"?>#{text}).encode("UTF-16BE"), nil, "UTF-16"],
+      [%(<?xml version="1.0" encoding="Shift_JIS"?><a>\u3042</a>).encode("Shift_JIS"), nil, "Shift_JIS"],
+      [text.encode("ISO-8859-1"), "ISO-8859-1", "ISO-8859-1"],
+      [%(<?xml version="1.0" encoding="ISO-8859-1"?>#{text}), "UTF-8", "UTF-8"]
+    ].each do |input, given, encoding|
+      doc = root.XML(input, nil, given)
+      assert_empty doc.errors
+      assert_equal input.include?("Shift_JIS".encode(input.encoding)) ? "\u3042" : "é", doc.root.text
+      encoding ? assert_equal(encoding, doc.encoding) : assert_nil(doc.encoding)
+    end
+  end
+
+  def test_unsupported_encodings
+    doc = root.XML("<a/>", nil, "nope")
+    assert_equal "a", doc.root.name
+    assert_equal ["Unsupported encoding: nope", 32, true], doc.errors[0].then { [_1.to_s[/Unsup.*/], _1.code, _1.warning?] }
+    assert_predicate root.XML(%(<?xml version="1.0" encoding="nope"?><a/>)).errors[0], :fatal?
+    assert_nil root.XML(%(<?xml version="1.0" encoding="UTF-16"?><a/>)).root
+  end
+
+  def test_recovery_and_strictness
+    doc = root.XML("<a>x<b>y")
+    assert_equal "<a>x<b>y</b></a>", doc.root.to_xml
+    error = doc.errors.fetch(0)
+    assert_instance_of root::XML::SyntaxError, error
+    assert_predicate error, :fatal?
+    assert_equal [1, 1, 77], [error.line, error.domain, error.code]
+    assert_raises(root::XML::SyntaxError) { root.XML("<a>x<b>y", &:strict) }
+    assert_raises(root::XML::SyntaxError) { root.XML("<a>x<b>y", nil, nil, root::XML::ParseOptions::STRICT) }
+    assert_empty root.XML("<a/>", &:strict).errors
+  end
+
+  def test_undefined_prefixes_are_not_fatal
+    doc = root.XML(%(<a><x:b y:c="1"/></a>), &:strict)
+    assert_equal ["x:b", nil], doc.root.child.then { [_1.name, _1.namespace] }
+    assert_equal "1", doc.root.child["y:c"]
+    assert_equal [201, 201], doc.errors.map(&:code)
+    assert doc.errors.all?(&:error?)
+  end
+
+  def test_noblanks
+    doc = root.XML("<a>\n  <b> </b>\n  <c>t</c>\n</a>", &:noblanks)
+    assert_equal "<a><b> </b><c>t</c></a>", doc.root.to_xml(save_with: 0)
+  end
+
+  def test_expanded_entities
+    doc = root.XML(%(<!DOCTYPE a [<!ENTITY e "x<b/>">]><a>&e;y</a>), &:noent)
+    assert_equal "<a>x<b/>y</a>", doc.root.to_xml
+  end
+
+  def test_external_entities_are_not_loaded
+    Tempfile.create("secret") do |file|
+      file.write("secret")
+      file.flush
+      doc = root.XML(%(<!DOCTYPE a [<!ENTITY e SYSTEM "file://#{file.path}">]><a>&e;</a>))
+      refute_includes doc.to_xml(encoding: "UTF-8"), ">secret"
+      refute_equal "secret", doc.root.text
+    end
+  end
+
+  def test_fragments
+    fragment = root::XML.fragment("<a/>text<!-- c --><b>1</b>")
+    assert_instance_of root::XML::DocumentFragment, fragment
+    assert_equal "<a/>text<!-- c --><b>1</b>", fragment.to_xml
+    assert_equal "1", fragment.at_css("b").text
+    assert_raises(root::XML::SyntaxError) { root::XML.fragment("<a>", &:strict) }
+    assert_equal 1, root::XML.fragment("<a>").errors.size
+  end
+
+  def test_markup_is_parsed_in_the_context_of_its_node
+    doc = root.XML(%(<a xmlns="u" xmlns:p="v"><b/></a>))
+    b = doc.root.child
+    b.add_child(%(<c/><p:d p:k="1">t</p:d>))
+    assert_equal %(<a xmlns="u" xmlns:p="v"><b><c/><p:d p:k="1">t</p:d></b></a>), doc.root.to_xml(save_with: 0)
+    assert_equal %w[u v], b.children.map { _1.namespace.href }
+    assert_equal ["u"], doc.fragment("<e/>").children.map { _1.namespace.href }
+    assert_raises(root::XML::SyntaxError) { b.parse("<c>", &:strict) }
+  end
+
+  def test_nodes_take_the_default_namespace_where_they_go
+    doc = root.XML(%(<a xmlns="u"/>))
+    node = doc.root.add_child(root::XML::Node.new("n", doc))
+    assert_equal "u", node.namespace.href
+    other = root.XML("<z/>")
+    other.root << node
+    assert_equal %(<z><n xmlns="u"/></z>), other.root.to_xml(save_with: 0)
+  end
+
+  def test_html_nodes_in_an_xml_document
+    doc = root.XML("<a/>")
+    doc.root << root::HTML5("<p>x<svg/></p>").at_css("p")
+    assert_equal %(<a><p xmlns:svg="http://www.w3.org/2000/svg">x<svg:svg/></p></a>), doc.root.to_xml(save_with: 0)
+  end
+
+  def test_subclasses
+    subclass = Class.new(root::XML::Document)
+    assert_instance_of subclass, subclass.parse("<a/>")
+  end
+end
+
+class TestXMLParseNokogiri < Minitest::Test
+  include XMLParseContract
+
+  def root = Nokogiri
+end
+
+class TestXMLParseLobzique < Minitest::Test
+  include XMLParseContract
+
+  def root = Lobzique
+
+  # Departures (ARCHITECTURE.md)
+
+  def test_a_fatal_error_ends_the_parse
+    doc = Lobzique.XML("<a>x &nbsp; <b/></a>")
+    assert_equal "<a>x </a>", doc.root.to_xml
+    assert_equal [1, 5, 26], doc.errors.fetch(0).then { [_1.line, _1.column - 1, _1.code] }
+    assert_equal "<a>x</a>", Lobzique.XML("<a>x\xFFy</a>").root.to_xml
+  end
+
+  def test_entities_are_expanded_without_noent
+    doc = Lobzique.XML(%(<!DOCTYPE a [<!ENTITY e "x">]><a b="&e;">&e;</a>))
+    assert_equal %(<a b="x">x</a>), doc.root.to_xml
+    assert_equal %(<!DOCTYPE a [<!ENTITY e "x">]>), doc.internal_subset.to_xml
+  end
+
+  def test_entities_that_are_not_loaded_are_text
+    doc = Lobzique.XML(%(<!DOCTYPE a SYSTEM "x"><a>&nbsp;</a>), &:strict)
+    assert_equal "&nbsp;", doc.root.text
+    assert_predicate doc.errors.fetch(0), :warning?
+  end
+
+  def test_declared_defaults_apply_to_prefixed_attributes
+    doc = Lobzique.XML(%(<!DOCTYPE a [<!ATTLIST a xmlns:p CDATA "u" p:b CDATA "1">]><a/>))
+    assert_equal "1", doc.root["p:b"]
+  end
+
+  def test_entity_expansion_is_limited
+    entities = (1..30).map { %(<!ENTITY e#{_1} "&e#{_1 - 1};&e#{_1 - 1};">) }.join
+    doc = unstressed { Lobzique.XML(%(<!DOCTYPE a [<!ENTITY e0 "ha">#{entities}]><a>&e30;</a>)) }
+    assert_equal [114], doc.errors.map(&:code)
+  end
+end
