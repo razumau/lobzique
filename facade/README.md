@@ -23,8 +23,6 @@ that names the facade:
 
 - `XML::Reader`, SAX, `Builder`, schemas, XSLT and `Slop`. That rules out
   ruby-saml, fog-xml and most API clients that write XML;
-- `to_html` and `inner_html` on nodes of an XML document, which is libxml2's
-  HTML serializer. `to_xml` works;
 - adding namespace definitions (`create_element` with `xmlns`,
   `namespace=`);
 - `Nokogiri::CSS.parse`, `CSS::Node` and `CSS::Tokenizer`: CSS is parsed

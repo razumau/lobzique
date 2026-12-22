@@ -373,6 +373,7 @@ assemble it.
 | `xml::input`, `xml::tokenizer`, `xml::dtd` | the XML parser (docs/xml.md): encoding detection and decoding, a pull parser that checks well-formedness and namespaces and expands entities, the internal subset |
 | `xml::parse` | the tokenizer's events into the arena, a chunk at a time: documents (`DocumentParser`) and content in the scope of a node (`FragmentParser`, in a scratch document) |
 | `xml::serialize` | `native_write_to`: libxml2's `xmlSaveTree` for XML and XHTML output, with its escaping, formatting, XHTML 1.0 appendix C rules and encoding switch; the binding transcodes the result |
+| `xml::html` | `native_write_to` for `to_html` in XML documents: libxml2's `htmlNodeDumpFormatOutput`, with its formatting, URI escaping, `Content-Type` `<meta>` and named entities where no encoding is known |
 | `css` | Nokogiri's CSS front end, ported: `tokenizer` (rex rules in order), `parser` (racc's parse loop over `tables`, which `script/generate_css_tables` generates from Nokogiri's parser, and the grammar's actions), `translate` (`XPathVisitor`, building `xpath` trees where it writes strings) and `write` (`XPathVisitor` again, writing the strings, for `CSS.xpath_for`) |
 | `xpath` | `ast` (expressions as trees, operators of one precedence as lists), `eval` (libxml2's evaluation: XPath 1.0 values, comparisons and functions, node sets in document order, positions per step, libxml2's evaluation errors, custom calls answered in rounds), `parse` (XPath strings read as libxml2 reads them, with its error codes); `XML::XPathContext` errors |
 | `work` | a count of nodes read, bytes escaped and parser calls, kept only under `cfg(fuzzing)`, so `html5_scaling` can check that work grows linearly |
@@ -425,7 +426,8 @@ assemble it.
 | `Node#parse` after errors with nothing parsed | parses again as a fragment without the context, in a new document | returns the empty NodeSet | the fallback emulates recovery for libxml2 < 2.13; the HTML5 parser always recovers |
 | nodes `in_context` returns | unlinked, but each keeps its `previous_sibling` | unlinked from each other too | a stale link into nodes that aren't siblings |
 | parse error text | gumbo's, with line and column | html5ever's, with line only | different parsers; listed in `test/differential/known.yml` if compared |
-| libxml2's HTML serializer | `to_html` of nodes in XML documents, and save options that ask for it | `NotImplementedError` | HTML documents use the HTML5 serializer (decision 3); for XML documents it is not ported yet |
+| libxml2's HTML output of HTML documents | save options that ask for it along with XML | `NotImplementedError` | HTML documents use the HTML5 serializer (decision 3) |
+| `to_html` in an XML document with `html` and `head` elements | adds a `Content-Type` `<meta>` to the document, or changes the one there, and then writes it | writes the same and leaves the document alone | writing shouldn't edit |
 | output encodings for `to_xml` and `to_xhtml` | libxml2's encoding handlers and names; output stops at invalid UTF-8 | Ruby's transcoders and encoding names, with `&#NNN;` for characters the encoding lacks, as libxml2 writes them; invalid UTF-8 is replaced; a name Ruby doesn't know writes nothing, as one libxml2 doesn't know does | the core has no transcoders; names differ only outside the common ones |
 | `native_write_to` writes | one `io.write` per 4 KB | one `io.write` | only an IO object that counts its calls can tell |
 | CDATA sections in SVG and MathML | a CDATA node, which also takes in the text next to the section; `to_html` writes it raw, so `&lt;img&gt;` beside a section is written as `<img>` | text, as in the HTML standard; the parser makes no CDATA nodes | the output parses back as the tree it came from; sanitized output differs from Rails::HTML5's, which has Loofah's escaping of CDATA on top (`<![CDATA[a<b]]>` is `a&amp;lt;b` there and `a&lt;b` here), `known.yml` lists the cases |
@@ -468,7 +470,7 @@ assemble it.
   `HTML5::Node#write_to` → native `html_standard_serialize` → a UTF-8
   string, encoded into the document's encoding with `&#x…;` for unmappable
   characters.
-- **XML and XHTML.** `doc.to_xhtml` → `to_format` → `serialize` →
+- **XML and XHTML**, and HTML in XML documents. `doc.to_xhtml` → `to_format` → `serialize` →
   `HTML5::Node#write_to` (`XML::Node#write_to` in XML documents) → native
   `native_write_to` → core `xml::write`, escaped and formatted as libxml2
   does → transcoded into the requested encoding, or the document's when

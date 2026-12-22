@@ -1,9 +1,11 @@
-//! XML parsing to the specification (docs/xml.md), and XML and XHTML output
+//! XML parsing to the specification (docs/xml.md), and XML, XHTML and HTML output
 //! as libxml2 writes it for Nokogiri, over the arena DOM.
 
 mod cursor;
 mod dtd;
 mod error;
+mod html;
+mod html_entities;
 mod input;
 mod parse;
 #[cfg(test)]

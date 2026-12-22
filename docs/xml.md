@@ -12,8 +12,10 @@ Dispatch parses any `*xml` response with `XML::Document.parse`, so
 
 Tier 1 is done except `XML::Reader`: the tokenizer, the tree builder,
 `XML::Document.parse`, `XML()`, `XML.fragment`, `Node#parse` in XML documents,
-`remove_namespaces!`, the facade's stubs, conformance tests, the
-differential's XML mode and a fuzz target. What building it showed:
+`remove_namespaces!`, `to_html` in XML documents, the facade's stubs,
+conformance tests, the differential's XML mode and a fuzz target. On the
+facade, the suite of inline_svg 1.10.0 passes. It was run by hand, not yet by a
+script. What building it showed:
 
 - **xmlconf can't be a fixture.** James Clark's cases may be redistributed
   only as his unmodified archive. `script/fetch_xmlconf` downloads the suite,
@@ -27,8 +29,9 @@ differential's XML mode and a fuzz target. What building it showed:
 - **Input can't be fed in pieces yet.** The tokenizer yields events, so a parse
   handles interrupts, but it holds the whole input. `PushParser` (tier 3)
   needs more.
-- **`to_html` in XML documents** still raises: it is libxml2's HTML serializer.
-  The inventory has inline_svg as a possible caller, to check next.
+- **inline_svg can't work without `to_html` in XML documents.** It ends every
+  image with `document.to_html`, and each transformation parses that again. So
+  libxml2's HTML serializer is ported after all, for XML documents only.
 
 ## What exists before this plan
 

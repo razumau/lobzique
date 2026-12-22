@@ -20,7 +20,9 @@ module Differential
       doc.internal_subset&.unlink
       {encoding: doc.encoding.to_s, version: doc.version, tree: tree, queries: queries(doc),
        selected: select(root, doc, SELECTORS) + evaluate(doc, XPATHS),
-       html: "", xml: [doc.root.to_xml(encoding: "UTF-8"), doc.root.to_xhtml(encoding: "UTF-8")].map(&:b)}
+       xml: [doc.root.to_xml(encoding: "UTF-8"), doc.root.to_xhtml(encoding: "UTF-8")].map(&:b),
+       # The last, because Nokogiri's can add a meta to the document
+       html: [doc.root.to_html, doc.to_html(encoding: "UTF-8")].map(&:b).join("\n")}
     rescue root::XML::SyntaxError
       {error: "not well-formed"}
     end

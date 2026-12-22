@@ -404,7 +404,7 @@ impl Node {
         Ok(utf8_string(ruby, html))
     }
 
-    /// The XML and XHTML output of libxml2 for the node, transcoded and written
+    /// The XML, XHTML and HTML output of libxml2 for the node, transcoded and written
     /// to `io`.
     fn native_write_to(
         ruby: &Ruby,
@@ -423,7 +423,7 @@ impl Node {
             .map_err(|xml::HtmlUnsupported| {
                 Error::new(
                     ruby.exception_not_imp_error(),
-                    "libxml2's HTML serializer isn't supported; HTML documents use the HTML5 one",
+                    "HTML documents have no libxml2 HTML output, only the HTML5 one",
                 )
             })?;
         if let Some(string) = transcode(ruby, output)? {
@@ -642,11 +642,16 @@ fn reparent(ruby: &Ruby, pivot: &Node, node: Value, position: Position) -> Resul
 /// for characters that the encoding lacks, as the encoder of libxml2 writes
 /// them. `None` for an encoding that Ruby does not know. libxml2 writes nothing
 /// for it.
-fn transcode(ruby: &Ruby, output: xml::Output) -> Result<Option<RString>, Error> {
-    let string = utf8_string(ruby, output.bytes);
-    let Some(label) = output.encoding else {
-        return Ok(Some(string));
+fn transcode(ruby: &Ruby, mut output: xml::Output) -> Result<Option<RString>, Error> {
+    let Some(mut label) = output.encoding else {
+        return Ok(Some(utf8_string(ruby, output.bytes)));
     };
+    if label.eq_ignore_ascii_case(b"UTF-16") {
+        // Little-endian with a byte order mark. Ruby writes big-endian.
+        label = b"UTF-16LE".to_vec();
+        output.bytes.splice(..0, "\u{FEFF}".bytes());
+    }
+    let string = utf8_string(ruby, output.bytes);
     let Some(encoding) = std::str::from_utf8(&label)
         .ok()
         .and_then(|label| ruby.find_encindex(label).ok())
@@ -673,7 +678,10 @@ fn character_reference(
     args: &[Value],
     _block: Option<Proc>,
 ) -> Result<String, Error> {
-    let character: u32 = args[0].funcall("ord", ())?;
+    // Ruby passes it in the encoding of the last conversion step: EUC-JP
+    // on the way to ISO-2022-JP.
+    let character: Value = args[0].funcall("encode", ("UTF-8",))?;
+    let character: u32 = character.funcall("ord", ())?;
     Ok(format!("&#{character};"))
 }
 

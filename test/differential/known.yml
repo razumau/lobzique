@@ -170,7 +170,7 @@
     is dropped here and kept as an attribute by libxml2, and a system
     identifier with a fragment is accepted.
 - mode: xml
-  match: \Axmlconf/(oasis/p18pass1|xmltest/valid/sa/out/01[67])\.xml\z
+  match: \Axmlconf/(ibm/valid/P16/(ibm16v02|out/ibm16v0[12])|oasis/p1[68]pass1|xmltest/valid/sa/out/01[67])\.xml\z
   reason: >-
     An empty CDATA section is a node, which libxml2 drops, and a processing
     instruction without data is written `<?x?>` however it was spaced.

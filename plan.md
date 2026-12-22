@@ -164,8 +164,8 @@ html5lib tokenizer inputs.
       serializer ported to the core. The differential harness compares
       five outputs per case (XML, XHTML, XHTML in US-ASCII, the first
       element's XHTML, XHTML with no encoding). libxml2's HTML serializer,
-      which `to_html` reaches only in XML documents, raises
-      `NotImplementedError`.
+      which `to_html` reaches only in XML documents, came with XML
+      (`docs/xml.md`).
 
    Later, once profiling shows where it pays: move hot ported Ruby methods
    into Rust. Methods that subclasses and mixins override (`to_s`,

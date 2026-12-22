@@ -5,6 +5,7 @@
 //! `&#NNN;` for characters that the target encoding lacks. [`write`] does
 //! the first half and names the encoding for the second.
 
+use super::html;
 use crate::dom::{c_string, Doctype, Document, DocumentKind, NodeId, NodeKind};
 
 /// Nokogiri's `SaveOptions`, libxml2's `xmlSaveOption`.
@@ -28,8 +29,8 @@ pub struct Output {
     pub encoding: Option<Vec<u8>>,
 }
 
-/// The options ask for the HTML serializer of libxml2, which is not ported
-/// (plan.md decision 3).
+/// The options ask for the HTML serializer of libxml2 for an HTML document. Those
+/// have the HTML5 one (plan.md decision 3).
 #[derive(Debug, PartialEq, Eq)]
 pub struct HtmlUnsupported;
 
@@ -55,30 +56,21 @@ pub fn write(
     } else {
         options & AS_HTML != 0 || (document.kind() == DocumentKind::Html && options & AS_XML == 0)
     };
-    if html {
+    if html && document.kind() == DocumentKind::Html {
         return Err(HtmlUnsupported);
     }
-    let mut saver = Saver {
-        document,
-        out: Vec::new(),
-        encoding,
-        switched_encoding: None,
-        options,
-        format: options & FORMAT != 0,
-        level: 0,
-        indent,
-        indent_count: if indent.is_empty() {
-            0
-        } else {
-            MAX_INDENT / indent.len()
-        },
-        escape: if encoding.is_none() {
-            Escape::Entities
-        } else {
-            Escape::Content
-        },
-        has_encoding: document.encoding().is_some(),
-    };
+    if html {
+        let as_html_document = options & AS_XHTML != 0;
+        return Ok(html::write(
+            document,
+            id,
+            encoding,
+            options,
+            as_html_document,
+        ));
+    }
+    let has_encoding = document.encoding().is_some();
+    let mut saver = Saver::new(document, encoding, indent, options, has_encoding);
     saver.node(id, options & AS_XHTML != 0);
     let encoding = encoding.map(<[u8]>::to_vec).or(saver.switched_encoding);
     Ok(Output {
@@ -93,9 +85,9 @@ enum Escape {
     Content,
 }
 
-struct Saver<'a> {
+pub(super) struct Saver<'a> {
     document: &'a Document,
-    out: Vec<u8>,
+    pub(super) out: Vec<u8>,
     encoding: Option<&'a [u8]>,
     switched_encoding: Option<Vec<u8>>,
     options: u32,
@@ -109,7 +101,37 @@ struct Saver<'a> {
     has_encoding: bool,
 }
 
-impl Saver<'_> {
+impl<'a> Saver<'a> {
+    pub(super) fn new(
+        document: &'a Document,
+        encoding: Option<&'a [u8]>,
+        indent: &'a [u8],
+        options: u32,
+        has_encoding: bool,
+    ) -> Saver<'a> {
+        Saver {
+            document,
+            out: Vec::new(),
+            encoding,
+            switched_encoding: None,
+            options,
+            format: options & FORMAT != 0,
+            level: 0,
+            indent,
+            indent_count: if indent.is_empty() {
+                0
+            } else {
+                MAX_INDENT / indent.len()
+            },
+            escape: if encoding.is_none() {
+                Escape::Entities
+            } else {
+                Escape::Content
+            },
+            has_encoding,
+        }
+    }
+
     /// `xmlNodeDumpOutputInternal`, or `xhtmlNodeDumpOutput` with `xhtml`. They
     /// differ only where `xhtml` is read.
     fn node(&mut self, root: NodeId, xhtml: bool) {
@@ -462,7 +484,7 @@ impl Saver<'_> {
         )
     }
 
-    fn namespace_definition(&mut self, prefix: Option<&str>, href: &str) {
+    pub(super) fn namespace_definition(&mut self, prefix: Option<&str>, href: &str) {
         match prefix {
             Some("xml") => return,
             Some(prefix) => {
@@ -476,7 +498,7 @@ impl Saver<'_> {
         self.out.push(b'"');
     }
 
-    fn qualified_name(&mut self, prefix: Option<&str>, local: &str) {
+    pub(super) fn qualified_name(&mut self, prefix: Option<&str>, local: &str) {
         if let Some(prefix) = prefix {
             self.out.extend_from_slice(prefix.as_bytes());
             self.out.push(b':');
@@ -484,7 +506,7 @@ impl Saver<'_> {
         self.out.extend_from_slice(local.as_bytes());
     }
 
-    fn end_tag(&mut self, prefix: Option<&str>, local: &str) {
+    pub(super) fn end_tag(&mut self, prefix: Option<&str>, local: &str) {
         self.out.extend_from_slice(b"</");
         self.qualified_name(prefix, local);
         self.out.push(b'>');
@@ -593,7 +615,7 @@ impl Saver<'_> {
         }
     }
 
-    fn quoted(&mut self, string: &[u8]) {
+    pub(super) fn quoted(&mut self, string: &[u8]) {
         let string = c_string(string);
         if !string.contains(&b'"') {
             self.out.push(b'"');
@@ -636,7 +658,7 @@ fn is_xhtml(doctype: &Doctype) -> bool {
 }
 
 /// `htmlIsBooleanAttr`, which ignores case.
-fn is_boolean_attribute(name: &str) -> bool {
+pub(super) fn is_boolean_attribute(name: &str) -> bool {
     [
         "checked", "compact", "declare", "defer", "disabled", "ismap", "multiple", "nohref",
         "noresize", "noshade", "nowrap", "readonly", "selected",
@@ -648,7 +670,7 @@ fn is_boolean_attribute(name: &str) -> bool {
 /// `xmlGetUTF8Char` on the bytes from a non-ASCII one: the character
 /// and how many bytes it took. A malformed sequence gives U+FFFD and one byte.
 /// Characters that XML does not allow also give U+FFFD.
-fn decode_utf8(bytes: &[u8]) -> (u32, usize) {
+pub(super) fn decode_utf8(bytes: &[u8]) -> (u32, usize) {
     let length = match bytes[0] {
         0xC2..=0xDF => 2,
         0xE0..=0xEF => 3,

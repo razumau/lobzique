@@ -31,6 +31,9 @@ fuzz_target!(|data: &[u8]| {
     let parsed = parse_document(decoded, options);
     check(&parsed.document);
     let written = to_xml(&parsed.document);
+    let encoding = (flags & 8 != 0).then_some(&b"UTF-8"[..]);
+    write(&parsed.document, NodeId::DOCUMENT, encoding, b"", FORMAT | AS_HTML)
+        .expect("XML documents have HTML output");
     // A carriage return in an entity can reach a comment, a CDATA section or
     // a processing instruction, which have no way to write it.
     if !parsed.is_well_formed() || written.contains(&b'\r') {
