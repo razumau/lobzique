@@ -174,3 +174,8 @@
   reason: >-
     An empty CDATA section is a node, which libxml2 drops, and a processing
     instruction without data is written `<?x?>` however it was spaced.
+- mode: xml
+  match: \Axmlconf/(japanese/pr-xml-(euc-jp|iso-2022-jp|shift_jis|utf-8)|oasis/p43pass1|xmltest/valid/sa/116)\.xml\z
+  reason: >-
+    XML::Reader of libxml2 keeps CR LF in a CDATA section. XML 1.0 (2.11), and
+    libxml2's own document parser, make it LF.

@@ -1,7 +1,7 @@
 //! The tree builder: the events of the [`Tokenizer`] into the arena.
 
-use super::cursor::is_space;
 use super::error::{Level, ParseError};
+use super::events::Events;
 use super::input::Input;
 use super::tokenizer::{Event, Tokenizer};
 use crate::dom::{
@@ -37,32 +37,41 @@ pub fn parse_document(input: Input, options: ParseOptions) -> Parsed {
 
 /// A document parse that runs a chunk at a time, so that the caller can do other
 /// work between chunks.
-pub struct DocumentParser(Builder);
+pub struct DocumentParser {
+    events: Events,
+    builder: Builder,
+}
 
 impl DocumentParser {
     pub fn new(input: Input, options: ParseOptions) -> DocumentParser {
         let tokenizer = Tokenizer::new(input, options.huge);
-        let mut builder = Builder::new(tokenizer, options);
+        let mut builder = Builder::new();
         builder.document.set_version(Some(b"1.0".to_vec()));
-        DocumentParser(builder)
+        DocumentParser {
+            events: Events::new(tokenizer, options),
+            builder,
+        }
     }
 
     /// Parses the next chunk. Returns false when the parse has ended.
     pub fn step(&mut self) -> bool {
-        self.0.step()
+        self.builder.add_chunk(&mut self.events)
     }
 
     pub fn finish(mut self) -> Parsed {
-        while self.0.step() {}
+        while self.step() {}
         Parsed {
-            document: self.0.document,
-            errors: self.0.errors,
+            document: self.builder.document,
+            errors: self.events.errors,
         }
     }
 }
 
 /// A fragment parse, like [`DocumentParser`]. It builds in a scratch document.
-pub struct FragmentParser(Builder);
+pub struct FragmentParser {
+    events: Events,
+    builder: Builder,
+}
 
 impl FragmentParser {
     /// Parses content with `namespaces` in scope.
@@ -72,17 +81,20 @@ impl FragmentParser {
         options: ParseOptions,
     ) -> FragmentParser {
         let tokenizer = Tokenizer::for_fragment(input, options.huge, namespaces);
-        FragmentParser(Builder::new(tokenizer, options))
+        FragmentParser {
+            events: Events::new(tokenizer, options),
+            builder: Builder::new(),
+        }
     }
 
     /// Parses the next chunk. Returns false when the parse has ended.
     pub fn step(&mut self) -> bool {
-        self.0.step()
+        self.builder.add_chunk(&mut self.events)
     }
 
     pub fn finish(mut self) -> (ParsedFragment, Vec<ParseError>) {
-        while self.0.step() {}
-        (ParsedFragment(self.0.document), self.0.errors)
+        while self.step() {}
+        (ParsedFragment(self.builder.document), self.events.errors)
     }
 }
 
@@ -106,7 +118,7 @@ pub fn namespaces_in_scope(document: &Document, context: NodeId) -> Vec<Namespac
 }
 
 /// The tree of a fragment, in a scratch document.
-pub struct ParsedFragment(Document);
+pub struct ParsedFragment(pub(super) Document);
 
 impl ParsedFragment {
     /// Copies the top-level nodes into `document`, unlinked. Each defines
@@ -120,82 +132,42 @@ impl ParsedFragment {
 }
 
 /// A step ends after about this many bytes. Fewer under Miri, as for HTML.
-const CHUNK: usize = if cfg!(miri) { 1 << 8 } else { 1 << 16 };
+pub(super) const CHUNK: usize = if cfg!(miri) { 1 << 8 } else { 1 << 16 };
 
-struct Builder {
-    tokenizer: Tokenizer,
-    options: ParseOptions,
-    document: Document,
-    /// The open elements, after the document itself.
-    open: Vec<Open>,
-    /// White space that `no_blanks` drops, unless what follows makes it text.
-    held_space: Option<String>,
-    errors: Vec<ParseError>,
-}
-
-struct Open {
-    node: NodeId,
-    /// `xml:space="preserve"` is in effect.
-    preserves_space: bool,
+/// Appends what events stand for to a document.
+pub(super) struct Builder {
+    pub document: Document,
+    /// The document itself, then the open elements.
+    open: Vec<NodeId>,
 }
 
 impl Builder {
-    fn new(tokenizer: Tokenizer, options: ParseOptions) -> Builder {
+    pub fn new() -> Builder {
         Builder {
-            tokenizer,
-            options,
             document: Document::new(DocumentKind::Xml),
-            open: vec![Open {
-                node: NodeId::DOCUMENT,
-                preserves_space: false,
-            }],
-            held_space: None,
-            errors: Vec::new(),
+            open: vec![NodeId::DOCUMENT],
         }
     }
 
-    fn step(&mut self) -> bool {
-        let end = self.tokenizer.progress() + CHUNK;
-        while self.tokenizer.progress() < end {
-            let event = self.tokenizer.next_event();
-            self.errors
-                .extend(std::iter::from_fn(|| self.tokenizer.take_error()));
-            match event {
-                Ok(Some(event)) => self.add(event),
-                Ok(None) => return false,
-                Err(error) => {
-                    self.errors.push(error);
-                    return false;
-                }
+    /// Returns false when the events have ended.
+    fn add_chunk(&mut self, events: &mut Events) -> bool {
+        let end = events.progress() + CHUNK;
+        while events.progress() < end {
+            match events.next_event() {
+                Some(event) => self.add(event),
+                None => return false,
             }
         }
         true
     }
 
-    fn current(&self) -> &Open {
-        self.open.last().expect("the document stays open")
-    }
-
     fn append(&mut self, node: NodeId) {
         self.document
-            .append_child(self.current().node, node)
+            .append_child(*self.open.last().expect("the document stays open"), node)
             .expect("the parser puts nodes where they can go");
     }
 
-    fn append_text(&mut self, text: String) {
-        let text = self.document.create_text(text.into_bytes());
-        self.append(text);
-    }
-
-    fn add(&mut self, event: Event) {
-        if let Some(space) = self.held_space.take() {
-            // The whole content of an element, or next to a CDATA section
-            let is_only_child = event == Event::EndElement
-                && self.document.first_child(self.current().node).is_none();
-            if is_only_child || matches!(event, Event::CData(_)) {
-                self.append_text(space);
-            }
-        }
+    pub fn add(&mut self, event: Event) {
         match event {
             Event::Declaration {
                 version,
@@ -224,40 +196,24 @@ impl Builder {
                 name,
                 attributes,
                 namespaces,
+                ..
             } => {
                 let node = self.document.create_element_defining(name, namespaces);
                 self.append(node);
-                let mut preserves_space = self.current().preserves_space;
                 for (name, value) in attributes {
-                    if &*name.local == "space" && name.prefix.as_deref() == Some("xml") {
-                        preserves_space = value == "preserve";
-                    }
                     let attribute = self.document.create_attribute(name, value.into_bytes());
                     self.document
                         .append_attribute(node, attribute)
                         .expect("an element takes attributes");
                 }
-                self.open.push(Open {
-                    node,
-                    preserves_space,
-                });
+                self.open.push(node);
             }
             Event::EndElement => {
                 self.open.pop();
             }
-            Event::Text {
-                text,
-                has_references,
-            } => {
-                let droppable = self.options.no_blanks
-                    && !has_references
-                    && !self.current().preserves_space
-                    && text.bytes().all(is_space);
-                if droppable && !self.follows_cdata() {
-                    self.held_space = Some(text);
-                } else {
-                    self.append_text(text);
-                }
+            Event::Text { text, .. } => {
+                let text = self.document.create_text(text.into_bytes());
+                self.append(text);
             }
             Event::CData(text) => {
                 let cdata = self.document.create_cdata(text.into_bytes());
@@ -274,11 +230,5 @@ impl Builder {
                 self.append(instruction);
             }
         }
-    }
-
-    fn follows_cdata(&self) -> bool {
-        self.document
-            .last_child(self.current().node)
-            .is_some_and(|last| matches!(self.document.node_kind(last), NodeKind::CData(_)))
     }
 }

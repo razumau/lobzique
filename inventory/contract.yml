@@ -2661,8 +2661,8 @@ entries:
       - lib/logstash/filters/xml.rb:228
 - api: Nokogiri::XML::Reader
   kind: class
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: creek and roo read sheets with it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -2877,8 +2877,8 @@ entries:
       - lib/saml_idp/xml_security.rb:160
 - api: Nokogiri::XML.Reader
   kind: singleton
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: creek and roo read sheets with it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -11502,8 +11502,8 @@ entries:
       - lib/xml_security.rb:42
 - api: Nokogiri::XML::Reader::TYPE_ELEMENT
   kind: constant
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: creek and roo read sheets with it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -11533,8 +11533,8 @@ entries:
       - lib/roo/utils.rb:106
 - api: Nokogiri::XML::Reader::TYPE_END_ELEMENT
   kind: constant
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: creek and roo read sheets with it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -11555,8 +11555,8 @@ entries:
       - lib/creek/sheet.rb:94
 - api: Nokogiri::XML::Reader.from_io
   kind: singleton
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: creek and roo read sheets with it (docs/xml.md)
   usage: runtime
   domains:
   - xml

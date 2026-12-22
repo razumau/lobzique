@@ -640,7 +640,7 @@ impl<'a> Saver<'a> {
 }
 
 /// `xmlIsXHTML`: whether a doctype names one of the DTDs of XHTML 1.0.
-fn is_xhtml(doctype: &Doctype) -> bool {
+pub(super) fn is_xhtml(doctype: &Doctype) -> bool {
     const PUBLIC_IDS: [&[u8]; 3] = [
         b"-//W3C//DTD XHTML 1.0 Strict//EN",
         b"-//W3C//DTD XHTML 1.0 Frameset//EN",

@@ -705,7 +705,7 @@ fn write_to_io(ruby: &Ruby, io: Value, string: RString) -> Result<(), Error> {
     }
 }
 
-fn optional_c_string(value: Value) -> Result<Option<Vec<u8>>, Error> {
+pub fn optional_c_string(value: Value) -> Result<Option<Vec<u8>>, Error> {
     if value.is_nil() {
         Ok(None)
     } else {

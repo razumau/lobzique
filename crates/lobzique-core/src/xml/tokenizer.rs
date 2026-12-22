@@ -9,7 +9,7 @@ use super::input::Input;
 use crate::dom::{LocalName, Namespace, NamespaceDefinition, Prefix, QualName};
 use html5ever::ns;
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::rc::Rc;
+use std::sync::Arc;
 
 const XMLNS_NAMESPACE: &str = "http://www.w3.org/2000/xmlns/";
 
@@ -37,6 +37,8 @@ pub enum Event {
         name: QualName,
         attributes: Vec<(QualName, String)>,
         namespaces: Vec<NamespaceDefinition>,
+        /// Written as `<a/>`, not `<a></a>`.
+        is_empty: bool,
     },
     EndElement,
     /// All the text up to the next markup.
@@ -64,9 +66,9 @@ enum State {
 
 /// The document, or the replacement text of an entity being read.
 struct Source {
-    text: Rc<str>,
+    text: Arc<str>,
     position: usize,
-    entity: Option<Rc<str>>,
+    entity: Option<Arc<str>>,
     /// The number of open elements where the entity began. It must end with
     /// the same ones open.
     depth: usize,
@@ -268,7 +270,7 @@ impl Tokenizer {
     /// the root element.
     fn outside_root(&mut self) -> Read<Option<Event>> {
         let source = &mut self.sources[0];
-        let text = Rc::clone(&source.text);
+        let text = Arc::clone(&source.text);
         let mut cursor = Cursor::new(&text, source.position);
         cursor.skip_space();
         source.position = cursor.position;
@@ -324,7 +326,7 @@ impl Tokenizer {
     fn content(&mut self) -> Read<Option<Event>> {
         loop {
             let source = self.sources.last_mut().expect("the document stays open");
-            let text = Rc::clone(&source.text);
+            let text = Arc::clone(&source.text);
             let mut cursor = Cursor::new(&text, source.position);
             match cursor.peek() {
                 None if source.entity.is_some() => {
@@ -424,7 +426,7 @@ impl Tokenizer {
 
     fn start_tag(&mut self) -> Read<Event> {
         let source = self.sources.last().expect("the document stays open");
-        let text = Rc::clone(&source.text);
+        let text = Arc::clone(&source.text);
         let mut cursor = Cursor::new(&text, source.position);
         cursor.expect("<", Code::NameRequired)?;
         let name = cursor.name()?;
@@ -538,6 +540,7 @@ impl Tokenizer {
             name,
             attributes: resolved,
             namespaces,
+            is_empty: self.ends_element,
         }
     }
 

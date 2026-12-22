@@ -101,7 +101,6 @@ class TestFacade < Minitest::Test
   # What lobzique leaves out raises with a reason, not NoMethodError.
   def test_unsupported_methods
     [
-      ["Nokogiri::XML.Reader", -> { Nokogiri::XML::Reader("<a/>") }],
       ["Nokogiri::XML.Schema", -> { Nokogiri::XML::Schema("<a/>") }],
       ["Nokogiri.XSLT", -> { Nokogiri::XSLT("<a/>") }],
       ["Nokogiri::CSS.parse", -> { Nokogiri::CSS.parse("p") }],
@@ -134,7 +133,7 @@ class TestFacade < Minitest::Test
   def test_unsupported_constants
     %w[
       Nokogiri::XML::Builder Nokogiri::HTML::Builder Nokogiri::HTML5::Builder
-      Nokogiri::XML::SAX Nokogiri::HTML4::SAX Nokogiri::XML::Reader Nokogiri::XSLT
+      Nokogiri::XML::SAX Nokogiri::HTML4::SAX Nokogiri::XSLT
       Nokogiri::CSS::Node Nokogiri::HTML::NamedCharacters
     ].each do |name|
       error = assert_raises(NameError, name) { Object.const_get(name) }

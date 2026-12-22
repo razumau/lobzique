@@ -37,10 +37,6 @@ module Nokogiri
         mod.singleton_class.prepend(hook)
       end
 
-      reader = "no XML::Reader"
-      stub_methods(reader, XML, :Reader)
-      stub_constants(reader, XML, :Reader)
-
       schema = "no schema validation"
       stub_methods(schema, XML, :Schema, :RelaxNG)
       stub_constants(schema, XML, :Schema, :RelaxNG)

@@ -41,7 +41,7 @@ when the Nokogiri version in `Gemfile.lock` moves.
 - `css/parser`, `tokenizer`, `xpath_visitor` and `css/node`: ported to the
   core instead (`css`), so `Searchable` gets a compiled `CSS::Selector`
   where Nokogiri gets an XPath string.
-- SAX, XSLT, Builder, Reader, Schema and RelaxNG.
+- SAX, XSLT, Builder, Schema and RelaxNG.
 
 ### HTML4 names (`lib/lobzique/html4`)
 
@@ -148,8 +148,8 @@ Nokogiri's path, a header naming it, `# lobzique:` on changes.
 On the facade nothing at boot says that Nokogiri isn't there, so what
 lobzique leaves out fails loudly at the first call:
 `facade/lib/nokogiri/unsupported.rb` defines Nokogiri's entry points to
-`XML::Reader`, schemas, the Builder, SAX, XSLT, the CSS syntax tree and Slop
-(`XML::Reader()`, `CSS.parse`, …) to raise `NotImplementedError`,
+schemas, the Builder, SAX, XSLT, the CSS syntax tree and Slop
+(`XML::Schema()`, `CSS.parse`, …) to raise `NotImplementedError`,
 and makes their constants (`XML::Builder`, `XML::SAX`, …) raise `NameError`
 from `const_missing`, both naming the facade and pointing to seam mode.
 `const_missing` keeps `defined?` false for them. `Nokogiri.parse`, `make`
@@ -344,6 +344,7 @@ returned in one call.
 | `Lobzique::Html5ever` | `parse(input, url, klass, **limits)`, `fragment(fragment, input, context, **limits)` and the `DEFAULT_MAX_*` limits | `Nokogiri::Gumbo` |
 | `XML::Namespace` | a node's namespace: `prefix`, `href` | same |
 | `XML::XPathContext` | `new(node)`, `node=`, `register_ns`, `register_variable`, `evaluate(path, handler)`: a `CSS::Selector` or an XPath string | same |
+| `XML::Reader` | `from_memory`, `from_io` and the cursor's methods. It wraps the core's `xml::Reader` in a `RefCell` borrowed as an arena is (memory model, rule 3) | same |
 | `CSS::Selector` | `new(rule, prefixes:, doctype:, namespaces:, builtins:, first:)`: a selector list compiled for the implied XPath contexts of the searching class, as Nokogiri's `XPathVisitor` is configured | none; Nokogiri translates CSS into XPath strings |
 | `CSS::Parser` | `xpath_for(selector, visitor)`: the XPath strings for a selector list, reading the visitor's `builtins`, `doctype`, `prefix` and `namespaces` | a Ruby class (racc), same method |
 
@@ -372,6 +373,8 @@ assemble it.
 | `html5::serialize` | `html_standard_serialize`, byte for byte with Nokogiri::HTML5 |
 | `xml::input`, `xml::tokenizer`, `xml::dtd` | the XML parser (docs/xml.md): encoding detection and decoding, a pull parser that checks well-formedness and namespaces and expands entities, the internal subset |
 | `xml::parse` | the tokenizer's events into the arena, a chunk at a time: documents (`DocumentParser`) and content in the scope of a node (`FragmentParser`, in a scratch document) |
+| `xml::events` | the tokenizer's events for `xml::parse` and `xml::reader`, without the white space `NOBLANKS` drops |
+| `xml::reader` | `XML::Reader`'s cursor: the open elements and the current event. `outer_xml` and `inner_xml` queue the events of the current element, which the cursor reads later |
 | `xml::serialize` | `native_write_to`: libxml2's `xmlSaveTree` for XML and XHTML output, with its escaping, formatting, XHTML 1.0 appendix C rules and encoding switch; the binding transcodes the result |
 | `xml::html` | `native_write_to` for `to_html` in XML documents: libxml2's `htmlNodeDumpFormatOutput`, with its formatting, URI escaping, `Content-Type` `<meta>` and named entities where no encoding is known |
 | `css` | Nokogiri's CSS front end, ported: `tokenizer` (rex rules in order), `parser` (racc's parse loop over `tables`, which `script/generate_css_tables` generates from Nokogiri's parser, and the grammar's actions), `translate` (`XPathVisitor`, building `xpath` trees where it writes strings) and `write` (`XPathVisitor` again, writing the strings, for `CSS.xpath_for`) |
@@ -443,6 +446,9 @@ assemble it.
 | the internal subset | nodes for its declarations, comments and processing instructions, which XPath finds; `to_xml` writes them anew | its source on the DTD node, written back as it was | nothing in the inventory reads declarations |
 | XML in other encodings than UTF-8 and UTF-16 | libxml2's and iconv's decoders | Ruby's transcoders, with the names the HTML4 decoder takes (HTML4 names, above); bytes invalid in the encoding end the parse | as for HTML4; XML 1.0, 4.3.3 |
 | XML parse options | libxml2's | `RECOVER`, `NOBLANKS` and `HUGE` are read. `NOBLANKS` drops white space next to a tag, comment or processing instruction, unless it is all an element has, is next to CDATA, was written as a reference, or `xml:space="preserve"` applies | docs/xml.md |
+| `XML::Reader` input | read and parsed about 4 KB at a time | read whole at the first `read`, then parsed as the cursor moves | the tokenizer can't take input in pieces yet (docs/xml.md, tier 3) |
+| `XML::Reader` errors | raised up to a chunk before the cursor gets to them, and by `attribute_hash` and `namespaces`, which parse the whole element | raised by the `read` that meets them, or by `outer_xml` of an element they are in | what comes before an error can be read |
+| other `XML::Reader` differences | keeps CR LF in CDATA; `inner_xml` of a doctype has the comments in it; `base_uri` keeps dot segments of an absolute path; `state` is 3 once the input is read | LF; empty; removed; 3 at the end | XML 1.0, 2.11; RFC 3986 |
 | `XML::Namespace` objects | one per libxml2 `xmlNs`, shared by the nodes that use it | a new object per call to `namespace`, `namespace_definitions` or `namespace_scopes` | the arena keeps namespaces as names, not objects; Loofah and rails-html-sanitizer read only `prefix` and `href` |
 | `Node#pointer_id` | the libxml2 node's address | the address of the document's data, which doesn't move, and the node id | arena nodes have no address of their own; the value is still unique among live nodes, which is what `==` needs |
 | native parser module | `Gumbo` | `Html5ever` | named after the engine it binds |
@@ -461,6 +467,9 @@ assemble it.
   `XML(string)` → `XML::Document.parse` → native `read_memory` → the core
   detects the encoding, or `Document.transcode` decodes it in Ruby → the core
   builds an arena, a chunk at a time → `@url`, `@errors`.
+- **Reading XML.** `XML::Reader(io)` → `Reader.new` → native `from_io` →
+  `initialize`. The first `read` reads the IO and decodes it as a document's
+  → core `Reader::read` → `@errors`. The other methods answer from the cursor.
 - **Mutation.** `node.add_child("<b>x</b>")` → `coerce` → `fragment`, which
   parses in the context of `node` (`HTML5::Node#fragment`) →
   `add_child_node_and_reparent_attrs` → native `add_child_node` → core

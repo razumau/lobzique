@@ -82,7 +82,7 @@ jobs:
         # allocation of more than 512 MB, well under the 2 GB RSS limit.
         # html5_scaling counts work to catch slowness under the timeout.
         # The dictionary of a target is fuzz/<target>.dict, or the one of html5
-        # for html5_scaling.
+        # for html5_scaling and of xml for xml_reader.
         run: |
           mkdir -p "fuzz/corpus/$TARGET"
           find fuzz/corpus -mindepth 1 -maxdepth 1 ! -name "$TARGET" -exec rm -rf {} +
@@ -90,7 +90,7 @@ jobs:
           if [ "$TARGET" = html5 ] || [ "$TARGET" = html5_in_context ] || [ "$TARGET" = html5_round_trip ] || [ "$TARGET" = dom ]; then
             seeds=(test/fixtures/wpt-parsing/tree-construction test/fixtures/html5lib-tests/tokenizer)
           fi
-          if [ "$TARGET" = xml ]; then
+          if [ "$TARGET" = xml ] || [ "$TARGET" = xml_reader ]; then
             script/fetch_xmlconf
             seeds=(tmp/xmlconf/xmltest tmp/xmlconf/eduni tmp/xmlconf/sun)
           fi
@@ -99,6 +99,8 @@ jobs:
             dict=(-dict="$PWD/fuzz/$TARGET.dict")
           elif [ "$TARGET" = html5_scaling ]; then
             dict=(-dict="$PWD/fuzz/html5.dict")
+          elif [ "$TARGET" = xml_reader ]; then
+            dict=(-dict="$PWD/fuzz/xml.dict")
           fi
           fork=()
           if [ "$FUZZ_WORKERS" -gt 1 ]; then

@@ -9,6 +9,7 @@ pub mod node;
 pub mod node_set;
 pub mod parse;
 pub mod processing_instruction;
+pub mod reader;
 pub mod syntax_error;
 pub mod text;
 pub mod xpath_context;
@@ -43,6 +44,7 @@ pub fn init(ruby: &Ruby) -> Result<(), Error> {
     document::init(ruby)?;
     parse::init(ruby)?;
     processing_instruction::init(ruby)?;
+    reader::init(ruby)?;
     xpath_context::init(ruby)?;
     Ok(())
 }

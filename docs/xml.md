@@ -10,12 +10,13 @@ Dispatch parses any `*xml` response with `XML::Document.parse`, so
 
 ## Status
 
-Tier 1 is done except `XML::Reader`: the tokenizer, the tree builder,
+Tier 1 is done: the tokenizer, the tree builder,
 `XML::Document.parse`, `XML()`, `XML.fragment`, `Node#parse` in XML documents,
-`remove_namespaces!`, `to_html` in XML documents, the facade's stubs,
-conformance tests, the differential's XML mode and a fuzz target. On the
-facade, the suite of inline_svg 1.10.0 passes. It was run by hand, not yet by a
-script. What building it showed:
+`remove_namespaces!`, `XML::Reader`, `to_html` in XML documents, the facade's
+stubs, conformance tests, the differential's XML mode and fuzz targets for the
+tree builder and `Reader`. On the facade, the suites of inline_svg 1.10.0 and
+creek pass, and roo's except the two tests that write XML with `Builder` (tier
+2). They were run by hand, not yet by a script. What building it showed:
 
 - **xmlconf can't be a fixture.** James Clark's cases may be redistributed
   only as his unmodified archive. `script/fetch_xmlconf` downloads the suite,
@@ -27,8 +28,9 @@ script. What building it showed:
   either, so the element keeps `prefix:name` as its name.
 - **`HUGE` is read**: it allows deeper trees, as in libxml2.
 - **Input can't be fed in pieces yet.** The tokenizer yields events, so a parse
-  handles interrupts, but it holds the whole input. `PushParser` (tier 3)
-  needs more.
+  handles interrupts, but it holds the whole input. So `Reader` builds no tree
+  but doesn't stream from an IO: a large sheet is in memory as text. `PushParser`
+  (tier 3) needs more, and `Reader` should use it then.
 - **inline_svg can't work without `to_html` in XML documents.** It ends every
   image with `document.to_html`, and each transformation parses that again. So
   libxml2's HTML serializer is ported after all, for XML documents only.

@@ -18,7 +18,8 @@ module Differential
       tree = dump(root, doc)
       # libxml2's XPath finds comments and entities in the DTD.
       doc.internal_subset&.unlink
-      {encoding: doc.encoding.to_s, version: doc.version, tree: tree, queries: queries(doc),
+      nodes = queries(doc) + read(root, kase.input)
+      {encoding: doc.encoding.to_s, version: doc.version, tree: tree, queries: nodes,
        selected: select(root, doc, SELECTORS) + evaluate(doc, XPATHS),
        xml: [doc.root.to_xml(encoding: "UTF-8"), doc.root.to_xhtml(encoding: "UTF-8")].map(&:b),
        # The last, because Nokogiri's can add a meta to the document
@@ -28,6 +29,18 @@ module Differential
     end
 
     private
+
+    READER_METHODS = %i[node_type name local_name prefix namespace_uri depth value value? lang base_uri
+      empty_element? attributes? attribute_count attributes outer_xml inner_xml].freeze
+
+    # What XML::Reader answers at each node.
+    def read(root, input)
+      root::XML::Reader.new(input) { |options| options.strict.noent }.map do |node|
+        # Nokogiri's has the comments of the internal subset.
+        methods = (node.node_type == root::XML::Reader::TYPE_DOCUMENT_TYPE) ? READER_METHODS - [:inner_xml] : READER_METHODS
+        "reader: #{methods.map { "#{_1}=#{node.public_send(_1).inspect}" }.join(" ")}"
+      end
+    end
 
     # Nokogiri has nodes for the declarations of a DTD (ARCHITECTURE.md,
     # Departures).

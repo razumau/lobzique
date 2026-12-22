@@ -107,6 +107,7 @@
       "css/test_xpath_visitor.rb": "0fe6694d35699b28e38a435512ff653bf7d742164da8d4cb7cda91670fec06b4",
       "decorators/test_slop.rb": "5ecbaa603bc9cab8b3375a35a180d3c028265c40ae73fc7352d5ebe9e8415a92",
       "files/huge-xpath-query.txt": "936fbe278c5011716bf4055a14eaa0bed0bae2708e6a966eb6a7401959db611e",
+      "files/snuggles.xml": "3c7f95d97761c9bbff7868340147fa22ea1ee1936cc52a65da5eb5ffc0129c2e",
       "files/staff.xml": "a8492c308e08d6b2839abd6fbfa509ff4532496eeea9c231c5b7cb9ca1124e5e",
       "files/tlm.html": "a93011a5c624f102cc3a8d7444785090c37932a5e4eda8186057641077f1c25e",
       "helper.rb": "60b6be61b2c0279c763ac90385482ae482e2ad2ac85638feed77f4fb32978172",
@@ -144,6 +145,7 @@
       "xml/test_node_inheritance.rb": "b32a2330b9052c3e1799ce15826f1b07e8ec36afcadd747733951e49a5d7b347",
       "xml/test_node_reparenting.rb": "21a11877cdab00524cb679875a0250c293338fe8b031df32a0d018962a58e615",
       "xml/test_node_set.rb": "b413ed823c3c199c14ab3a6420bc9da9bd03b33a83f1b09553d322742b5eb1bd",
+      "xml/test_reader.rb": "3404306a75c571c55a9e966e90e27dda74fddf8299261ed2d5f5d5186947233d",
       "xml/test_text.rb": "d55e6271b6a6b8a37a3f4d082d33ba8e534c562eba89419c9d145116e18cd1e9",
       "xml/test_unparented_node.rb": "54df18fe8c9e37432fba6ddd3a8509b7ff505e283579b5799716cdf078972173",
       "xml/test_xpath.rb": "bc7030b95f72c9846235392339f20421f534f104fa6d204788c9fa688a981e96"

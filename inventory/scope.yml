@@ -82,3 +82,6 @@ rules:
   - match: '\ANokogiri\.XML\z'
     scope: in
     note: only mechanize among HTML-domain gems (XML responses) (docs/xml.md)
+  - match: '\ANokogiri::XML(::|\.)Reader\b'
+    scope: in
+    note: creek and roo read sheets with it (docs/xml.md)

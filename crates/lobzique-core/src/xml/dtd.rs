@@ -4,7 +4,7 @@
 use super::cursor::{is_space, Cursor, Read};
 use super::error::{Code, Failure, Level};
 use std::collections::HashMap;
-use std::rc::Rc;
+use std::sync::Arc;
 
 /// How deep entities can refer to other entities: libxml2's limit.
 pub(super) const MAX_ENTITY_DEPTH: usize = 40;
@@ -22,7 +22,7 @@ pub(super) const MAX_NOTES: usize = 100;
 
 #[derive(Clone)]
 pub(super) enum Entity {
-    Internal(Rc<str>),
+    Internal(Arc<str>),
     External,
     Unparsed,
 }
@@ -48,8 +48,8 @@ pub(super) struct Doctype<'a> {
 
 #[derive(Default)]
 pub(super) struct Dtd {
-    entities: HashMap<Rc<str>, Entity>,
-    parameter_entities: HashMap<Rc<str>, Entity>,
+    entities: HashMap<Arc<str>, Entity>,
+    parameter_entities: HashMap<Arc<str>, Entity>,
     attributes: HashMap<String, DeclaredAttributes>,
     pub has_doctype: bool,
     pub standalone: bool,
@@ -109,7 +109,7 @@ impl Dtd {
 
     /// The declarations up to the `]` of the subset, or to the end of a parameter
     /// entity. `active` has the names of the parameter entities being read.
-    fn declarations(&mut self, cursor: &mut Cursor<'_>, active: &mut Vec<Rc<str>>) -> Read<()> {
+    fn declarations(&mut self, cursor: &mut Cursor<'_>, active: &mut Vec<Arc<str>>) -> Read<()> {
         loop {
             cursor.skip_space();
             if active.is_empty() && cursor.peek() == Some(b']') {
@@ -142,7 +142,7 @@ impl Dtd {
     fn parameter_reference(
         &mut self,
         cursor: &mut Cursor<'_>,
-        active: &mut Vec<Rc<str>>,
+        active: &mut Vec<Arc<str>>,
     ) -> Read<()> {
         let name = cursor.name()?;
         cursor.expect(";", Code::InternalSubset)?;
@@ -347,7 +347,7 @@ impl Dtd {
         text: &str,
         position: usize,
         value: &mut String,
-        active: &mut Vec<Rc<str>>,
+        active: &mut Vec<Arc<str>>,
     ) -> Read<()> {
         let mut cursor = Cursor::new(text, 0);
         loop {
@@ -380,7 +380,7 @@ impl Dtd {
         cursor: &mut Cursor<'_>,
         position: usize,
         value: &mut String,
-        active: &mut Vec<Rc<str>>,
+        active: &mut Vec<Arc<str>>,
     ) -> Read<()> {
         let start = cursor.position;
         if cursor.take("&#") {
