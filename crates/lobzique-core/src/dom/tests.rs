@@ -1058,3 +1058,67 @@ fn invariants_catch_prefixes_without_a_local_name() {
     let error = doc.check_invariants().unwrap_err();
     assert!(error.contains("no local name"), "{error}");
 }
+
+fn definition(prefix: Option<&str>, href: &str) -> NamespaceDefinition {
+    NamespaceRef { prefix, href }.into()
+}
+
+fn shown(doc: &Document, id: NodeId) -> Option<(Option<&str>, &str)> {
+    doc.namespace(id).map(|ns| (ns.prefix, ns.href))
+}
+
+#[test]
+fn namespace_definitions_of_other_nodes_go_on_the_parent() {
+    let mut doc = Document::new(DocumentKind::Xml);
+    let root = doc.create_element_named("a");
+    let text = doc.create_text(b"t".to_vec());
+    doc.append_child(root, text).unwrap();
+    let added = doc.add_namespace_definition(text, Some("x"), "urn:x");
+    assert_eq!(added, Some(definition(Some("x"), "urn:x")));
+    assert_eq!(doc.namespace_definitions(root).len(), 1);
+    assert_eq!(shown(&doc, root), None);
+
+    let kept = doc.add_namespace_definition(root, Some("x"), "urn:y");
+    assert_eq!(kept, Some(definition(Some("x"), "urn:x")));
+
+    let fragment = doc.create_fragment();
+    let comment = doc.create_comment(Vec::new());
+    doc.append_child(fragment, comment).unwrap();
+    assert_eq!(doc.add_namespace_definition(comment, None, "urn:x"), None);
+}
+
+#[test]
+fn a_default_foreign_namespace_has_no_prefix_in_an_html_document() {
+    const SVG: &str = "http://www.w3.org/2000/svg";
+    let mut doc = html();
+    let parsed = doc.create_element(QualName::new(None, ns!(svg), local_name!("svg")));
+    assert_eq!(shown(&doc, parsed), Some((Some("svg"), SVG)));
+
+    let element = doc.create_element_named("svg");
+    doc.add_namespace_definition(element, None, SVG);
+    assert_eq!(shown(&doc, element), Some((None, SVG)));
+    let copy = doc.copy(element, CopyDepth::Deep).unwrap();
+    assert_eq!(shown(&doc, copy), Some((None, SVG)));
+
+    doc.set_namespace(element, Some(definition(Some("s"), SVG)));
+    assert_eq!(shown(&doc, element), Some((Some("s"), SVG)));
+    doc.set_namespace(element, None);
+    assert_eq!(shown(&doc, element), None);
+    doc.check_invariants().unwrap();
+}
+
+#[test]
+fn an_undeclared_default_namespace_is_not_inherited_over() {
+    let mut doc = Document::new(DocumentKind::Xml);
+    let root = doc.create_element_named("a");
+    doc.add_namespace_definition(root, None, "urn:a");
+    let child = doc.create_element_named("b");
+    doc.add_namespace_definition(child, None, "");
+    doc.reparent(root, Position::LastChild, child, true)
+        .unwrap();
+    assert_eq!(shown(&doc, child), None);
+    let plain = doc.create_element_named("c");
+    doc.reparent(root, Position::LastChild, plain, true)
+        .unwrap();
+    assert_eq!(shown(&doc, plain), Some((None, "urn:a")));
+}

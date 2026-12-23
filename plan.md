@@ -126,7 +126,7 @@ html5lib tokenizer inputs.
       in `ARCHITECTURE.md`. Left out: `Node#parse`/`in_context` (step 7),
       `XML::Document#fragment` (XML parsing),
       `matches?` (CSS), and `namespace=`, `default_namespace=` and
-      `add_namespace_definition` (adding namespace definitions).
+      `add_namespace_definition` (since added, `docs/xml.md` tier 2).
    5. CSS: selectors, Nokogiri's dialect, custom pseudo-class handlers.
       Done: `css`, `at_css`, `search`, `at`, `>`, `matches?`,
       `ancestors(selector)` and `NodeSet#filter`. Nokogiri's CSS means

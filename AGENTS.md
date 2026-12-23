@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-lobzique is a Ruby gem with a Rust extension that reimplements the subset of Nokogiri's HTML API that Rails and its HTML dependencies (Loofah, rails-html-sanitizer, rails-dom-testing, Action Text) use, so libxml2 drops out of Rails' path. It also parses XML (`XML::Document.parse`, `XML()`, `XML.fragment`, `XML::Reader`). `plan.md` holds the goal, scope, phases and the design decisions (namespace and facade, XPath subset, HTML4 names parsing as HTML5, XML after HTML). `docs/xml.md` is the plan for XML and tracks what is done; SAX, Builder and schemas aren't. `ARCHITECTURE.md` describes how the code is built. Read both before any design work.
+lobzique is a Ruby gem with a Rust extension that reimplements the subset of Nokogiri's HTML API that Rails and its HTML dependencies (Loofah, rails-html-sanitizer, rails-dom-testing, Action Text) use, so libxml2 drops out of Rails' path. It also parses XML (`XML::Document.parse`, `XML()`, `XML.fragment`, `XML::Reader`) and builds it (`XML::Builder`). `plan.md` holds the goal, scope, phases and the design decisions (namespace and facade, XPath subset, HTML4 names parsing as HTML5, XML after HTML). `docs/xml.md` is the plan for XML and tracks what is done; SAX, C14N and schemas aren't. `ARCHITECTURE.md` describes how the code is built. Read both before any design work.
 
 ## Commands
 

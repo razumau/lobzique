@@ -43,6 +43,7 @@ module RubyApiFuzz
   # fuzz:ruby).
   ORACLE_SECONDS = 3
   ENCODINGS = %w[UTF-8 ISO-8859-1 US-ASCII UTF-16LE Shift_JIS].freeze
+  HREFS = ["", "urn:x", "http://www.w3.org/2000/svg", "http://www.w3.org/1999/xhtml"].freeze
   SCRUBBERS = %i[strip prune escape whitewash unprintable targetblank noopener noreferrer].freeze
 
   # Operations, by Run#operate's numbers
@@ -218,10 +219,10 @@ module RubyApiFuzz
       b = pool_node(y)
       # A node or markup, for the methods that take either
       arg = (flags & 1 == 0) ? b : text(y, flags)
-      @log[-1] = [kind % 32, a&.class&.name, b&.class&.name, arg.is_a?(String) ? arg : nil]
+      @log[-1] = [kind % 34, a&.class&.name, b&.class&.name, arg.is_a?(String) ? arg : nil]
       return if [a, b].any? { |node| own_ancestor?(node) }
 
-      case kind % 32
+      case kind % 34
       when 0 then keep(a.add_child(arg))
       when 1 then keep(a.prepend_child(arg))
       when 2 then keep(a.add_previous_sibling(arg))
@@ -256,6 +257,8 @@ module RubyApiFuzz
       when 28 then @documents[flags & 1] = keep(document(flags).dup(flags >> 6))
       when 29 then forget(x, y)
       when 30 then GC.start
+      when 31 then a.add_namespace_definition((text(x, flags) if flags & 1 == 0), HREFS[y % HREFS.length])
+      when 32 then a.namespace = (b.namespace if flags & 1 == 0)
       else compact(flags)
       end
     end

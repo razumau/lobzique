@@ -44,11 +44,6 @@ module Nokogiri
       stub_constants("no nodes for entity references and DTD declarations", XML,
         :EntityReference, :AttributeDecl, :ElementDecl, :EntityDecl, :ElementContent, :Notation)
 
-      builder = "no Builder"
-      stub_constants(builder, XML, :Builder)
-      stub_constants(builder, HTML4, :Builder)
-      stub_constants(builder, HTML5, :Builder)
-
       sax = "no SAX parser"
       stub_constants(sax, XML, :SAX)
       stub_constants(sax, HTML4, :SAX)

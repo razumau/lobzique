@@ -53,8 +53,7 @@ end
 # To specify the type of document, use {Nokogiri.XML}, {Nokogiri.HTML4}, or {Nokogiri.HTML5}.
 def Nokogiri(*args, &block)
   if block
-    # lobzique: there is no HTML4::Builder
-    raise NotImplementedError, Nokogiri::Facade::Unsupported.message("Nokogiri() with a block", "no Builder")
+    Nokogiri::HTML4::Builder.new(&block).doc.root
   else
     Nokogiri.parse(*args)
   end

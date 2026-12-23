@@ -1108,8 +1108,8 @@ entries:
       - lib/xpath/renderer.rb:96
 - api: Nokogiri::HTML4::Builder
   kind: class
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: roo, activemerchant and fog write XML with it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -2008,8 +2008,8 @@ entries:
       - lib/loofah/html5/scrub.rb:241
 - api: Nokogiri::XML::Builder
   kind: class
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: roo, activemerchant and fog write XML with it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -3349,8 +3349,8 @@ entries:
       - lib/sanitize/transformers/clean_element.rb:194
 - api: Nokogiri::XML::Builder.with
   kind: singleton
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: roo, activemerchant and fog write XML with it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -5142,8 +5142,8 @@ entries:
       - lib/roadie/markup_improver.rb:72
 - api: Nokogiri::XML::Node#add_namespace
   kind: instance
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: representable and rubyXL define namespaces with them (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -5162,8 +5162,8 @@ entries:
       - lib/xml_security.rb:150
 - api: Nokogiri::XML::Node#add_namespace_definition
   kind: instance
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: representable and rubyXL define namespaces with them (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -7967,8 +7967,8 @@ entries:
       - lib/wasabi/document.rb:47
 - api: Nokogiri::XML::Node#namespace_definitions
   kind: instance
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: representable and rubyXL define namespaces with them (docs/xml.md)
   usage: runtime
   domains:
   - xml

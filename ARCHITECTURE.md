@@ -29,8 +29,8 @@ and native halves of `XML::Node`. Every class follows the same path scheme.
 - A method of an in-scope class comes over once the native methods it calls
   exist. That covers every such method, not just the inventory's contract
   entries, because gems reach Nokogiri methods through each other.
-- A method is left out only when it needs something out of scope: adding
-  namespace definitions, XInclude, C14N, SAX, XSLT.
+- A method is left out only when it needs something out of scope: XInclude,
+  C14N, SAX, XSLT.
 - JRuby branches are dropped.
 
 **Departures are marked.** Every change to ported code has a comment starting
@@ -41,7 +41,7 @@ when the Nokogiri version in `Gemfile.lock` moves.
 - `css/parser`, `tokenizer`, `xpath_visitor` and `css/node`: ported to the
   core instead (`css`), so `Searchable` gets a compiled `CSS::Selector`
   where Nokogiri gets an XPath string.
-- SAX, XSLT, Builder, Schema and RelaxNG.
+- SAX, XSLT, Schema and RelaxNG.
 
 ### HTML4 names (`lib/lobzique/html4`)
 
@@ -148,9 +148,9 @@ Nokogiri's path, a header naming it, `# lobzique:` on changes.
 On the facade nothing at boot says that Nokogiri isn't there, so what
 lobzique leaves out fails loudly at the first call:
 `facade/lib/nokogiri/unsupported.rb` defines Nokogiri's entry points to
-schemas, the Builder, SAX, XSLT, the CSS syntax tree and Slop
+schemas, SAX, XSLT, the CSS syntax tree and Slop
 (`XML::Schema()`, `CSS.parse`, …) to raise `NotImplementedError`,
-and makes their constants (`XML::Builder`, `XML::SAX`, …) raise `NameError`
+and makes their constants (`XML::SAX`, `XSLT`, …) raise `NameError`
 from `const_missing`, both naming the facade and pointing to seam mode.
 `const_missing` keeps `defined?` false for them. `Nokogiri.parse`, `make`
 and `Nokogiri()` are ported in `facade/lib/nokogiri.rb`, so HTML input
@@ -199,6 +199,7 @@ struct Node {
 struct Owned {
     arena: RefCell<dom::Document>,     // every node of the document
     cache: Cell<Option<Opaque<RArray>>>, // node objects by node id
+    namespaces: Cell<Option<Opaque<RHash>>>, // Namespace objects by prefix and URI
 }
 ```
 
@@ -395,6 +396,10 @@ assemble it.
   namespace. A node copied from an HTML document gets gumbo's prefixes.
 - An element made with `Node.new` takes the document's namespace: HTML in
   HTML documents, none in XML documents.
+- In an HTML document an `svg` or `math` element without a prefix is shown with
+  gumbo's, as the parser made it. One that `create_element`, `namespace=` or a
+  copy from an XML document put in a default namespace has the empty prefix,
+  which stands for none.
 
 ## Departures from Nokogiri
 
@@ -406,8 +411,7 @@ assemble it.
 | a node put next to itself, or next to a node with no parent | `reparent_node_with` unlinks the node, then raises "Could not reparent node" | raises the same error before changing anything | as for cycles |
 | a NodeSet after text is reparented | holds the original libxml2 node, which gets a new object, unlinked | holds the object, now pointing at the copy in the tree | a NodeSet holds objects, not nodes (`NodeSet` storage above) |
 | `native_content=` with an entity reference other than the predefined five | an entity reference node, which `to_html` can't serialize | text, as written | no entity reference nodes; `content=` escapes `&`, so only a direct call reaches this |
-| `create_element` with an `xmlns` key | a namespace definition | `NotImplementedError` | adding namespace definitions is out of scope |
-| names that aren't UTF-8 | kept as bytes | `ArgumentError` | names are atoms shared with the parser and XPath engine; only `Node.new` can be given one |
+| names, prefixes and namespace URIs that aren't UTF-8 | kept as bytes | `ArgumentError` | they are atoms shared with the parser and XPath engine; only callers of `Node.new`, `add_namespace_definition` and the like can give one |
 | CSS | Ruby parser → XPath string → libxml2 | the same parser and visitor in the core, building an XPath tree (`CSS::Selector`) that the core evaluates as libxml2 would; `Searchable#extract_params` takes a `CSS::Selector` for a query, not a handler | searching skips writing an XPath string and parsing it again; the tree also knows which CSS rule to quote in errors |
 | `CSS.xpath_for` | `CSS::Parser` builds `CSS::Node`s, which an `XPathVisitor` walks; a subclass or any object with `accept` and `prefix` can write something else | the core parses and writes the strings; `XPathVisitor` only holds the configuration, and `CSS::Parser` has only `xpath_for`. No `CSS.parse`, `CSS::Node` or `CSS::Tokenizer` | one CSS parser, the core's; the callers in the inventory (the xpath gem) pass a selector and nothing else |
 | a `CSS::Node` pasted into XPath (`a:eq(@b)`) | `#<Nokogiri::CSS::Node:0x…>`, with the object's address | `#<Nokogiri::CSS::Node>` | there is no object; neither is XPath |
@@ -449,7 +453,9 @@ assemble it.
 | `XML::Reader` input | read and parsed about 4 KB at a time | read whole at the first `read`, then parsed as the cursor moves | the tokenizer can't take input in pieces yet (docs/xml.md, tier 3) |
 | `XML::Reader` errors | raised up to a chunk before the cursor gets to them, and by `attribute_hash` and `namespaces`, which parse the whole element | raised by the `read` that meets them, or by `outer_xml` of an element they are in | what comes before an error can be read |
 | other `XML::Reader` differences | keeps CR LF in CDATA; `inner_xml` of a doctype has the comments in it; `base_uri` keeps dot segments of an absolute path; `state` is 3 once the input is read | LF; empty; removed; 3 at the end | XML 1.0, 2.11; RFC 3986 |
-| `XML::Namespace` objects | one per libxml2 `xmlNs`, shared by the nodes that use it | a new object per call to `namespace`, `namespace_definitions` or `namespace_scopes` | the arena keeps namespaces as names, not objects; Loofah and rails-html-sanitizer read only `prefix` and `href` |
+| `XML::Namespace` objects | one per libxml2 `xmlNs`, shared by the nodes that use it | one per prefix and URI in a document, so equal definitions in two places are the same object | the arena keeps namespaces as names, not objects; gems compare the namespace of a node with a definition |
+| `xmlns=""` | a namespace with an empty URI, in `namespace` and its `href` | no namespace: `namespace` is `nil`. The definition is kept, and stops `namespace_inheritance`, but a copy to another document doesn't get one | Namespaces in XML 1.0, 6.2 |
+| a namespace whose prefix has no matching definition in scope (`namespace=` where the prefix means something else, or a node moved away from its definition) | a definition further down can be dropped as if it were in scope, and an attribute copied to another document can lose its namespace | the definition and the namespace are kept | the output would have the nodes in another namespace, or in none |
 | `Node#pointer_id` | the libxml2 node's address | the address of the document's data, which doesn't move, and the node id | arena nodes have no address of their own; the value is still unique among live nodes, which is what `==` needs |
 | native parser module | `Gumbo` | `Html5ever` | named after the engine it binds |
 | threads while parsing | `Timeout` and other threads wait for the parse | interrupts are handled, and threads may switch, between 64 KB chunks; the GVL is held | a long parse stalls neither the process nor `Timeout` (Memory model, rule 4) |

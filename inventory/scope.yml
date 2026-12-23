@@ -65,11 +65,14 @@ rules:
   - match: '\ANokogiri::(XML::SAX|HTML4::SAX)'
     scope: out:sax
     note: truncato subclasses Nokogiri::XML::SAX::Document and drives the HTML4 SAX parser
-  - match: '\ANokogiri::HTML4::Builder\z'
-    scope: out:xml
-    note: only XML-domain gems use it
 
   # ------------------------------------------------- decided in plan.md
+  - match: '\ANokogiri::(XML|HTML4|HTML5)::Builder\b'
+    scope: in
+    note: roo, activemerchant and fog write XML with it (docs/xml.md)
+  - match: '\ANokogiri::XML::Node#(add_namespace|add_namespace_definition|namespace_definitions|namespace=|default_namespace=)\z'
+    scope: in
+    note: representable and rubyXL define namespaces with them (docs/xml.md)
   - match: '\ANokogiri::XML::Searchable#(xpath|at_xpath)\z'
     scope: in
     note: location-path subset covering the fixed expressions HTML gems use; anything else raises (plan.md decision 2)

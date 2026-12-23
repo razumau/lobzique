@@ -8,12 +8,13 @@
 //!
 //! The input is markup, a zero byte, and operations of four bytes
 //! each. The markup is parsed into the HTML document, so namespaces
-//! and their definitions come from it. Slices of it give the names, text
+//! and their definitions come from it and from the operations that add them.
+//! Slices of it give the names, text
 //! and fragments for the operations.
 
 use libfuzzer_sys::fuzz_target;
 use lobzique_core::dom::{
-    CopyDepth, Doctype, Document, DocumentKind, LocalName, NodeId, Position, QualName,
+    CopyDepth, Doctype, Document, DocumentKind, LocalName, NamespaceRef, NodeId, Position, QualName,
 };
 use lobzique_core::html5::{parse_document, parse_fragment, Context, ContextNamespace, Options};
 use lobzique_core::xml::{self, save_options::*};
@@ -23,6 +24,16 @@ const POSITIONS: [Position; 4] = [
     Position::Before,
     Position::After,
     Position::Replace,
+];
+
+const PREFIXES: [Option<&str>; 4] = [None, Some("svg"), Some("x"), Some("")];
+
+const HREFS: [&str; 5] = [
+    "",
+    "urn:x",
+    "http://www.w3.org/2000/svg",
+    "http://www.w3.org/1998/Math/MathML",
+    "http://www.w3.org/1999/xhtml",
 ];
 
 fuzz_target!(|data: &[u8]| {
@@ -55,6 +66,8 @@ fuzz_target!(|data: &[u8]| {
         name => String::from_utf8_lossy(name).into_owned(),
     };
 
+    let href = |at: u8, flags: u8| HREFS[usize::from(at ^ (flags >> 1)) % HREFS.len()];
+
     for &[kind, x, y, flags] in ops.as_chunks::<4>().0 {
         let [this, other] = &mut docs;
         let (doc, other) = if flags & 1 == 0 {
@@ -70,7 +83,7 @@ fuzz_target!(|data: &[u8]| {
         let position = POSITIONS[(flags >> 1) as usize % POSITIONS.len()];
         let depth = CopyDepth::from_level(i32::from(flags >> 3) % 3);
         let inherit = flags & 0x80 != 0;
-        match kind % 21 {
+        match kind % 23 {
             0 => _ = doc.create_element_named(&name(x, y)),
             1 => _ = doc.create_text(bytes(x, y).to_vec()),
             2 => {
@@ -114,6 +127,17 @@ fuzz_target!(|data: &[u8]| {
                 let fragment = doc.create_fragment();
                 let context = Context::new(ContextNamespace::Html, "body");
                 _ = parse_fragment(doc, fragment, bytes(x, y), &context, &options);
+            }
+            20 => {
+                let prefix = (flags & 0x10 == 0).then(|| name(x, y));
+                _ = doc.add_namespace_definition(a, prefix.as_deref(), href(y, flags));
+            }
+            21 => {
+                let namespace = NamespaceRef {
+                    prefix: PREFIXES[usize::from(flags >> 5) % PREFIXES.len()],
+                    href: href(y, flags),
+                };
+                doc.set_namespace(a, (flags & 0x10 == 0).then(|| namespace.into()));
             }
             _ => *doc = doc.copy_document(flags & 0x10 == 0),
         }

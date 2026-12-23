@@ -35,6 +35,24 @@ creek pass, and roo's except the two tests that write XML with `Builder` (tier
   image with `document.to_html`, and each transformation parses that again. So
   libxml2's HTML serializer is ported after all, for XML documents only.
 
+Tier 2 is done: `add_namespace_definition`, `namespace=`,
+`default_namespace=`, `create_element` with `xmlns`, `XML::Builder` and the
+HTML builders. Nokogiri's suites for them (`test/fixtures/nokogiri/xml/test_builder.rb` and `namespaces/`)
+run as they are on the facade, except two tests, listed there with reasons.
+Run by hand on the facade, the suites of roo 4.0.0 and rubyXL 3.4.39 give the
+same results as on Nokogiri, and representable 3.4.0's all but one test, which
+parses XML with mismatched end tags and expects libxml2's recovery. What
+building it showed:
+
+- **Gems compare `Namespace` objects**, so a document now has one for each
+  prefix and URI.
+- **libxml2 can write a node into the wrong namespace** when a prefix has
+  different URIs along its ancestors. lobzique keeps the definition that it
+  drops. This, and `xmlns=""`, are the differences that random sequences of
+  building and moving nodes found; ARCHITECTURE.md has both.
+- **fog and the SAML gems are not run yet.** fog-xml also needs SAX (tier 3),
+  and ruby-saml C14N (tier 4).
+
 ## What exists before this plan
 
 - `xml/serialize.rs`: libxml2's `xmlSaveTree`, so `to_xml`, `write_xml_to`

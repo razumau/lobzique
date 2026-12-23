@@ -130,7 +130,7 @@ impl Document {
                     .filter_map(|&id| match src.node_kind(id) {
                         NodeKind::Attribute(attribute) => {
                             let mut attribute = attribute.clone();
-                            attribute.name = adopt_name(attribute.name, id, src, self.kind);
+                            attribute.name = self.adopt_name(attribute.name, id, src);
                             Some(attribute)
                         }
                         _ => None,
@@ -141,12 +141,12 @@ impl Document {
                 if copy.name.prefix.is_none() && copy.name.ns == no_namespace(src.kind) {
                     copy.name.ns = no_namespace(self.kind);
                 }
-                copy.name = adopt_name(copy.name, id, src, self.kind);
+                copy.name = self.adopt_name(copy.name, id, src);
                 NodeKind::Element(copy)
             }
             NodeKind::Attribute(attribute) => {
                 let mut copy = attribute.clone();
-                copy.name = adopt_name(copy.name, id, src, self.kind);
+                copy.name = self.adopt_name(copy.name, id, src);
                 NodeKind::Attribute(copy)
             }
             kind => kind.clone(),
@@ -201,6 +201,21 @@ impl Document {
         }
     }
 
+    /// The name of a node of `source` as this kind of document writes it. An HTML
+    /// document leaves the prefix of a foreign namespace implied.
+    fn adopt_name(&self, name: QualName, id: NodeId, source: &Document) -> QualName {
+        if source.kind == self.kind {
+            return name;
+        }
+        match source.namespace(id) {
+            Some(namespace) => {
+                let is_element = matches!(source.node_kind(id), NodeKind::Element(_));
+                self.qualified_name(is_element, namespace.into(), name.local)
+            }
+            None => name,
+        }
+    }
+
     /// The namespace of an element with none in libxml2's terms: HTML in HTML
     /// documents, as for `Node.new`.
     pub(super) fn default_namespace(&self) -> Namespace {
@@ -230,15 +245,4 @@ fn no_namespace(kind: DocumentKind) -> Namespace {
         DocumentKind::Html => ns!(html),
         DocumentKind::Xml => ns!(),
     }
-}
-
-/// The name of a node of `source` as a document of kind `to` writes it. An HTML
-/// document leaves the prefix of a foreign namespace implied.
-fn adopt_name(mut name: QualName, id: NodeId, source: &Document, to: DocumentKind) -> QualName {
-    if source.kind == DocumentKind::Html && to == DocumentKind::Xml {
-        if let Some(namespace) = source.namespace(id) {
-            name.prefix = namespace.prefix.map(Prefix::from);
-        }
-    }
-    name
 }

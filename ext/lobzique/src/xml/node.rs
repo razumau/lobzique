@@ -21,7 +21,7 @@ use magnus::{
     rb_sys::AsRawValue,
     typed_data::{Obj, Writebarrier},
     value::{Lazy, Opaque},
-    DataTypeFunctions, Error, KwArgs, RArray, RClass, RString, Ruby, TypedData, Value,
+    DataTypeFunctions, Error, KwArgs, RArray, RClass, RHash, RString, Ruby, TypedData, Value,
 };
 use std::cell::{Cell, OnceCell, RefCell};
 use std::mem::size_of;
@@ -63,6 +63,8 @@ struct Owned {
     /// Node objects by node id: the `@node_cache` of Nokogiri. `None`
     /// until the own object of the document exists.
     cache: Cell<Option<Opaque<RArray>>>,
+    /// `Namespace` objects by prefix and URI, set along with `cache`.
+    namespaces: Cell<Option<Opaque<RHash>>>,
 }
 
 impl Owned {
@@ -70,6 +72,7 @@ impl Owned {
         Box::new(Owned {
             arena: RefCell::new(arena),
             cache: Cell::new(None),
+            namespaces: Cell::new(None),
         })
     }
 }
@@ -79,8 +82,13 @@ impl DataTypeFunctions for Node {
         if let Some(document) = self.document.get() {
             marker.mark_movable(document);
         }
-        if let Some(cache) = self.owned.get().and_then(|owned| owned.cache.get()) {
-            marker.mark(cache);
+        if let Some(owned) = self.owned.get() {
+            if let Some(cache) = owned.cache.get() {
+                marker.mark(cache);
+            }
+            if let Some(namespaces) = owned.namespaces.get() {
+                marker.mark(namespaces);
+            }
         }
     }
 
@@ -139,6 +147,9 @@ impl Node {
             let cache = ruby.ary_new();
             owned.cache.set(Some(cache.into()));
             document.writebarrier(cache);
+            let namespaces = ruby.hash_new();
+            owned.namespaces.set(Some(namespaces.into()));
+            document.writebarrier(namespaces);
         }
     }
 
@@ -166,6 +177,11 @@ impl Node {
     fn cache(&self, ruby: &Ruby) -> Result<RArray, Error> {
         let cache = self.owned(ruby)?.cache.get();
         Ok(ruby.get_inner(cache.expect("a document object has a node cache")))
+    }
+
+    pub fn namespaces(&self, ruby: &Ruby) -> Result<RHash, Error> {
+        let namespaces = self.owned(ruby)?.namespaces.get();
+        Ok(ruby.get_inner(namespaces.expect("a document object has a namespace table")))
     }
 
     pub fn document(&self, ruby: &Ruby) -> Result<Obj<Node>, Error> {
@@ -351,14 +367,14 @@ impl Node {
         let definitions = rb_self.with_arena(ruby, |arena, id| {
             owned_namespaces(arena.namespace_definitions(id).iter().map(Into::into))
         })?;
-        wrap_namespaces(ruby, rb_self.document(ruby)?.as_value(), definitions)
+        wrap_namespaces(ruby, rb_self.document(ruby)?, definitions)
     }
 
     fn namespace_scopes(ruby: &Ruby, rb_self: &Self) -> Result<RArray, Error> {
         let scopes = rb_self.with_arena(ruby, |arena, id| {
             owned_namespaces(arena.namespace_scopes(id).into_iter())
         })?;
-        wrap_namespaces(ruby, rb_self.document(ruby)?.as_value(), scopes)
+        wrap_namespaces(ruby, rb_self.document(ruby)?, scopes)
     }
 
     fn encode_special_chars(ruby: &Ruby, _rb_self: &Self, string: Value) -> Result<RString, Error> {
@@ -384,10 +400,65 @@ impl Node {
                 .namespace(id)
                 .map(|ns| (ns.prefix.map(str::to_owned), ns.href.to_owned()))
         })?;
-        let document = rb_self.document(ruby)?.as_value();
+        let document = rb_self.document(ruby)?;
         namespace
             .map(|(prefix, href)| namespace::wrap(ruby, document, prefix, href))
             .transpose()
+    }
+
+    fn add_namespace_definition(
+        ruby: &Ruby,
+        rb_self: &Self,
+        prefix: Value,
+        href: Value,
+    ) -> Result<Option<Value>, Error> {
+        let prefix = optional_c_string(prefix)?
+            .map(|prefix| utf8_name(ruby, prefix))
+            .transpose()?;
+        // The href isn't looked at when the prefix is in scope. Then even `nil` is
+        // allowed.
+        let in_scope = rb_self.with_arena(ruby, |arena, id| {
+            let prefix = prefix.as_deref().map(str::as_bytes);
+            arena.search_namespace(id, prefix).is_some()
+        })?;
+        let href = if in_scope {
+            String::new()
+        } else {
+            utf8_name(ruby, c_string(href)?)?
+        };
+        let namespace = rb_self.with_arena_mut(ruby, move |arena, id| {
+            arena
+                .add_namespace_definition(id, prefix.as_deref(), &href)
+                .map(|ns| (ns.prefix.as_deref().map(str::to_owned), ns.href.to_string()))
+        })?;
+        let document = rb_self.document(ruby)?;
+        namespace
+            .map(|(prefix, href)| namespace::wrap(ruby, document, prefix, href))
+            .transpose()
+    }
+
+    /// `Node#namespace=`, native half. The Ruby half checks the argument.
+    fn set_namespace(
+        ruby: &Ruby,
+        rb_self: Obj<Self>,
+        namespace: Value,
+    ) -> Result<Obj<Self>, Error> {
+        let namespace = if namespace.is_nil() {
+            None
+        } else {
+            Some(namespace::unwrap(namespace)?)
+        };
+        rb_self.with_arena_mut(ruby, move |arena, id| {
+            let namespace = namespace.as_ref().map(|(prefix, href)| {
+                NamespaceRef {
+                    prefix: prefix.as_deref(),
+                    href,
+                }
+                .into()
+            });
+            arena.set_namespace(id, namespace);
+        })?;
+        Ok(rb_self)
     }
 
     fn html_standard_serialize(
@@ -474,7 +545,7 @@ impl Node {
         if !is_element {
             return Ok(ruby.qnil().as_value());
         }
-        let name = element_name(ruby, c_string(name)?)?;
+        let name = utf8_name(ruby, c_string(name)?)?;
         let bytes = c_string(value)?;
         rb_self.with_arena_mut(ruby, move |arena, id| {
             arena.set_attribute(id, &name, bytes);
@@ -489,7 +560,7 @@ impl Node {
     }
 
     fn set_name(ruby: &Ruby, rb_self: &Self, new_name: Value) -> Result<Value, Error> {
-        let name = element_name(ruby, c_string(new_name)?)?;
+        let name = utf8_name(ruby, c_string(new_name)?)?;
         rb_self.with_arena_mut(ruby, move |arena, id| arena.set_name(id, &name))?;
         Ok(new_name)
     }
@@ -728,7 +799,7 @@ fn owned_namespaces<'a>(namespaces: impl Iterator<Item = NamespaceRef<'a>>) -> V
 
 fn wrap_namespaces(
     ruby: &Ruby,
-    document: Value,
+    document: Obj<Node>,
     namespaces: Vec<OwnedNamespace>,
 ) -> Result<RArray, Error> {
     let array = ruby.ary_new_capa(namespaces.len());
@@ -858,7 +929,7 @@ fn new(ruby: &Ruby, class: RClass, args: &[Value]) -> Result<Value, Error> {
         "Passing a Node as the second parameter to Node.new is deprecated. Please pass a Document instead, \
          or prefer an alternative constructor like Node#add_child.",
     )?;
-    let name = element_name(ruby, c_string(args[0])?)?;
+    let name = utf8_name(ruby, c_string(args[0])?)?;
     let id = document::with_arena_mut(ruby, document, |arena| arena.create_element_named(&name))?;
     // `Node.new` gives an Element, as the node type of libxml2 decides.
     let class = if class.equal(node_class)? {
@@ -869,9 +940,9 @@ fn new(ruby: &Ruby, class: RClass, args: &[Value]) -> Result<Value, Error> {
     finish_new(ruby, document, id, class, args)
 }
 
-/// Names are atoms that the parser and the selector engine share, so they must
+/// Names and namespaces are atoms that the parser and the selector engine share, so they must
 /// be UTF-8, unlike in Nokogiri (ARCHITECTURE.md, departures).
-fn element_name(ruby: &Ruby, name: Vec<u8>) -> Result<String, Error> {
+fn utf8_name(ruby: &Ruby, name: Vec<u8>) -> Result<String, Error> {
     String::from_utf8(name)
         .map_err(|_| Error::new(ruby.exception_arg_error(), "invalid byte sequence in UTF-8"))
 }
@@ -915,6 +986,10 @@ pub fn init(ruby: &Ruby) -> Result<(), Error> {
         method!(Node::namespace_definitions, 0),
     )?;
     class.define_method("namespace_scopes", method!(Node::namespace_scopes, 0))?;
+    class.define_method(
+        "add_namespace_definition",
+        method!(Node::add_namespace_definition, 2),
+    )?;
     class.define_method("unlink", method!(Node::unlink, 0))?;
     class.define_method("native_content=", method!(Node::set_native_content, 1))?;
     class.define_method("node_name=", method!(Node::set_name, 1))?;
@@ -938,6 +1013,7 @@ pub fn init(ruby: &Ruby) -> Result<(), Error> {
     )?;
     class.define_private_method("replace_node", method!(Node::replace_node, 1))?;
     class.define_private_method("set", method!(Node::set, 2))?;
+    class.define_private_method("set_namespace", method!(Node::set_namespace, 1))?;
     class.define_private_method("compare", method!(Node::compare, 1))?;
     class.define_private_method("get", method!(Node::get, 1))?;
     class.define_private_method("in_context", method!(Node::in_context, 2))?;

@@ -98,14 +98,20 @@ class TestFacade < Minitest::Test
     assert_equal "Nokogiri::XML::SyntaxError", error.class.name
   end
 
+  def test_builder
+    node = Nokogiri { div.classy { text "x" } }
+    assert_equal %(<div class="classy">x</div>), node.to_html
+    assert_equal "Nokogiri::HTML4::Document", node.document.class.name
+    assert_equal "Nokogiri::XML::Builder", Nokogiri::XML::Builder.name
+  end
+
   # What lobzique leaves out raises with a reason, not NoMethodError.
   def test_unsupported_methods
     [
       ["Nokogiri::XML.Schema", -> { Nokogiri::XML::Schema("<a/>") }],
       ["Nokogiri.XSLT", -> { Nokogiri::XSLT("<a/>") }],
       ["Nokogiri::CSS.parse", -> { Nokogiri::CSS.parse("p") }],
-      ["Nokogiri.Slop", -> { Nokogiri::Slop("<a/>") }],
-      ["Nokogiri() with a block", -> { Nokogiri { p_ } }]
+      ["Nokogiri.Slop", -> { Nokogiri::Slop("<a/>") }]
     ].each do |name, call|
       error = assert_raises(NotImplementedError, name, &call)
       assert_match(/\A#{Regexp.escape(name)} isn't supported: the nokogiri facade is lobzique/, error.message)
@@ -132,14 +138,13 @@ class TestFacade < Minitest::Test
 
   def test_unsupported_constants
     %w[
-      Nokogiri::XML::Builder Nokogiri::HTML::Builder Nokogiri::HTML5::Builder
       Nokogiri::XML::SAX Nokogiri::HTML4::SAX Nokogiri::XSLT
       Nokogiri::CSS::Node Nokogiri::HTML::NamedCharacters
     ].each do |name|
       error = assert_raises(NameError, name) { Object.const_get(name) }
       assert_match(/\A#{Regexp.escape(name.sub("::HTML::", "::HTML4::"))} isn't supported: the nokogiri facade is lobzique/, error.message)
     end
-    assert_nil defined?(Nokogiri::XML::Builder)
+    assert_nil defined?(Nokogiri::XML::SAX)
     assert_raises(NameError) { Class.new(Nokogiri::XML::SAX::Document) }
     error = assert_raises(NameError) { Nokogiri::XML::NoSuchThing }
     assert_match(/uninitialized constant Nokogiri::XML::NoSuchThing/, error.message)

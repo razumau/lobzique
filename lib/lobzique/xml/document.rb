@@ -104,8 +104,9 @@ module Lobzique
         copy.initialize_copy_with_args(self, level)
       end
 
-      # An element named +name+. Each argument is a Hash of attributes or
-      # the element's content; the block gets the element first.
+      # An element named +name+. Each argument is a Hash of attributes and
+      # namespace definitions or the element's content; the block gets
+      # the element first.
       def create_element(name, *contents_or_attrs, &block)
         elm = XML::Element.new(name, self, &block)
         contents_or_attrs.each do |arg|
@@ -113,11 +114,9 @@ module Lobzique
           when Hash
             arg.each do |k, v|
               key = k.to_s
-              if NCNAME_RE.match?(key)
-                # lobzique: Nokogiri adds a namespace definition here, and makes
-                # an unprefixed one the namespace of the element. Adding
-                # definitions is out of scope.
-                raise NotImplementedError, "namespace definitions can't be added"
+              if key =~ NCNAME_RE
+                ns_name = Regexp.last_match(1)
+                elm.add_namespace_definition(ns_name, v)
               else
                 elm[k.to_s] = v.to_s
               end
@@ -125,6 +124,9 @@ module Lobzique
           else
             elm.content = arg
           end
+        end
+        if (ns = elm.namespace_definitions.find { |n| n.prefix.nil? || (n.prefix == "") })
+          elm.namespace = ns
         end
         elm
       end
@@ -177,10 +179,10 @@ module Lobzique
         DocumentFragment.new(self, tags, root)
       end
 
-      # lobzique: Nokogiri also undefines default_namespace=,
-      # add_namespace_definition, line and add_namespace, which are not defined
-      # here.
-      undef_method :swap, :parent, :namespace, :attributes, :namespace_definitions
+      # lobzique: Nokogiri also undefines line, which is not defined here.
+      undef_method :swap, :parent, :namespace, :default_namespace=
+      undef_method :add_namespace_definition, :attributes
+      undef_method :namespace_definitions, :add_namespace
 
       def add_child(node_or_tags)
         raise "A document may not have multiple root nodes." if root && root.name != "nokogiri_text_wrapper" && !(node_or_tags.comment? || node_or_tags.processing_instruction?)

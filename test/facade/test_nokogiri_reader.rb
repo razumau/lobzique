@@ -2,22 +2,9 @@
 
 require_relative "facade_helper"
 require "stringio"
+require_relative "nokogiri_helper"
 
-# Nokogiri's suite for XML::Reader as it is, on the facade. Its helper.rb is for
-# its own bundle, so what the suite uses of it is defined here.
-class Nokogiri::TestCase < Minitest::Test
-  XML_FILE = File.join(FacadeSuite::FIXTURES, "nokogiri/files/staff.xml")
-  SNUGGLES_FILE = File.join(FacadeSuite::FIXTURES, "nokogiri/files/snuggles.xml")
-
-  def skip_unless_libxml2(*) = nil
-
-  def refute_valgrind_errors = yield
-
-  def refute_raises = yield
-end
-$LOAD_PATH.unshift(File.join(FacadeSuite::FIXTURES, "nokogiri"))
-$LOADED_FEATURES << File.join(FacadeSuite::FIXTURES, "nokogiri/helper.rb")
-
+# Nokogiri's suite for XML::Reader as it is, on the facade.
 FacadeSuite.load("nokogiri/xml/test_reader.rb")
 
 whole = "the first read takes the whole input (docs/xml.md)"

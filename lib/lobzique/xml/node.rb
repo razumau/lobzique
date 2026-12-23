@@ -186,8 +186,27 @@ module Lobzique
         parent_node.add_child(self)
       end
 
-      # lobzique: default_namespace=, namespace= and do_xinclude need namespace
-      # definitions and XInclude, which are out of scope.
+      # Defines +url+ as the default namespace here and puts this node in it.
+      def default_namespace=(url)
+        add_namespace_definition(nil, url)
+      end
+
+      # Puts this node in the Namespace +ns+ of its document, or in none if
+      # +ns+ is nil. +ns+ is defined here if its prefix isn't in scope.
+      def namespace=(ns)
+        return set_namespace(ns) if ns.nil? # rubocop:disable Lint/ReturnInVoidContext
+
+        unless XML::Namespace === ns
+          raise TypeError, "#{ns.class} can't be coerced into #{XML::Namespace}"
+        end
+        if ns.document != document
+          raise ArgumentError, "namespace must be declared on the same document"
+        end
+
+        set_namespace(ns)
+      end
+
+      # lobzique: do_xinclude is left out with XInclude.
 
       alias_method :next, :next_sibling
       alias_method :previous, :previous_sibling
@@ -201,6 +220,7 @@ module Lobzique
       alias_method :name, :node_name
       alias_method :type, :node_type
       alias_method :elements, :element_children
+      alias_method :add_namespace, :add_namespace_definition
 
       # :section: Working With Node Attributes
 

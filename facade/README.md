@@ -21,10 +21,8 @@ Only if nothing in the bundle needs what lobzique leaves out. Each of these
 raises `NotImplementedError` or `NameError` at the first call, with a message
 that names the facade:
 
-- SAX, `Builder`, schemas, XSLT and `Slop`. That rules out
-  ruby-saml, fog-xml and most API clients that write XML;
-- adding namespace definitions (`create_element` with `xmlns`,
-  `namespace=`);
+- SAX, C14N (`canonicalize`), schemas, XSLT and `Slop`. That rules out
+  ruby-saml and fog-xml;
 - `Nokogiri::CSS.parse`, `CSS::Node` and `CSS::Tokenizer`: CSS is parsed
   natively, so there is no syntax tree in Ruby. `CSS.xpath_for` works
   (Capybara's rack_test driver and the xpath gem use it), but an
