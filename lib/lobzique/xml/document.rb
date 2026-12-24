@@ -64,17 +64,21 @@ module Lobzique
             (string_or_io.respond_to?(:eof?) && string_or_io.eof?)
         end
 
-        # lobzique: called by read_memory for an encoding that the core can't
-        # decode. The text up to the first invalid bytes and whether that
-        # is all of it, or nil for an unknown encoding.
-        def transcode(bytes, encoding_name)
+        # lobzique: called by the parsers for an encoding that the core can't
+        # decode. Nil for an unknown one. The proc takes the next bytes and
+        # whether they are the last, and returns the text up to the first invalid
+        # bytes and whether there were none.
+        def decoder(encoding_name)
           encoding, = HTML4::EncodingReader.send(:open_decoder, encoding_name)
           return unless encoding
-          return [bytes, true] if encoding == Encoding::UTF_8
+          return ->(bytes, _is_last) { [bytes, true] } if encoding == Encoding::UTF_8
 
-          text = +""
-          result = Encoding::Converter.new(encoding, Encoding::UTF_8).primitive_convert(bytes, text)
-          [text, result == :finished]
+          converter = Encoding::Converter.new(encoding, Encoding::UTF_8)
+          lambda do |bytes, is_last|
+            text = +""
+            result = converter.primitive_convert(bytes, text, nil, nil, partial_input: !is_last)
+            [text, result == :finished || result == :source_buffer_empty]
+          end
         end
       end
 

@@ -127,8 +127,17 @@ impl<'a> Cursor<'a> {
     pub fn character_reference(&mut self) -> Read<char> {
         let radix = if self.take("x") { 16 } else { 10 };
         let start = self.position;
-        let digits = self.until(";", Code::InvalidCharacterReference)?;
-        let valid = !digits.is_empty() && digits.chars().all(|c| c.is_digit(radix));
+        let rest = self.rest();
+        let length = rest
+            .find(|c: char| !c.is_ascii_alphanumeric())
+            .unwrap_or(rest.len());
+        let digits = &rest[..length];
+        self.position += length;
+        if self.is_at_end() {
+            return self.fail(Code::InvalidCharacterReference, "Expected ';'");
+        }
+        let valid =
+            self.take(";") && !digits.is_empty() && digits.chars().all(|c| c.is_digit(radix));
         let character = valid
             .then(|| u32::from_str_radix(digits, radix).ok())
             .flatten()

@@ -1575,7 +1575,7 @@ entries:
 - api: Nokogiri::HTML4::SAX::Parser
   kind: class
   scope: out:sax
-  note: truncato subclasses Nokogiri::XML::SAX::Document and drives the HTML4 SAX parser
+  note: truncato drives the HTML4 SAX parser
   usage: runtime
   domains:
   - html
@@ -11579,8 +11579,8 @@ entries:
       - lib/creek/sheet.rb:106
 - api: Nokogiri::XML::SAX::Document
   kind: class
-  scope: out:sax
-  note: truncato subclasses Nokogiri::XML::SAX::Document and drives the HTML4 SAX parser
+  scope: in
+  note: XmlMini's Nokogiri backends, nori, multi_xml, sax-machine, simple_xlsx_reader and fog-xml parse with it (docs/xml.md)
   usage: runtime
   domains:
   - html
@@ -11657,8 +11657,8 @@ entries:
       - lib/truncato/truncated_sax_document.rb:4
 - api: Nokogiri::XML::SAX::Parser
   kind: class
-  scope: out:sax
-  note: truncato subclasses Nokogiri::XML::SAX::Document and drives the HTML4 SAX parser
+  scope: in
+  note: XmlMini's Nokogiri backends, nori, multi_xml, sax-machine, simple_xlsx_reader and fog-xml parse with it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -11737,8 +11737,8 @@ entries:
       - lib/simple_xlsx_reader/loader/sheet_parser.rb:214
 - api: Nokogiri::XML::SAX::PushParser
   kind: class
-  scope: out:sax
-  note: truncato subclasses Nokogiri::XML::SAX::Document and drives the HTML4 SAX parser
+  scope: in
+  note: XmlMini's Nokogiri backends, nori, multi_xml, sax-machine, simple_xlsx_reader and fog-xml parse with it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -11764,8 +11764,8 @@ entries:
       - lib/fog/xml/response.rb:6
 - api: Nokogiri::XML::SAX::Document.new
   kind: singleton
-  scope: out:sax
-  note: truncato subclasses Nokogiri::XML::SAX::Document and drives the HTML4 SAX parser
+  scope: in
+  note: XmlMini's Nokogiri backends, nori, multi_xml, sax-machine, simple_xlsx_reader and fog-xml parse with it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -11792,8 +11792,8 @@ entries:
       - lib/active_support/xml_mini/nokogirisax.rb:80
 - api: Nokogiri::XML::SAX::Parser#parse
   kind: instance
-  scope: out:sax
-  note: truncato subclasses Nokogiri::XML::SAX::Document and drives the HTML4 SAX parser
+  scope: in
+  note: XmlMini's Nokogiri backends, nori, multi_xml, sax-machine, simple_xlsx_reader and fog-xml parse with it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -11826,8 +11826,8 @@ entries:
       - lib/active_support/xml_mini.rb:77
 - api: Nokogiri::XML::SAX::Parser.new
   kind: singleton
-  scope: out:sax
-  note: truncato subclasses Nokogiri::XML::SAX::Document and drives the HTML4 SAX parser
+  scope: in
+  note: XmlMini's Nokogiri backends, nori, multi_xml, sax-machine, simple_xlsx_reader and fog-xml parse with it (docs/xml.md)
   usage: runtime
   domains:
   - xml

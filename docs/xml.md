@@ -27,10 +27,6 @@ creek pass, and roo's except the two tests that write XML with `Builder` (tier
 - **Undefined namespace prefixes aren't fatal**, in Nokogiri's `STRICT`
   either, so the element keeps `prefix:name` as its name.
 - **`HUGE` is read**: it allows deeper trees, as in libxml2.
-- **Input can't be fed in pieces yet.** The tokenizer yields events, so a parse
-  handles interrupts, but it holds the whole input. So `Reader` builds no tree
-  but doesn't stream from an IO: a large sheet is in memory as text. `PushParser`
-  (tier 3) needs more, and `Reader` should use it then.
 - **inline_svg can't work without `to_html` in XML documents.** It ends every
   image with `document.to_html`, and each transformation parses that again. So
   libxml2's HTML serializer is ported after all, for XML documents only.
@@ -50,8 +46,26 @@ building it showed:
   different URIs along its ancestors. lobzique keeps the definition that it
   drops. This, and `xmlns=""`, are the differences that random sequences of
   building and moving nodes found; ARCHITECTURE.md has both.
-- **fog and the SAML gems are not run yet.** fog-xml also needs SAX (tier 3),
-  and ruby-saml C14N (tier 4).
+- **fog and the SAML gems are not run yet.** ruby-saml needs C14N (tier 4).
+
+Tier 3 is done: `XML::SAX::Parser`, `ParserContext`, `PushParser` and
+`Document`. The tokenizer takes input in pieces, so `Reader` streams from an IO
+too. Nokogiri's suites (`test/fixtures/nokogiri/xml/sax/`) run as they are on
+the facade, except the tests listed there with reasons. Run by hand on the
+facade, the suites of nori, multi_xml, sax-machine, simple_xlsx_reader, fog-xml
+and ActiveSupport's two `XmlMini` Nokogiri backends give the same results as on
+Nokogiri. What building it showed:
+
+- **How the input is cut changes no event**, only where long text is split. The
+  tokenizer waits until all of the next markup is there (`xml/lookup.rs`), and
+  the fuzz targets compare each parse in pieces with a whole one.
+- **Gems decode attribute values.** Without `replace_entities`, libxml2 gives
+  `&amp;` in an attribute as `&#38;`, and multi_xml unescapes each value for
+  that. So this is kept, though it is no value that XML 1.0 has.
+- **Gems need errors of the IO swallowed.** simple_xlsx_reader parses a stream
+  that raises when it is read again. As in Nokogiri, a `StandardError` from
+  `read` ends the input of a SAX parse, with a warning.
+- **`HTML4::SAX` is not part of this.** Only truncato uses it.
 
 ## What exists before this plan
 
@@ -121,9 +135,9 @@ It has three consumers:
    documents, which parses with the context node's namespaces in scope.
 2. **`XML::Reader`**: a pull cursor over the tokenizer, with no arena.
    `outer_xml` and `inner_xml` buffer the current node's subtree.
-3. **SAX**: the events of one chunk are collected, then delivered to the
-   Ruby handler between chunks. No arena is involved, so memory-model
-   rule 3 holds without anything new.
+3. **SAX**: each event is taken from the parser, then delivered to the Ruby
+   handler. The parser is borrowed only while it finds the event, so
+   memory-model rule 3 holds without anything new.
 
 Each is an entry point that takes untrusted input, so each gets a fuzz
 target.

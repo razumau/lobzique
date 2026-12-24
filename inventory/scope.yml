@@ -62,9 +62,9 @@ rules:
     note: the xpath gem translates CSS to XPath for Capybara rack_test (test-time only); the core writes the strings Nokogiri's visitor does (plan.md decision 2)
 
   # ------------------------------------------------- out of scope (before the HTML4 rule)
-  - match: '\ANokogiri::(XML::SAX|HTML4::SAX)'
+  - match: '\ANokogiri::HTML4::SAX'
     scope: out:sax
-    note: truncato subclasses Nokogiri::XML::SAX::Document and drives the HTML4 SAX parser
+    note: truncato drives the HTML4 SAX parser
 
   # ------------------------------------------------- decided in plan.md
   - match: '\ANokogiri::(XML|HTML4|HTML5)::Builder\b'
@@ -85,6 +85,9 @@ rules:
   - match: '\ANokogiri\.XML\z'
     scope: in
     note: only mechanize among HTML-domain gems (XML responses) (docs/xml.md)
+  - match: '\ANokogiri::XML::SAX\b'
+    scope: in
+    note: XmlMini's Nokogiri backends, nori, multi_xml, sax-machine, simple_xlsx_reader and fog-xml parse with it (docs/xml.md)
   - match: '\ANokogiri::XML(::|\.)Reader\b'
     scope: in
     note: creek and roo read sheets with it (docs/xml.md)

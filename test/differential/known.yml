@@ -179,3 +179,8 @@
   reason: >-
     XML::Reader of libxml2 keeps CR LF in a CDATA section. XML 1.0 (2.11), and
     libxml2's own document parser, make it LF.
+- mode: xml
+  match: \Axmlconf/xmltest/valid/not-sa/026\.xml\z
+  reason: >-
+    Declarations after a parameter entity that was not read are not used, as
+    XML 1.0 (5.1) has it. XML::SAX of libxml2 applies their attribute defaults.

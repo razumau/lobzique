@@ -1,8 +1,9 @@
-//! `XML::Reader`. The cursor is in the core. The input is read, whole, at the
-//! first `read`.
+//! `XML::Reader`. The cursor is in the core. The input is read as the cursor
+//! needs it.
 
+use super::input::{read_io, PieceDecoder, Pieces};
 use super::node::{optional_c_string, utf8_string};
-use super::parse::{aggregate, append_errors, decode_input, parse_options};
+use super::parse::{aggregate, append_errors, parse_options};
 use crate::support::{c_string, call_initialize, check_interrupts, string_bytes};
 use crate::XML;
 use lobzique_core::xml::{self, ParseError};
@@ -10,7 +11,7 @@ use magnus::{
     function, method, prelude::*, scan_args::scan_args, typed_data::Obj, value::Lazy, Error,
     RArray, RClass, RHash, RString, Ruby, TypedData, Value,
 };
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 
 static READER: Lazy<RClass> = Lazy::new(|ruby| {
     let class = ruby
@@ -24,18 +25,18 @@ static READER: Lazy<RClass> = Lazy::new(|ruby| {
 #[derive(TypedData)]
 #[magnus(class = "Lobzique::XML::Reader", free_immediately)]
 struct Reader {
-    /// `None` until the first `read`
-    cursor: RefCell<Option<xml::Reader>>,
-    options: i32,
-    reads_io: bool,
-    /// What a string source held when the reader was made. The caller can change
-    /// it later.
-    text: Cell<Vec<u8>>,
+    cursor: RefCell<xml::Reader>,
+    decoder: PieceDecoder,
+    source: Source,
+}
+
+enum Source {
+    String(Pieces),
+    /// In `@source`
+    Io,
 }
 
 impl magnus::DataTypeFunctions for Reader {}
-
-const READ_SIZE: usize = 1 << 16;
 
 /// `from_memory(string, url = nil, encoding = nil, options = 0)`
 fn from_memory(ruby: &Ruby, args: &[Value]) -> Result<Obj<Reader>, Error> {
@@ -63,20 +64,19 @@ fn create(ruby: &Ruby, args: &[Value], reads_io: bool) -> Result<Obj<Reader>, Er
     let (url, encoding, options) = args.optional;
     let url = url.unwrap_or(nil);
     let encoding = encoding.unwrap_or(nil);
-    optional_c_string(url)?;
-    optional_c_string(encoding)?;
+    let base = optional_c_string(url)?.map(|url| String::from_utf8_lossy(&url).into_owned());
+    let label = optional_c_string(encoding)?;
     let options = options.filter(|options| options.to_bool());
     let options = options.map(i32::try_convert).transpose()?.unwrap_or(0);
-    let text = if reads_io {
-        Vec::new()
+    let input = if reads_io {
+        Source::Io
     } else {
-        string_bytes(RString::try_convert(source)?)
+        Source::String(Pieces::new(string_bytes(RString::try_convert(source)?)))
     };
     let reader = ruby.obj_wrap(Reader {
-        cursor: RefCell::new(None),
-        options,
-        reads_io,
-        text: Cell::new(text),
+        cursor: RefCell::new(xml::Reader::in_pieces(parse_options(options), base)),
+        decoder: PieceDecoder::new(label),
+        source: input,
     });
     reader.ivar_set("@url", url)?;
     call_initialize(reader.as_value(), &[source, url, encoding])?;
@@ -84,20 +84,20 @@ fn create(ruby: &Ruby, args: &[Value], reads_io: bool) -> Result<Obj<Reader>, Er
 }
 
 impl Reader {
-    /// What the cursor answers. `None` before the first `read`.
+    /// What the cursor answers.
     /// `answer` can't reach Ruby (ARCHITECTURE.md, "Memory model").
     fn with<T>(
         &self,
         ruby: &Ruby,
         answer: impl FnOnce(&mut xml::Reader) -> T + Send,
-    ) -> Result<Option<T>, Error> {
+    ) -> Result<T, Error> {
         let mut cursor = self.cursor.try_borrow_mut().map_err(|_| {
             Error::new(
                 ruby.exception_runtime_error(),
                 "reader is in use by a native call",
             )
         })?;
-        Ok(cursor.as_mut().map(answer))
+        Ok(answer(&mut cursor))
     }
 
     fn string(
@@ -105,35 +105,34 @@ impl Reader {
         ruby: &Ruby,
         answer: impl FnOnce(&xml::Reader) -> Option<String> + Send,
     ) -> Result<Option<RString>, Error> {
-        let string = self.with(ruby, |cursor| answer(cursor))?.flatten();
+        let string = self.with(ruby, |cursor| answer(cursor))?;
         Ok(string.map(|string| utf8_string(ruby, string)))
     }
 }
 
-/// Reads and decodes the input, unless that is done.
-fn open(ruby: &Ruby, rb_self: Obj<Reader>) -> Result<(), Error> {
-    if rb_self.with(ruby, |_| ())?.is_some() {
-        return Ok(());
-    }
-    let mut text = rb_self.text.take();
-    if rb_self.reads_io {
-        let io: Value = rb_self.ivar_get("@source")?;
-        while let Some(chunk) = io.funcall::<_, _, Option<RString>>("read", (READ_SIZE,))? {
-            if chunk.is_empty() {
-                break;
-            }
-            text.extend(string_bytes(chunk));
+/// Gives the cursor the next piece of the input.
+fn feed(ruby: &Ruby, rb_self: Obj<Reader>) -> Result<(), Error> {
+    check_interrupts()?;
+    let (bytes, is_last) = match &rb_self.source {
+        Source::String(pieces) => pieces.next(),
+        Source::Io => {
+            let bytes = read_io(rb_self.ivar_get("@source")?)?;
+            let is_last = bytes.is_empty();
+            (bytes, is_last)
         }
-    }
-    let errors = errors(rb_self)?;
-    let url: Value = rb_self.ivar_get("@url")?;
-    let encoding = optional_c_string(rb_self.ivar_get("@encoding")?)?;
-    let (input, _) = decode_input(ruby, &text, encoding.as_deref(), url, errors)?;
-    let url = optional_c_string(url)?.map(|url| String::from_utf8_lossy(&url).into_owned());
-    let cursor = xml::Reader::new(input, parse_options(rb_self.options), url);
-    // Another thread may have opened it meanwhile.
-    rb_self.cursor.borrow_mut().get_or_insert(cursor);
-    Ok(())
+    };
+    let url = rb_self.ivar_get("@url")?;
+    let input = rb_self
+        .decoder
+        .decode(ruby, rb_self, bytes, is_last, url, errors(rb_self)?)?;
+    rb_self.with(ruby, move |cursor| {
+        if let Some(input) = input {
+            cursor.feed(input);
+        }
+        if is_last {
+            cursor.finish();
+        }
+    })
 }
 
 fn errors(rb_self: Obj<Reader>) -> Result<RArray, Error> {
@@ -142,9 +141,7 @@ fn errors(rb_self: Obj<Reader>) -> Result<RArray, Error> {
 
 /// Moves the new errors of the cursor to the Ruby object.
 fn collect_errors(ruby: &Ruby, rb_self: Obj<Reader>) -> Result<(), Error> {
-    let found: Vec<ParseError> = rb_self
-        .with(ruby, xml::Reader::take_errors)?
-        .unwrap_or_default();
+    let found: Vec<ParseError> = rb_self.with(ruby, xml::Reader::take_errors)?;
     if found.is_empty() {
         return Ok(());
     }
@@ -159,8 +156,13 @@ fn failure(ruby: &Ruby, errors: RArray) -> Error {
 }
 
 fn read(ruby: &Ruby, rb_self: Obj<Reader>) -> Result<Option<Obj<Reader>>, Error> {
-    open(ruby, rb_self)?;
-    let found = rb_self.with(ruby, xml::Reader::read)?;
+    let found = loop {
+        let found = rb_self.with(ruby, xml::Reader::read)?;
+        if !rb_self.with(ruby, |cursor| cursor.needs_input())? {
+            break found;
+        }
+        feed(ruby, rb_self)?;
+    };
     collect_errors(ruby, rb_self)?;
     let encoding: Value = rb_self.ivar_get("@encoding")?;
     if encoding.is_nil() {
@@ -168,7 +170,7 @@ fn read(ruby: &Ruby, rb_self: Obj<Reader>) -> Result<Option<Obj<Reader>>, Error>
         let encoding = declared.unwrap_or_else(|| utf8_string(ruby, "UTF-8"));
         rb_self.ivar_set("@encoding", encoding)?;
     }
-    match found.expect("the reader is open") {
+    match found {
         Ok(true) => Ok(Some(rb_self)),
         Ok(false) => Ok(None),
         Err(xml::ReadFailed) => Err(failure(ruby, errors(rb_self)?)),
@@ -178,13 +180,15 @@ fn read(ruby: &Ruby, rb_self: Obj<Reader>) -> Result<Option<Obj<Reader>>, Error>
 /// Reads ahead for the content of the current element, a chunk at a time, so that
 /// Ruby can handle interrupts.
 fn look_ahead(ruby: &Ruby, rb_self: Obj<Reader>) -> Result<(), Error> {
-    while rb_self
-        .with(ruby, xml::Reader::look_ahead)?
-        .unwrap_or(false)
-    {
-        check_interrupts()?;
+    loop {
+        if rb_self.with(ruby, xml::Reader::look_ahead)? {
+            check_interrupts()?;
+        } else if rb_self.with(ruby, |cursor| cursor.needs_input())? {
+            feed(ruby, rb_self)?;
+        } else {
+            return Ok(());
+        }
     }
-    Ok(())
 }
 
 fn outer_xml(ruby: &Ruby, rb_self: Obj<Reader>) -> Result<Option<RString>, Error> {
@@ -192,9 +196,8 @@ fn outer_xml(ruby: &Ruby, rb_self: Obj<Reader>) -> Result<Option<RString>, Error
     let markup = rb_self.with(ruby, xml::Reader::outer_xml)?;
     collect_errors(ruby, rb_self)?;
     match markup {
-        None => Ok(None),
-        Some(Ok(markup)) => Ok(markup.map(|markup| utf8_string(ruby, markup))),
-        Some(Err(xml::ReadFailed)) => Err(failure(ruby, errors(rb_self)?)),
+        Ok(markup) => Ok(markup.map(|markup| utf8_string(ruby, markup))),
+        Err(xml::ReadFailed) => Err(failure(ruby, errors(rb_self)?)),
     }
 }
 
@@ -203,7 +206,7 @@ fn inner_xml(ruby: &Ruby, rb_self: Obj<Reader>) -> Result<Option<RString>, Error
     look_ahead(ruby, rb_self)?;
     let markup = rb_self.with(ruby, xml::Reader::inner_xml)?;
     collect_errors(ruby, rb_self)?;
-    let markup = markup.and_then(Result::ok).flatten();
+    let markup = markup.ok().flatten();
     Ok(markup.map(|markup| utf8_string(ruby, markup)))
 }
 
@@ -253,32 +256,28 @@ fn namespaces(ruby: &Ruby, rb_self: Obj<Reader>) -> Result<RHash, Error> {
     hash(ruby, namespaces)
 }
 
-fn hash(ruby: &Ruby, pairs: Option<Vec<(String, String)>>) -> Result<RHash, Error> {
+fn hash(ruby: &Ruby, pairs: Vec<(String, String)>) -> Result<RHash, Error> {
     let hash = ruby.hash_new();
-    for (key, value) in pairs.unwrap_or_default() {
+    for (key, value) in pairs {
         hash.aset(utf8_string(ruby, key), utf8_string(ruby, value))?;
     }
     Ok(hash)
 }
 
 fn attribute_count(ruby: &Ruby, rb_self: Obj<Reader>) -> Result<usize, Error> {
-    let count = rb_self.with(ruby, |cursor| cursor.attribute_count())?;
-    Ok(count.unwrap_or(0))
+    rb_self.with(ruby, |cursor| cursor.attribute_count())
 }
 
 fn has_attributes(ruby: &Ruby, rb_self: Obj<Reader>) -> Result<bool, Error> {
-    let has_attributes = rb_self.with(ruby, |cursor| cursor.has_attributes())?;
-    Ok(has_attributes.unwrap_or(false))
+    rb_self.with(ruby, |cursor| cursor.has_attributes())
 }
 
 fn has_value(ruby: &Ruby, rb_self: Obj<Reader>) -> Result<bool, Error> {
-    let has_value = rb_self.with(ruby, |cursor| cursor.has_value())?;
-    Ok(has_value.unwrap_or(false))
+    rb_self.with(ruby, |cursor| cursor.has_value())
 }
 
 fn is_empty_element(ruby: &Ruby, rb_self: Obj<Reader>) -> Result<bool, Error> {
-    let is_empty = rb_self.with(ruby, |cursor| cursor.is_empty_element())?;
-    Ok(is_empty.unwrap_or(true))
+    rb_self.with(ruby, |cursor| cursor.is_empty_element())
 }
 
 /// Always `false`, as in libxml2.
@@ -287,18 +286,15 @@ fn is_default(_rb_self: Obj<Reader>) -> bool {
 }
 
 fn depth(ruby: &Ruby, rb_self: Obj<Reader>) -> Result<usize, Error> {
-    let depth = rb_self.with(ruby, |cursor| cursor.depth())?;
-    Ok(depth.unwrap_or(0))
+    rb_self.with(ruby, |cursor| cursor.depth())
 }
 
 fn node_type(ruby: &Ruby, rb_self: Obj<Reader>) -> Result<i32, Error> {
-    let node_type = rb_self.with(ruby, |cursor| cursor.node_type() as i32)?;
-    Ok(node_type.unwrap_or(0))
+    rb_self.with(ruby, |cursor| cursor.node_type() as i32)
 }
 
 fn state(ruby: &Ruby, rb_self: Obj<Reader>) -> Result<i32, Error> {
-    let state = rb_self.with(ruby, |cursor| cursor.state() as i32)?;
-    Ok(state.unwrap_or(0))
+    rb_self.with(ruby, |cursor| cursor.state() as i32)
 }
 
 fn name(ruby: &Ruby, rb_self: Obj<Reader>) -> Result<Option<RString>, Error> {

@@ -71,81 +71,184 @@ fn declared_encoding(bytes: &[u8]) -> Option<&str> {
     value[1..].split(quote).next()
 }
 
+/// Finds the encoding of input that comes in pieces.
+#[derive(Default)]
+pub struct Detector {
+    held: Vec<u8>,
+    /// How much of `held` was searched for the end of the declaration
+    searched: usize,
+}
+
+impl Detector {
+    /// The encoding and the bytes so far, once they tell it.
+    pub fn detect(&mut self, bytes: &[u8], is_last: bool) -> Option<(Encoding, Vec<u8>)> {
+        const DECLARATION: &[u8] = b"<?xml";
+        self.held.extend_from_slice(bytes);
+        let has_end = if self.held.starts_with(DECLARATION) {
+            let rest = &self.held[self.searched..];
+            let found = rest.windows(2).any(|pair| pair == b"?>");
+            self.searched = self.held.len() - 1;
+            found
+        } else {
+            // The longest byte order marks have four bytes.
+            self.held.len() >= 4 && !DECLARATION.starts_with(&self.held)
+        };
+        if !has_end && !is_last {
+            return None;
+        }
+        Some((detect_encoding(&self.held), std::mem::take(&mut self.held)))
+    }
+}
+
+type InputError = (Code, String);
+
 /// Decoded text with line breaks normalized. It ends before the first thing
 /// that no document can have. The parse reports that when it gets there.
 #[derive(Clone, Debug)]
 pub struct Input {
     pub(super) text: String,
-    pub(super) error: Option<(Code, String)>,
+    pub(super) error: Option<InputError>,
 }
 
 impl Input {
     pub fn utf8(bytes: Vec<u8>) -> Input {
-        match String::from_utf8(bytes) {
-            Ok(text) => Input::new(text, None),
-            Err(error) => {
-                let valid = error.utf8_error().valid_up_to();
-                let mut bytes = error.into_bytes();
-                bytes.truncate(valid);
-                let text = String::from_utf8(bytes).expect("cut where it stops being valid");
-                Input::undecodable_after(text)
-            }
-        }
+        Decoder::utf8().decode(bytes, true)
     }
 
     pub fn utf16(bytes: &[u8], big_endian: bool) -> Input {
-        let unit = if big_endian {
-            u16::from_be_bytes
-        } else {
-            u16::from_le_bytes
-        };
-        let mut text = String::with_capacity(bytes.len() / 2);
-        let units = bytes.as_chunks::<2>().0.iter().copied().map(unit);
-        for character in char::decode_utf16(units) {
-            match character {
-                Ok(character) => text.push(character),
-                Err(_) => return Input::undecodable_after(text),
-            }
-        }
-        match bytes.len() % 2 {
-            0 => Input::new(text, None),
-            _ => Input::undecodable_after(text),
-        }
+        Decoder::utf16(big_endian).decode(bytes.to_vec(), true)
     }
 
     /// What a decoder made of the input before bytes that it could not decode.
     pub fn undecodable_after(text: String) -> Input {
-        let message = "Input is not proper text in its encoding".to_owned();
-        Input::new(text, Some((Code::InvalidEncoding, message)))
+        Decoder::utf8().undecodable_after(text)
     }
 
     /// Nothing is read of a document in an unsupported encoding.
     pub fn unsupported(encoding: &str) -> Input {
         let message = format!("Unsupported encoding: {encoding}");
-        Input::new(String::new(), Some((Code::UnsupportedEncoding, message)))
+        Input {
+            text: String::new(),
+            error: Some((Code::UnsupportedEncoding, message)),
+        }
     }
 
     pub fn contradicted(encoding: &str) -> Input {
         let message = format!("Input is not in the encoding it declares: {encoding}");
-        Input::new(String::new(), Some((Code::InvalidEncoding, message)))
+        Input {
+            text: String::new(),
+            error: Some((Code::InvalidEncoding, message)),
+        }
+    }
+}
+
+/// Decodes input that comes in pieces, which can end inside a character or
+/// a line break.
+pub struct Decoder {
+    /// `None` for UTF-8
+    utf16_unit: Option<fn([u8; 2]) -> u16>,
+    /// The start of a character
+    held: Vec<u8>,
+    ends_with_return: bool,
+}
+
+impl Decoder {
+    pub fn utf8() -> Decoder {
+        Decoder {
+            utf16_unit: None,
+            held: Vec::new(),
+            ends_with_return: false,
+        }
     }
 
-    fn new(mut text: String, mut error: Option<(Code, String)>) -> Input {
+    pub fn utf16(big_endian: bool) -> Decoder {
+        Decoder {
+            utf16_unit: Some(if big_endian {
+                u16::from_be_bytes
+            } else {
+                u16::from_le_bytes
+            }),
+            ..Decoder::utf8()
+        }
+    }
+
+    pub fn decode(&mut self, bytes: Vec<u8>, is_last: bool) -> Input {
+        let bytes = if self.held.is_empty() {
+            bytes
+        } else {
+            let mut held = std::mem::take(&mut self.held);
+            held.extend(bytes);
+            held
+        };
+        let (text, is_valid) = match self.utf16_unit {
+            Some(unit) => self.decode_utf16(&bytes, unit),
+            None => self.decode_utf8(bytes),
+        };
+        if !is_valid || (is_last && !self.held.is_empty()) {
+            return self.undecodable_after(text);
+        }
+        self.normalize(text, None)
+    }
+
+    /// The text up to the first invalid bytes, and whether there are none.
+    fn decode_utf8(&mut self, bytes: Vec<u8>) -> (String, bool) {
+        let error = match String::from_utf8(bytes) {
+            Ok(text) => return (text, true),
+            Err(error) => error,
+        };
+        let is_unfinished = error.utf8_error().error_len().is_none();
+        let valid = error.utf8_error().valid_up_to();
+        let mut bytes = error.into_bytes();
+        if is_unfinished {
+            self.held = bytes[valid..].to_vec();
+        }
+        bytes.truncate(valid);
+        let text = String::from_utf8(bytes).expect("cut where it stops being valid");
+        (text, is_unfinished)
+    }
+
+    fn decode_utf16(&mut self, bytes: &[u8], unit: fn([u8; 2]) -> u16) -> (String, bool) {
+        let mut text = String::with_capacity(bytes.len() / 2);
+        let (pairs, odd) = bytes.as_chunks::<2>();
+        for character in char::decode_utf16(pairs.iter().copied().map(unit)) {
+            let Err(error) = character.map(|character| text.push(character)) else {
+                continue;
+            };
+            let last = pairs.last().expect("something was decoded");
+            let is_high = (0xD800..0xDC00).contains(&error.unpaired_surrogate());
+            let decoded: usize = text.chars().map(char::len_utf16).sum();
+            if !is_high || decoded + 1 != pairs.len() {
+                return (text, false);
+            }
+            self.held = last.to_vec();
+        }
+        self.held.extend_from_slice(odd);
+        (text, true)
+    }
+
+    /// As [`Input::undecodable_after`], for the next piece.
+    pub fn undecodable_after(&mut self, text: String) -> Input {
+        let message = "Invalid bytes in character encoding".to_owned();
+        self.normalize(text, Some((Code::InvalidEncoding, message)))
+    }
+
+    fn normalize(&mut self, mut text: String, mut error: Option<InputError>) -> Input {
         if let Some((position, character)) = text.char_indices().find(|&(_, c)| !is_xml_char(c)) {
             text.truncate(position);
             let message = format!("Character U+{:04X} is not allowed", u32::from(character));
             error = Some((Code::InvalidCharacter, message));
         }
+        if text.is_empty() {
+            return Input { text, error };
+        }
+        // The line break is already in the text before.
+        if self.ends_with_return && text.starts_with('\n') {
+            text.remove(0);
+        }
+        self.ends_with_return = text.ends_with('\r');
         if text.contains('\r') {
             text = text.replace("\r\n", "\n").replace('\r', "\n");
         }
         Input { text, error }
-    }
-
-    pub(super) fn without_byte_order_mark(mut self) -> Input {
-        if self.text.starts_with('\u{FEFF}') {
-            self.text.remove(0);
-        }
-        self
     }
 }

@@ -8,12 +8,16 @@ mod events;
 mod html;
 mod html_entities;
 mod input;
+mod lookup;
 mod parse;
 #[cfg(test)]
 mod parse_tests;
 mod reader;
 #[cfg(test)]
 mod reader_tests;
+mod sax;
+#[cfg(test)]
+mod sax_tests;
 mod serialize;
 #[cfg(test)]
 mod tests;
@@ -21,11 +25,12 @@ mod tokenizer;
 mod uri;
 
 pub use error::{Code, Level, ParseError};
-pub use input::{detect_encoding, named_encoding, Encoding, Input};
+pub use input::{detect_encoding, named_encoding, Decoder, Detector, Encoding, Input};
 pub use parse::{
     namespaces_in_scope, parse_document, DocumentParser, FragmentParser, ParseOptions, Parsed,
     ParsedFragment,
 };
 pub use reader::{ReadFailed, Reader, ReaderNodeType, ReaderState};
+pub use sax::{SaxAttribute, SaxEvent, SaxName, SaxParser};
 pub use serialize::{save_options, write, HtmlUnsupported, Output};
 pub use tokenizer::{Event, Tokenizer};

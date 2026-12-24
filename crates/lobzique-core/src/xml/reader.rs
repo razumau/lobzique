@@ -76,8 +76,16 @@ pub struct Reader {
 
 impl Reader {
     pub fn new(input: Input, options: ParseOptions, url: Option<String>) -> Reader {
+        let mut reader = Reader::in_pieces(options, url);
+        reader.feed(input);
+        reader.finish();
+        reader
+    }
+
+    /// Reads a document that [`Reader::feed`] gives.
+    pub fn in_pieces(options: ParseOptions, url: Option<String>) -> Reader {
         Reader {
-            events: Events::new(Tokenizer::new(input, options.huge), options),
+            events: Events::new(Tokenizer::in_pieces(options.huge), options),
             queue: VecDeque::new(),
             queued_depth: 0,
             open: Vec::new(),
@@ -91,7 +99,24 @@ impl Reader {
         }
     }
 
-    /// Moves to the next node. `false` at the end.
+    /// Adds the next piece of the input.
+    pub fn feed(&mut self, input: Input) {
+        self.events.feed(input);
+    }
+
+    /// There is no more input.
+    pub fn finish(&mut self) {
+        self.events.finish();
+    }
+
+    /// Whether the last [`Reader::read`] or [`Reader::look_ahead`] stopped because
+    /// the rest of the input is missing. It goes on when it is called again.
+    pub fn needs_input(&self) -> bool {
+        self.events.needs_input()
+    }
+
+    /// Moves to the next node. `false` at the end, and if it
+    /// [needs input](Reader::needs_input).
     pub fn read(&mut self) -> Result<bool, ReadFailed> {
         if self.state == ReaderState::Initial {
             self.state = ReaderState::Interactive;
@@ -152,6 +177,9 @@ impl Reader {
             };
             return Ok(true);
         }
+        if self.needs_input() {
+            return Ok(false);
+        }
         self.open.clear();
         if self.events.has_failed() {
             self.state = ReaderState::Error;
@@ -202,9 +230,10 @@ impl Reader {
                 Event::Comment(_) => ReaderNodeType::Comment,
                 Event::ProcessingInstruction { .. } => ReaderNodeType::ProcessingInstruction,
                 Event::Doctype { .. } => ReaderNodeType::DocumentType,
-                Event::Declaration { .. } | Event::StartElement { .. } | Event::EndElement => {
-                    unreachable!("not leaves")
-                }
+                Event::Declaration { .. }
+                | Event::StartElement { .. }
+                | Event::EndElement
+                | Event::Reference { .. } => unreachable!("not leaves"),
             },
         }
     }
@@ -278,9 +307,10 @@ impl Reader {
                 Event::Comment(_) => "#comment",
                 Event::ProcessingInstruction { target, .. } => target,
                 Event::Doctype { name, .. } => name,
-                Event::Declaration { .. } | Event::StartElement { .. } | Event::EndElement => {
-                    unreachable!("not leaves")
-                }
+                Event::Declaration { .. }
+                | Event::StartElement { .. }
+                | Event::EndElement
+                | Event::Reference { .. } => unreachable!("not leaves"),
             }),
             _ => Some(&self.element()?.name.local),
         }
@@ -397,7 +427,8 @@ impl Reader {
     }
 
     /// Reads ahead for the content of the current element, a chunk at a time.
-    /// Returns false when all of it is there, or when the input ends before it.
+    /// Returns false when all of it is there, when the input ends before it, and
+    /// if it [needs input](Reader::needs_input).
     pub fn look_ahead(&mut self) -> bool {
         if !matches!(self.current, Current::Start) {
             return false;

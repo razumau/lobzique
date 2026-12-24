@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Adapted from Nokogiri 1.19.7, lib/nokogiri/xml.rb (MIT, see
-# LICENSE-NOKOGIRI.md). lobzique: SAX, Schema
+# LICENSE-NOKOGIRI.md). lobzique: Schema
 # and the C14N modes are left out (docs/xml.md).
 
 module Lobzique
@@ -48,6 +48,7 @@ require_relative "xml/processing_instruction"
 require_relative "xml/node_set"
 require_relative "xml/builder"
 require_relative "xml/reader"
+require_relative "xml/sax"
 require_relative "xml/syntax_error"
 require_relative "xml/xpath"
 require_relative "xml/xpath_context"

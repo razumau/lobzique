@@ -77,3 +77,10 @@ path = "fuzz_targets/xml_reader.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "xml_sax"
+path = "fuzz_targets/xml_sax.rs"
+test = false
+doc = false
+bench = false

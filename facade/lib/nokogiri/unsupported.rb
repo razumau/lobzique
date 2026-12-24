@@ -44,9 +44,7 @@ module Nokogiri
       stub_constants("no nodes for entity references and DTD declarations", XML,
         :EntityReference, :AttributeDecl, :ElementDecl, :EntityDecl, :ElementContent, :Notation)
 
-      sax = "no SAX parser"
-      stub_constants(sax, XML, :SAX)
-      stub_constants(sax, HTML4, :SAX)
+      stub_constants("no SAX parser for HTML", HTML4, :SAX)
 
       xslt = "no XSLT"
       stub_methods(xslt, Nokogiri, :XSLT)

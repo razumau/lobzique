@@ -197,6 +197,32 @@ class TestXMLReaderLobzique < Minitest::Test
     assert_equal 2, nodes.state
   end
 
+  def test_an_io_is_read_as_the_cursor_moves
+    reads = 0
+    io = StringIO.new("<a>#{"<b/>" * 10_000}</a>")
+    io.define_singleton_method(:read) { |size| super(size).tap { reads += 1 } }
+    nodes = root::XML::Reader.from_io(io)
+    assert_equal 0, reads
+    nodes.read
+    assert_equal 1, reads
+    assert_equal 40_007, nodes.outer_xml.bytesize
+    assert_equal 10_001, nodes.count
+  end
+
+  def test_reading_goes_on_after_an_error_of_the_io
+    pieces = ["<a><b", IOError, "/>x", IOError, "</a>", nil]
+    io = Object.new
+    io.define_singleton_method(:read) { |_| pieces.shift.then { (_1 == IOError) ? raise(IOError) : _1 } }
+    nodes = root::XML::Reader.from_io(io)
+    assert_equal "a", nodes.read.name
+    assert_raises(IOError) { nodes.read }
+    assert_equal "b", nodes.read.name
+    assert_raises(IOError) { nodes.read }
+    assert_equal "x", nodes.read.value
+    assert_equal "a", nodes.read.name
+    assert_nil nodes.read
+  end
+
   def test_an_interrupt_while_looking_ahead
     nodes = reader("<a>#{"<b>x</b>" * 200_000}</a>")
     nodes.read

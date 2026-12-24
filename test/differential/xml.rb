@@ -16,9 +16,10 @@ module Differential
     def observe(root, kase)
       doc = root::XML(kase.input) { |options| options.strict.noent }
       tree = dump(root, doc)
+      has_doctype = !doc.internal_subset.nil?
       # libxml2's XPath finds comments and entities in the DTD.
       doc.internal_subset&.unlink
-      nodes = queries(doc) + read(root, kase.input)
+      nodes = queries(doc) + read(root, kase.input) + sax(root, kase.input, has_doctype)
       {encoding: doc.encoding.to_s, version: doc.version, tree: tree, queries: nodes,
        selected: select(root, doc, SELECTORS) + evaluate(doc, XPATHS),
        xml: [doc.root.to_xml(encoding: "UTF-8"), doc.root.to_xhtml(encoding: "UTF-8")].map(&:b),
@@ -40,6 +41,31 @@ module Differential
         methods = (node.node_type == root::XML::Reader::TYPE_DOCUMENT_TYPE) ? READER_METHODS - [:inner_xml] : READER_METHODS
         "reader: #{methods.map { "#{_1}=#{node.public_send(_1).inspect}" }.join(" ")}"
       end
+    end
+
+    SAX_METHODS = %i[xmldecl start_document end_document start_element_namespace end_element_namespace
+      characters comment cdata_block processing_instruction].freeze
+
+    # The calls of XML::SAX::Parser. Adjacent text is joined, since both can split
+    # it.
+    def sax(root, input, has_doctype)
+      calls = []
+      handler = Class.new(root::XML::SAX::Document) do
+        SAX_METHODS.each do |name|
+          define_method(name) do |*args|
+            next calls.last[1] += args.first if name == :characters && calls.last.first == name
+
+            calls << [name, *args.map { |arg| arg.is_a?(Array) ? arg.map(&:to_a) : arg }]
+          end
+        end
+      end
+      root::XML::SAX::Parser.new(handler.new).parse(input) { _1.replace_entities = true }
+      if has_doctype
+        # Nokogiri's has the comments and processing instructions of the DTD.
+        in_prolog = calls.take_while { _1.first != :start_element_namespace }
+        calls -= in_prolog.select { %i[comment processing_instruction].include?(_1.first) }
+      end
+      calls.map { "sax: #{_1.inspect}" }
     end
 
     # Nokogiri has nodes for the declarations of a DTD (ARCHITECTURE.md,

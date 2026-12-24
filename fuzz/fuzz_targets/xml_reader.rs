@@ -1,12 +1,13 @@
 #![no_main]
 
 //! The cursor of `XML::Reader` must find what a parse of the document finds,
-//! and looking ahead for markup must not change what it reads. The first byte
-//! has the options, the second says where to look ahead.
+//! and neither looking ahead for markup nor input that comes in pieces may
+//! change what it reads. The first byte has the options, the second says where
+//! to look ahead and how to cut the input.
 
 use libfuzzer_sys::fuzz_target;
 use lobzique_core::xml::{
-    parse_document, Input, ParseOptions, ReadFailed, Reader, ReaderNodeType, ReaderState,
+    parse_document, Decoder, Input, ParseOptions, ReadFailed, Reader, ReaderNodeType, ReaderState,
 };
 
 /// Each costs as much as the content of its element.
@@ -22,6 +23,12 @@ fuzz_target!(|data: &[u8]| {
     };
     let stride = usize::from(*stride) + 1;
     let url = (flags & 4 != 0).then(|| "http://example.com/a/b?c".to_owned());
+    let mut fed = Fed {
+        reader: Reader::in_pieces(options, url.clone()),
+        decoder: Decoder::utf8(),
+        pieces: input.chunks(stride).collect(),
+    };
+    fed.pieces.reverse();
     let input = Input::utf8(input.to_vec());
     let parsed = parse_document(input.clone(), options);
     let mut plain = Reader::new(input.clone(), options, url.clone());
@@ -32,6 +39,8 @@ fuzz_target!(|data: &[u8]| {
         let read = plain.read();
         assert_eq!(looking.read(), read);
         assert_eq!(answers(&looking), answers(&plain));
+        assert_eq!(fed.read(), read);
+        assert_eq!(answers(&fed.reader), answers(&plain));
         if read != Ok(true) {
             assert_eq!(read == Err(ReadFailed), !parsed.is_well_formed());
             assert_eq!(plain.state() == ReaderState::Error, read.is_err());
@@ -45,7 +54,32 @@ fuzz_target!(|data: &[u8]| {
     let errors = plain.take_errors();
     assert_eq!(errors, parsed.errors);
     assert_eq!(looking.take_errors(), errors);
+    assert_eq!(fed.reader.take_errors(), errors);
 });
+
+struct Fed<'a> {
+    reader: Reader,
+    decoder: Decoder,
+    /// The next one last
+    pieces: Vec<&'a [u8]>,
+}
+
+impl Fed<'_> {
+    fn read(&mut self) -> Result<bool, ReadFailed> {
+        loop {
+            let read = self.reader.read();
+            if !self.reader.needs_input() {
+                return read;
+            }
+            let piece = self.pieces.pop().unwrap_or_default().to_vec();
+            let is_last = self.pieces.is_empty();
+            self.reader.feed(self.decoder.decode(piece, is_last));
+            if is_last {
+                self.reader.finish();
+            }
+        }
+    }
+}
 
 fn look(reader: &mut Reader, options: ParseOptions) {
     let inner = reader.inner_xml();

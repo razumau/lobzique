@@ -10,7 +10,7 @@ use std::sync::Arc;
 pub(super) const MAX_ENTITY_DEPTH: usize = 40;
 
 /// Expansion past this many bytes can be at most `MAX_AMPLIFICATION` times
-/// the input: libxml2's limits.
+/// the input read so far: libxml2's limits.
 const FREE_EXPANSION: usize = 1_000_000;
 const MAX_AMPLIFICATION: usize = 5;
 /// The cost of a reference by itself, so that empty entities cost something.
@@ -22,7 +22,7 @@ pub(super) const MAX_NOTES: usize = 100;
 
 #[derive(Clone)]
 pub(super) enum Entity {
-    Internal(Arc<str>),
+    Internal(Arc<String>),
     External,
     Unparsed,
 }
@@ -59,18 +59,19 @@ pub(super) struct Dtd {
     /// After an unread parameter entity, declarations are checked but not used
     /// (XML 1.0, 5.1).
     skips_declarations: bool,
-    input_length: usize,
+    /// The length of the input that is no longer in the text being read.
+    pub discarded: usize,
+    /// The length of the input read so far.
+    read: usize,
     pub expanded: usize,
     /// What went wrong without ending the parse.
     pub notes: Vec<(Level, Failure)>,
 }
 
 impl Dtd {
-    pub fn new(input_length: usize) -> Dtd {
-        Dtd {
-            input_length,
-            ..Dtd::default()
-        }
+    /// Notes that the document was read up to this position of its text.
+    pub fn read_to(&mut self, position: usize) {
+        self.read = self.discarded + position;
     }
 
     /// `doctypedecl`, after its `<!DOCTYPE`.
@@ -112,8 +113,11 @@ impl Dtd {
     fn declarations(&mut self, cursor: &mut Cursor<'_>, active: &mut Vec<Arc<str>>) -> Read<()> {
         loop {
             cursor.skip_space();
-            if active.is_empty() && cursor.peek() == Some(b']') {
-                return Ok(());
+            if active.is_empty() {
+                self.read_to(cursor.position);
+                if cursor.peek() == Some(b']') {
+                    return Ok(());
+                }
             }
             if !active.is_empty() && cursor.is_at_end() {
                 return Ok(());
@@ -326,7 +330,7 @@ impl Dtd {
     /// Counts text that the input makes the parser repeat.
     pub fn expand(&mut self, length: usize, position: usize) -> Read<()> {
         self.expanded = self.expanded.saturating_add(length + REFERENCE_COST);
-        let allowed = self.input_length.saturating_mul(MAX_AMPLIFICATION);
+        let allowed = self.read.saturating_mul(MAX_AMPLIFICATION);
         if self.expanded > FREE_EXPANSION && self.expanded > allowed {
             let message = "Entities and attribute defaults expand to too much text";
             return Err(Failure::new(Code::ResourceLimit, position, message));

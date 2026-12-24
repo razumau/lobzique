@@ -3,6 +3,7 @@
 
 use super::cursor::is_space;
 use super::error::{Level, ParseError};
+use super::input::Input;
 use super::parse::ParseOptions;
 use super::tokenizer::{Event, Tokenizer};
 
@@ -40,8 +41,8 @@ impl Events {
         }
     }
 
-    /// `None` at the end, and after a fatal error, which is then the last of
-    /// `errors`.
+    /// `None` at the end, after a fatal error, which is then the last of
+    /// `errors`, and if more input is needed.
     pub fn next_event(&mut self) -> Option<Event> {
         loop {
             let event = match self.next.take() {
@@ -109,8 +110,21 @@ impl Events {
             self.errors.push(error);
             None
         });
-        self.has_ended = event.is_none();
+        self.has_ended = event.is_none() && !self.tokenizer.needs_input();
         event
+    }
+
+    pub fn feed(&mut self, input: Input) {
+        self.tokenizer.feed(input);
+    }
+
+    /// There is no more input.
+    pub fn finish(&mut self) {
+        self.tokenizer.finish();
+    }
+
+    pub fn needs_input(&self) -> bool {
+        self.tokenizer.needs_input()
     }
 
     pub fn has_failed(&self) -> bool {

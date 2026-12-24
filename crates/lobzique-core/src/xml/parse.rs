@@ -229,6 +229,7 @@ impl Builder {
                     .create_processing_instruction(target.into_bytes(), data.into_bytes());
                 self.append(instruction);
             }
+            Event::Reference { .. } => unreachable!("only for SAX"),
         }
     }
 }

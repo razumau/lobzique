@@ -30,8 +30,8 @@ matches Nokogiri::HTML5 byte for byte; a sanitizer with Rails' Full / Link /
 SafeList semantics.
 
 Out (for now): XPath's namespace axis (decision 2), XSLT,
-XSD/RelaxNG/DTD, SAX, the HTML4 quirks parser (HTML4 names parse as HTML5,
-see decision 3), namespace-heavy XML, and any XmlMini backend.
+XSD/RelaxNG/DTD, HTML SAX, the HTML4 quirks parser (HTML4 names parse as HTML5,
+see decision 3). XML came later (docs/xml.md).
 
 This should be a drop-in replacement for Nokogiri. We will test by patching existing Rails app to use this gem, and that patching should be minimal.
 Apps with no XML gems get the drop-in facade. All others plug lobzique into
