@@ -184,3 +184,28 @@
   reason: >-
     Declarations after a parameter entity that was not read are not used, as
     XML 1.0 (5.1) has it. XML::SAX of libxml2 applies their attribute defaults.
+- mode: xml
+  match: \Alibxml2/c14n/test/([^/]+/example-[37]|1-1-without-comments/(example-8|xmlbase-c14n11spec2?-102)|exc-without-comments/test-[01]|without-comments/test-3)\.xml\z
+  reason: >-
+    The defaults of declared attributes apply (above). test/xml/test_c14n.rb has
+    Nokogiri apply them too, and the canonical forms are the same.
+- mode: xml
+  match: \Alibxml2/c14n/test/[^/]+/example-[15]\.xml\z
+  reason: >-
+    An external entity is text as written, and a processing instruction without
+    data has none however it was spaced (above).
+- mode: xml
+  match: \Alibxml2/c14n/test/1-1-without-comments/xmlbase-c14n11spec3-102\.xml\z
+  reason: >-
+    `a/` and `..` make an empty xml:base, as an example in Canonical XML 1.1 (2.4)
+    has it; libxml2 makes it `.`, and base_uri too.
+- mode: xml
+  match: \Axmlconf/eduni/namespaces/1\.0/(009|010|011|012|036)\.xml\z
+  reason: >-
+    An attribute twice under two prefixes, a namespace error that neither calls
+    fatal: canonical forms have an order only for attributes that differ.
+- mode: xml
+  match: \Axmlconf/eduni/namespaces/1\.0/006\.xml\z
+  reason: >-
+    libxml2 doesn't canonicalize a document with a namespace IRI that isn't an
+    ASCII URI. The specification refuses only relative ones.

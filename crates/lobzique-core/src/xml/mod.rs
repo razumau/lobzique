@@ -1,6 +1,9 @@
 //! XML parsing to the specification (docs/xml.md), and XML, XHTML and HTML output
 //! as libxml2 writes it for Nokogiri, over the arena DOM.
 
+mod c14n;
+#[cfg(test)]
+mod c14n_tests;
 mod cursor;
 mod dtd;
 mod error;
@@ -24,6 +27,9 @@ mod tests;
 mod tokenizer;
 mod uri;
 
+pub use c14n::{
+    canonicalize, namespace_axis, C14nMode, C14nOptions, C14nSubset, NodeSubset, RelativeNamespace,
+};
 pub use error::{Code, Level, ParseError};
 pub use input::{detect_encoding, named_encoding, Decoder, Detector, Encoding, Input};
 pub use parse::{

@@ -1,4 +1,5 @@
-//! Resolving URI references: RFC 3986, section 5.2.
+//! Resolving URI references: RFC 3986, section 5.2, and the variant of it
+//! that Canonical XML 1.1 joins `xml:base` attributes with.
 
 #[derive(Clone, Copy)]
 struct Uri<'a> {
@@ -54,7 +55,35 @@ pub(super) fn resolve(reference: Option<&str>, base: &str) -> String {
     if reference.scheme.is_some() {
         return text.to_owned();
     }
-    let base = Uri::parse(base);
+    transform(reference, Uri::parse(base), without_dot_segments)
+}
+
+/// `join-URI-References` of Canonical XML 1.1, section 2.4: the `xml:base`
+/// of an omitted element, `base`, joined with the one below it. Both can be
+/// relative, and then the result is.
+pub(super) fn join(reference: &str, base: &str) -> String {
+    let reference = Uri {
+        fragment: None,
+        ..Uri::parse(reference)
+    };
+    if reference.scheme.is_some() {
+        let path = without_empty_segments(reference.path);
+        return recompose(Uri {
+            path: &path,
+            ..reference
+        });
+    }
+    let mut base = Uri::parse(base);
+    let mut directory = base.path.to_owned();
+    if directory == ".." || directory.ends_with("/..") {
+        directory.push('/');
+    }
+    base.path = &directory;
+    transform(reference, base, without_empty_segments)
+}
+
+/// Section 5.2.2 for a reference without a scheme.
+fn transform(reference: Uri<'_>, base: Uri<'_>, normalize: fn(&str) -> String) -> String {
     let mut path = String::new();
     let mut target = Uri {
         scheme: base.scheme,
@@ -62,7 +91,7 @@ pub(super) fn resolve(reference: Option<&str>, base: &str) -> String {
         ..reference
     };
     if reference.authority.is_some() || reference.path.starts_with('/') {
-        path = without_dot_segments(reference.path);
+        path = normalize(reference.path);
     } else if reference.path.is_empty() {
         path.push_str(base.path);
         target.query = reference.query.or(base.query);
@@ -73,7 +102,7 @@ pub(super) fn resolve(reference: Option<&str>, base: &str) -> String {
         let directory = base.path.rfind('/').map_or(0, |slash| slash + 1);
         path.push_str(&base.path[..directory]);
         path.push_str(reference.path);
-        path = without_dot_segments(&path);
+        path = normalize(&path);
     }
     target.authority = reference.authority.or(base.authority);
     target.path = &path;
@@ -109,6 +138,17 @@ fn without_dot_segments(path: &str) -> String {
     format!("{root}{}", segments.join("/"))
 }
 
+/// [`without_dot_segments`] that also makes one slash of several.
+fn without_empty_segments(path: &str) -> String {
+    let mut collapsed = String::with_capacity(path.len());
+    for char in path.chars() {
+        if char != '/' || !collapsed.ends_with('/') {
+            collapsed.push(char);
+        }
+    }
+    without_dot_segments(&collapsed)
+}
+
 fn recompose(uri: Uri<'_>) -> String {
     let mut out = String::new();
     if let Some(scheme) = uri.scheme {
@@ -129,7 +169,7 @@ fn recompose(uri: Uri<'_>) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::resolve;
+    use super::{join, resolve};
 
     #[test]
     fn the_examples_of_rfc_3986() {
@@ -172,5 +212,27 @@ mod tests {
         assert_eq!(resolve(Some("../b.xml"), "a.xml"), "../b.xml");
         assert_eq!(resolve(None, "a.xml"), "a.xml");
         assert_eq!(resolve(Some("b"), "http://a"), "http://a/b");
+    }
+
+    /// The first are the examples of Canonical XML 1.1, section 2.4.
+    #[test]
+    fn joins_as_canonical_xml_does() {
+        for (base, reference, expected) in [
+            ("abc/", "../", ""),
+            ("../", "../", "../../"),
+            ("..", "..", "../../"),
+            ("foo/bar", "../..", "../"),
+            ("..", "x", "../x"),
+            ("../..", "x", "../../x"),
+            ("a/", "b//c", "a/b/c"),
+            ("a/b", "", "a/b"),
+            ("a/b", "c#d", "a/c"),
+            ("a/b", "/c/./d", "/c/d"),
+            ("http://a/b/..", "c", "http://a/c"),
+            ("a", "http://b//c/../d#e", "http://b/d"),
+            ("", "", ""),
+        ] {
+            assert_eq!(join(reference, base), expected, "{reference} in {base}");
+        }
     }
 }

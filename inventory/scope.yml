@@ -88,6 +88,9 @@ rules:
   - match: '\ANokogiri::XML::SAX\b'
     scope: in
     note: XmlMini's Nokogiri backends, nori, multi_xml, sax-machine, simple_xlsx_reader and fog-xml parse with it (docs/xml.md)
+  - match: '\ANokogiri::XML::(XML_C14N_|Node#canonicalize\z)'
+    scope: in
+    note: ruby-saml, saml_idp, akami and activemerchant sign and check signatures with it (docs/xml.md)
   - match: '\ANokogiri::XML(::|\.)Reader\b'
     scope: in
     note: creek and roo read sheets with it (docs/xml.md)

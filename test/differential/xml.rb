@@ -23,13 +23,40 @@ module Differential
       {encoding: doc.encoding.to_s, version: doc.version, tree: tree, queries: nodes,
        selected: select(root, doc, SELECTORS) + evaluate(doc, XPATHS),
        xml: [doc.root.to_xml(encoding: "UTF-8"), doc.root.to_xhtml(encoding: "UTF-8")].map(&:b),
+       c14n: canonicalize(root, doc),
        # The last, because Nokogiri's can add a meta to the document
        html: [doc.root.to_html, doc.to_html(encoding: "UTF-8")].map(&:b).join("\n")}
     rescue root::XML::SyntaxError
       {error: "not well-formed"}
     end
 
+    def explain(result)
+      return super if result.expected[:error] || result.actual[:error]
+
+      pairs = result.expected[:c14n].zip(result.actual[:c14n])
+      super + pairs.flat_map { |(name, a), (_, b)| byte_difference(name, a, b) }
+    end
+
     private
+
+    C14N_MODES = {"C14N 1.0" => [:XML_C14N_1_0, nil], "C14N 1.1" => [:XML_C14N_1_1, nil],
+                  "exclusive C14N" => [:XML_C14N_EXCLUSIVE_1_0, nil],
+                  "exclusive C14N with prefixes" => [:XML_C14N_EXCLUSIVE_1_0, ["#default", "a", "b", "ds", "saml"]]}.freeze
+
+    # The canonical forms of the document and of its first elements, which
+    # Nokogiri canonicalizes in quadratic time.
+    def canonicalize(root, doc)
+      [doc, *doc.xpath("//*").first(8)].flat_map do |node|
+        C14N_MODES.map do |name, (mode, prefixes)|
+          canonical = begin
+            node.canonicalize(root::XML.const_get(mode), prefixes, true)
+          rescue RuntimeError
+            "raises RuntimeError"
+          end
+          ["#{name} of #{node.path}", canonical.b]
+        end
+      end
+    end
 
     READER_METHODS = %i[node_type name local_name prefix namespace_uri depth value value? lang base_uri
       empty_element? attributes? attribute_count attributes outer_xml inner_xml].freeze

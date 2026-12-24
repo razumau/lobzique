@@ -542,6 +542,12 @@ module Lobzique
         write_to(io, options)
       end
 
+      # lobzique: Nokogiri calls Document#canonicalize with a block that looks for
+      # this node among the ancestors of every node of the document.
+      def canonicalize(mode = XML::XML_C14N_1_0, inclusive_namespaces = nil, with_comments = false)
+        native_canonicalize(mode, inclusive_namespaces, with_comments)
+      end
+
       DECONSTRUCT_KEYS = [:name, :attributes, :children, :namespace, :content, :elements, :inner_html].freeze # :nodoc:
       DECONSTRUCT_METHODS = {attributes: :attribute_nodes}.freeze # :nodoc:
 

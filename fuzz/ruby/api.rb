@@ -292,7 +292,7 @@ module RubyApiFuzz
     end
 
     def read(node, flags)
-      case flags % 12
+      case flags % 13
       when 0 then node.to_html
       when 1 then node.to_xml
       when 2 then node.to_xhtml
@@ -304,6 +304,7 @@ module RubyApiFuzz
       when 8 then node.write_to(StringIO.new, encoding: ENCODINGS[flags % ENCODINGS.length])
       when 9 then node.attribute_nodes.each { |attribute| keep(attribute) }
       when 10 then node.traverse { |descendant| descendant.name }
+      when 11 then node.canonicalize(flags % 3, (["svg", "#default"] if flags % 3 == 1), true)
       else node.namespaces
       end
     end

@@ -2,9 +2,9 @@
 
 use super::ELEMENT;
 use super::{
-    attr::ATTR, cdata::CDATA, comment::COMMENT, document, document_fragment::DOCUMENT_FRAGMENT,
-    dtd::DTD, namespace, node_set, parse, processing_instruction::PROCESSING_INSTRUCTION,
-    text::TEXT,
+    attr::ATTR, c14n, cdata::CDATA, comment::COMMENT, document,
+    document_fragment::DOCUMENT_FRAGMENT, dtd::DTD, namespace, node_set, parse,
+    processing_instruction::PROCESSING_INSTRUCTION, text::TEXT,
 };
 use crate::html5ever;
 use crate::support::{c_string, call_initialize, obj_class, warn_deprecated, yield_to_block};
@@ -501,6 +501,21 @@ impl Node {
             write_to_io(ruby, io, string)?;
         }
         Ok(io)
+    }
+
+    /// `Node#canonicalize`, without a call into Ruby for each node.
+    fn native_canonicalize(
+        ruby: &Ruby,
+        rb_self: &Self,
+        mode: Value,
+        inclusive_namespaces: Value,
+        with_comments: Value,
+    ) -> Result<RString, Error> {
+        let options = c14n::options(ruby, mode, inclusive_namespaces, with_comments)?;
+        let canonical = rb_self.with_arena(ruby, move |arena, id| {
+            xml::canonicalize(arena, xml::C14nSubset::Tree(id), &options)
+        })?;
+        c14n::result(ruby, canonical)
     }
 
     fn prepend_newline_p(ruby: &Ruby, rb_self: &Self) -> Result<bool, Error> {
@@ -1018,6 +1033,7 @@ pub fn init(ruby: &Ruby) -> Result<(), Error> {
     class.define_private_method("get", method!(Node::get, 1))?;
     class.define_private_method("in_context", method!(Node::in_context, 2))?;
     class.define_private_method("native_write_to", method!(Node::native_write_to, 4))?;
+    class.define_private_method("native_canonicalize", method!(Node::native_canonicalize, 3))?;
     class.define_private_method("prepend_newline?", method!(Node::prepend_newline_p, 0))?;
     class.define_private_method(
         "html_standard_serialize",

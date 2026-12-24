@@ -1,4 +1,5 @@
 pub mod attr;
+mod c14n;
 pub mod cdata;
 pub mod comment;
 pub mod document;

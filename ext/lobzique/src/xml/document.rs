@@ -1,5 +1,5 @@
 use super::node::{utf8_string, wrap, Node, NODE};
-use super::ELEMENT;
+use super::{c14n, ELEMENT};
 use crate::support::{c_string, call_initialize, displayed_class, obj_class, optional_arg};
 use crate::XML;
 use lobzique_core::dom::{self, CopyDepth, DocumentKind, NodeId, NodeType};
@@ -195,6 +195,7 @@ pub fn init(ruby: &Ruby) -> Result<(), Error> {
     class.define_method("root=", method!(set_root, 1))?;
     class.define_method("encoding", method!(encoding, 0))?;
     class.define_method("encoding=", method!(set_encoding, 1))?;
+    class.define_method("canonicalize", method!(c14n::canonicalize, -1))?;
     class.define_method("remove_namespaces!", method!(remove_namespaces, 0))?;
     class.define_method("version", method!(version, 0))?;
     class.define_protected_method(

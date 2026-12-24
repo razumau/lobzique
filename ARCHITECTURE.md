@@ -30,7 +30,7 @@ and native halves of `XML::Node`. Every class follows the same path scheme.
   exist. That covers every such method, not just the inventory's contract
   entries, because gems reach Nokogiri methods through each other.
 - A method is left out only when it needs something out of scope: XInclude,
-  C14N, SAX, XSLT.
+  XSLT.
 - JRuby branches are dropped.
 
 **Departures are marked.** Every change to ported code has a comment starting
@@ -381,6 +381,7 @@ assemble it.
 | `xml::sax` | `XML::SAX`'s events: the tokenizer's, with the names of end tags, and errors among them |
 | `xml::serialize` | `native_write_to`: libxml2's `xmlSaveTree` for XML and XHTML output, with its escaping, formatting, XHTML 1.0 appendix C rules and encoding switch; the binding transcodes the result |
 | `xml::html` | `native_write_to` for `to_html` in XML documents: libxml2's `htmlNodeDumpFormatOutput`, with its formatting, URI escaping, `Content-Type` `<meta>` and named entities where no encoding is known |
+| `xml::c14n` | `canonicalize`: Canonical XML 1.0 and 1.1 and Exclusive XML Canonicalization 1.0, of a document, a subtree or a node set |
 | `css` | Nokogiri's CSS front end, ported: `tokenizer` (rex rules in order), `parser` (racc's parse loop over `tables`, which `script/generate_css_tables` generates from Nokogiri's parser, and the grammar's actions), `translate` (`XPathVisitor`, building `xpath` trees where it writes strings) and `write` (`XPathVisitor` again, writing the strings, for `CSS.xpath_for`) |
 | `xpath` | `ast` (expressions as trees, operators of one precedence as lists), `eval` (libxml2's evaluation: XPath 1.0 values, comparisons and functions, node sets in document order, positions per step, libxml2's evaluation errors, custom calls answered in rounds), `parse` (XPath strings read as libxml2 reads them, with its error codes); `XML::XPathContext` errors |
 | `work` | a count of nodes read, bytes escaped and parser calls, kept only under `cfg(fuzzing)`, so `html5_scaling` can check that work grows linearly |
@@ -459,6 +460,12 @@ assemble it.
 | other `XML::SAX` differences | calls for the comments and processing instructions of the DTD; a warning for a relative namespace URI; `characters` for each reference in a text | none; none; a text comes whole unless it is long | the internal subset, above; handlers have to join text anyway |
 | `XML::Reader` errors | raised up to a chunk before the cursor gets to them, and by `attribute_hash` and `namespaces`, which parse the whole element | raised by the `read` that meets them, or by `outer_xml` of an element they are in | what comes before an error can be read |
 | other `XML::Reader` differences | keeps CR LF in CDATA; `inner_xml` of a doctype has the comments in it; `base_uri` keeps dot segments of an absolute path; `state` is 3 once the input is read | LF; empty; removed; 3 at the end | XML 1.0, 2.11; RFC 3986 |
+| `Node#canonicalize` | Ruby: `Document#canonicalize` with a block that looks for the node among the ancestors of each node | native, on the subtree | the same output, without calls into Ruby and in linear time |
+| the block of `Document#canonicalize` | called while libxml2 writes, for some nodes more than once, and with the document and `nil` | called before anything is written, once for each node, attribute and namespace in scope but `xmlns=""`; a node it adds is not in the output | no Ruby call while the arena is borrowed |
+| canonical forms of node sets | the attributes of an omitted element, and namespaces that the block left out, count as written; `xmlns=""` on omitted elements; 1.1 looks for `xml:lang` and `xml:space` only up to the nearest written ancestor | the specifications: only what is written counts; none; all ancestors, as in 1.0 | Canonical XML 1.0 and 1.1, 2.3 and 2.4; Exclusive XML Canonicalization, 3 |
+| line feeds in canonical forms | next to any comment or processing instruction before the first written element | only next to those outside the document element | Canonical XML 1.0, 2.3; shows when one is canonicalized alone |
+| `xml:base` in Canonical XML 1.1 | an empty one is always dropped; `a/` and `..` join to `.`, `/a` and `..` to `/..` | dropped only as the result of a join; joined to nothing and to `/` | Canonical XML 1.1, 2.4 |
+| namespace URIs that `canonicalize` refuses | relative ones and any that isn't a valid URI, such as an IRI | relative ones; the message says which | the specifications refuse only those |
 | `XML::Namespace` objects | one per libxml2 `xmlNs`, shared by the nodes that use it | one per prefix and URI in a document, so equal definitions in two places are the same object | the arena keeps namespaces as names, not objects; gems compare the namespace of a node with a definition |
 | `xmlns=""` | a namespace with an empty URI, in `namespace` and its `href` | no namespace: `namespace` is `nil`. The definition is kept, and stops `namespace_inheritance`, but a copy to another document doesn't get one | Namespaces in XML 1.0, 6.2 |
 | a namespace whose prefix has no matching definition in scope (`namespace=` where the prefix means something else, or a node moved away from its definition) | a definition further down can be dropped as if it were in scope, and an attribute copied to another document can lose its namespace | the definition and the namespace are kept | the output would have the nodes in another namespace, or in none |
@@ -501,6 +508,10 @@ assemble it.
   `native_write_to` → core `xml::write`, escaped and formatted as libxml2
   does → transcoded into the requested encoding, or the document's when
   libxml2 would switch to it → `io.write`.
+- **Canonical XML.** `node.canonicalize(mode, prefixes)` → native
+  `native_canonicalize` → core `canonicalize` on the subtree.
+  `doc.canonicalize { |node, parent| … }` → native `canonicalize`, which
+  calls the block for each node, then → core `canonicalize` on the node set.
 - **XPath.** `node.xpath("//p[@id]")` → `Searchable#xpath` →
   `xpath_internal` → `XPathContext#evaluate(string)` → the core parses
   the string into the same trees CSS compiles to, then evaluates it.

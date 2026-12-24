@@ -2765,8 +2765,8 @@ entries:
       - lib/twilio-ruby/twiml/twiml.rb:25
 - api: Nokogiri::XML::XML_C14N_1_0
   kind: constant
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: ruby-saml, saml_idp, akami and activemerchant sign and check signatures with it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -2796,8 +2796,8 @@ entries:
       - lib/saml_idp/xml_security.rb:158
 - api: Nokogiri::XML::XML_C14N_1_1
   kind: constant
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: ruby-saml, saml_idp, akami and activemerchant sign and check signatures with it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -2827,8 +2827,8 @@ entries:
       - lib/saml_idp/xml_security.rb:159
 - api: Nokogiri::XML::XML_C14N_EXCLUSIVE_1_0
   kind: constant
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: ruby-saml, saml_idp, akami and activemerchant sign and check signatures with it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -5890,8 +5890,8 @@ entries:
       - lib/rails/application/configuration.rb:719
 - api: Nokogiri::XML::Node#canonicalize
   kind: instance
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: ruby-saml, saml_idp, akami and activemerchant sign and check signatures with it (docs/xml.md)
   usage: runtime
   domains:
   - xml

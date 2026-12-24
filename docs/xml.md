@@ -46,7 +46,7 @@ building it showed:
   different URIs along its ancestors. lobzique keeps the definition that it
   drops. This, and `xmlns=""`, are the differences that random sequences of
   building and moving nodes found; ARCHITECTURE.md has both.
-- **fog and the SAML gems are not run yet.** ruby-saml needs C14N (tier 4).
+- **fog is not run yet.** The SAML gems ran with tier 4.
 
 Tier 3 is done: `XML::SAX::Parser`, `ParserContext`, `PushParser` and
 `Document`. The tokenizer takes input in pieces, so `Reader` streams from an IO
@@ -67,6 +67,30 @@ Nokogiri. What building it showed:
   `read` ends the input of a SAX parse, with a warning.
 - **`HTML4::SAX` is not part of this.** Only truncato uses it.
 
+Tier 4 is done: `Document#canonicalize` with its block, `Node#canonicalize`, and
+the three modes. Nokogiri's suite (`test/fixtures/nokogiri/xml/test_c14n.rb`)
+runs on the facade except one test, listed there. Run by hand on the facade,
+akami's suite and activemerchant's CyberSource tests give the same results as on
+Nokogiri, apart from the 10 of the latter that validate requests against an XSD.
+What building it showed:
+
+- **Only schemas now separate the SAML gems from the facade.** Each failure
+  of the suites of ruby-saml, saml_idp and samlr there is a call to `XML.Schema`
+  or `XML::Schema`. With validation stubbed out on both sides, the results are the
+  same as on Nokogiri. saml_idp itself validates nothing; its tests do,
+  through ruby-saml.
+- **libxml2 has the test vectors.** Its canonicalization cases are the examples
+  of the W3C specifications, the W3C interop cases for 1.1 and Merlin Hughes's,
+  so `test/fixtures/libxml2/c14n` holds them. Their node sets use the
+  namespace axis, so `test/xml/test_c14n.rb` has them in Ruby.
+- **libxml2 differs from the specifications only at the edges**: node sets
+  that take attributes, namespaces or single ancestors out, and `xml:base` in 1.1.
+  Whole documents and subtrees, which is what signatures cover, are the same in
+  random documents, apart from `xml:base` and the line feed next to a comment or
+  processing instruction canonicalized alone. ARCHITECTURE.md has the list.
+- **`Node#canonicalize` is native.** Nokogiri's asks a Ruby block about every node
+  of the document, and the block walks up the ancestors each time.
+
 ## What exists before this plan
 
 - `xml/serialize.rs`: libxml2's `xmlSaveTree`, so `to_xml`, `write_xml_to`
@@ -78,7 +102,8 @@ Nokogiri. What building it showed:
 - `XML::Document.new`: elements made with `Node.new` are in no namespace.
 
 Missing: a parser, the APIs built on one (fragments in XML documents,
-`Reader`, SAX), adding namespace definitions, `Builder`, and C14N.
+`Reader`, SAX), adding namespace definitions, `Builder`, and C14N. All of these
+have since been built.
 
 ## Decision: the spec, not libxml2
 
@@ -193,7 +218,7 @@ namespace axis in XPath (decision 2). `validate`, `XML.Schema` and
 
 `Nokogiri::XML::Schema` is libxml2's XSD validator (`xmlschemas.c`, about
 30k lines of C), and no mature XSD validator exists in Rust. Whether to
-build one is decided after tier 4, with these facts:
+build one is to be decided now that tier 4 is done, with these facts:
 
 - **Who needs it.** samlr validates every response it parses against the
   SAML schemas it bundles (which import xmldsig and xenc) and refuses one

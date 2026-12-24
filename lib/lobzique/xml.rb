@@ -1,8 +1,7 @@
 # frozen_string_literal: true
 
 # Adapted from Nokogiri 1.19.7, lib/nokogiri/xml.rb (MIT, see
-# LICENSE-NOKOGIRI.md). lobzique: Schema
-# and the C14N modes are left out (docs/xml.md).
+# LICENSE-NOKOGIRI.md). lobzique: Schema is left out (docs/xml.md).
 
 module Lobzique
   class << self
@@ -13,6 +12,13 @@ module Lobzique
   end
 
   module XML
+    # Original C14N 1.0 spec canonicalization
+    XML_C14N_1_0 = 0
+    # Exclusive C14N 1.0 spec canonicalization
+    XML_C14N_EXCLUSIVE_1_0 = 1
+    # C14N 1.1 spec canonicalization
+    XML_C14N_1_1 = 2
+
     class << self
       # Convenience method for Lobzique::XML::Reader.new
       def Reader(...)

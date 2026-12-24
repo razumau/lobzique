@@ -45,7 +45,7 @@ derived file is noted. Upstream license texts are copied into each directory.
 
 - Source: [GNOME/libxml2](https://github.com/GNOME/libxml2/tree/04af2cabb9f859c198b8a553c028a87481199410) at `04af2cabb9f859c198b8a553c028a87481199410`
 - License: MIT (`Copyright`)
-- Purpose: libxml2's XPath regression expressions, one per line: the expr ones need no document. The differential harness evaluates them with Nokogiri and lobzique on an HTML page.
+- Purpose: libxml2's XPath regression expressions, one per line: the expr ones need no document. The differential harness evaluates them with Nokogiri and lobzique on an HTML page. Its canonicalization cases: documents, XPath node sets, inclusive prefixes (.ns) and output. They include the examples of the W3C specifications, the interop cases for Canonical XML 1.1 and Merlin Hughes's.
 
 ## loofah/
 

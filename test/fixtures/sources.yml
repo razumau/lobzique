@@ -133,6 +133,7 @@ sources:
           - "test/xml/test_document_fragment.rb"
           - "test/xml/test_reader.rb"
           - "test/xml/test_builder.rb"
+          - "test/xml/test_c14n.rb"
           - "test/xml/sax/test_*.rb"
           - "test/xml/test_namespace.rb"
           - "test/namespaces/*.rb"
@@ -168,11 +169,20 @@ sources:
     purpose: >-
       libxml2's XPath regression expressions, one per line: the expr ones
       need no document. The differential harness evaluates them with
-      Nokogiri and lobzique on an HTML page.
+      Nokogiri and lobzique on an HTML page. Its canonicalization cases:
+      documents, XPath node sets, inclusive prefixes (.ns) and output. They
+      include the examples of the W3C specifications, the interop cases for
+      Canonical XML 1.1 and Merlin Hughes's.
     files:
       - include: ["test/XPath/expr/*", "test/XPath/tests/*"]
         strip: test/XPath
         to: xpath
+      - include: ["test/c14n/**"]
+        strip: test/c14n
+        to: c14n/test
+      - include: ["result/c14n/**"]
+        strip: result/c14n
+        to: c14n/result
 
   loofah:
     repo: flavorjones/loofah
