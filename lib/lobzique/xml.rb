@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # Adapted from Nokogiri 1.19.7, lib/nokogiri/xml.rb (MIT, see
-# LICENSE-NOKOGIRI.md). lobzique: Schema is left out (docs/xml.md).
+# LICENSE-NOKOGIRI.md). lobzique: RelaxNG is left out (docs/xml.md).
 
 module Lobzique
   class << self
@@ -55,6 +55,7 @@ require_relative "xml/node_set"
 require_relative "xml/builder"
 require_relative "xml/reader"
 require_relative "xml/sax"
+require_relative "xml/schema"
 require_relative "xml/syntax_error"
 require_relative "xml/xpath"
 require_relative "xml/xpath_context"

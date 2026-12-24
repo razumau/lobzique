@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-lobzique is a Ruby gem with a Rust extension that reimplements the subset of Nokogiri's HTML API that Rails and its HTML dependencies (Loofah, rails-html-sanitizer, rails-dom-testing, Action Text) use, so libxml2 drops out of Rails' path. It also parses XML (`XML::Document.parse`, `XML()`, `XML.fragment`, `XML::Reader`, `XML::SAX`) builds it (`XML::Builder`) and canonicalizes it (`canonicalize`). `plan.md` holds the goal, scope, phases and the design decisions (namespace and facade, XPath subset, HTML4 names parsing as HTML5, XML after HTML). `docs/xml.md` is the plan for XML and tracks what is done; schemas aren't. `ARCHITECTURE.md` describes how the code is built. Read both before any design work.
+lobzique is a Ruby gem with a Rust extension that reimplements the subset of Nokogiri's HTML API that Rails and its HTML dependencies (Loofah, rails-html-sanitizer, rails-dom-testing, Action Text) use, so libxml2 drops out of Rails' path. It also parses XML (`XML::Document.parse`, `XML()`, `XML.fragment`, `XML::Reader`, `XML::SAX`) builds it (`XML::Builder`), canonicalizes it (`canonicalize`) and validates it (`XML::Schema`, XSD 1.0). `plan.md` holds the goal, scope, phases and the design decisions (namespace and facade, XPath subset, HTML4 names parsing as HTML5, XML after HTML). `docs/xml.md` is the plan for XML and tracks what is done. `ARCHITECTURE.md` describes how the code is built. Read both before any design work.
 
 ## Commands
 
@@ -27,7 +27,7 @@ mise run fuzz <target> [-max_total_time=60 ...]   # nightly + cargo-fuzz; target
 mise run fuzz:ruby [-max_total_time=60 ...]       # the Ruby API under ASan with Ruzzy (fuzz/ruby/); Linux, see README
 mise run progress         # how much of inventory/contract.yml is defined (progress:missing lists gaps)
 mise run fixtures:verify  # checksum test/fixtures, as CI does
-mise run differential [--mode xml|html4|sanitize|action_text] [--corpus crawl] [--only REGEXP]   # compare with Nokogiri (plan.md decision 6)
+mise run differential [--mode xml|schema|html4|sanitize|action_text] [--corpus crawl] [--only REGEXP]   # compare with Nokogiri (plan.md decision 6)
 mise run xmlconf:fetch    # download the W3C XML conformance suite into tmp/xmlconf/ (its tests skip without it)
 mise run crawl:fetch      # download the pinned Common Crawl sample into tmp/crawl/
 mise run measure:html4 [suite ...]   # HTML4 users' suites with the HTML4 names on gumbo (plan.md decision 3)

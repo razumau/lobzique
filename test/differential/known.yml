@@ -209,3 +209,28 @@
   reason: >-
     libxml2 doesn't canonicalize a document with a namespace IRI that isn't an
     ASCII URI. The specification refuses only relative ones.
+- mode: schema
+  match: "\\ANokogiri: .*ERROR: Element .*is not a valid value of the (atomic type '(xs:anyURI|[^']*entityIDType)'|list type '[^']*anyURIListType')\\.\\z"
+  reason: >-
+    libxml2 checks URIs by RFC 2396. XSD 1.0 (3.2.17) leaves it at what can be
+    escaped to be one, and the W3C tests take any text.
+- mode: schema
+  match: "\\Alobzique: ERROR: Element .*: '[^']*' is not a valid value of the atomic type '(xs:base64Binary|[^']*(CryptoBinary|DigestValueType))'\\.\\z"
+  reason: >-
+    libxml2 skips characters outside the alphabet of base64. XSD 1.0 (3.2.16) has no
+    others.
+- mode: schema
+  match: "\\ANokogiri: .*ERROR: Element .*: '[^']*[^\\x00-\\x7F'][^']*' is not a valid value of the atomic type 'xs:(ID|NCName)'\\.\\z"
+  reason: >-
+    libxml2 checks names in values by the fourth edition of XML 1.0. The fifth
+    allows most characters outside ASCII, in both parsers too.
+- mode: schema
+  match: "\\ANokogiri: .*ERROR: Element .*: '(\\s[^']*|[^']*\\s)' is not a valid value of the atomic type 'xs:dateTime'\\.\\z"
+  reason: >-
+    White space around a dateTime is dropped before it is checked, as XSD 1.0
+    (3.2.7) has it.
+- mode: schema
+  match: "\\Alobzique: ERROR: Element .*nil': 'maybe' is not a valid value of the atomic type 'xs:boolean'\\.\\z"
+  reason: >-
+    `xsi:nil="maybe"` on an element without a declaration. XSD 1.0 (3.2.7 of Structures)
+    declares xsi:nil a boolean everywhere; libxml2 doesn't look at it there.

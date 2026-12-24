@@ -9,7 +9,7 @@ use super::syntax_error::{self, XmlError};
 use crate::support::{call_initialize, check_interrupts, string_bytes};
 use crate::XML;
 use lobzique_core::xml::{
-    namespaces_in_scope, DocumentParser, FragmentParser, Input, ParseError, ParseOptions,
+    namespaces_in_scope, DocumentParser, FragmentParser, Input, ParseError, ParseOptions, Parsed,
 };
 use magnus::{
     method, prelude::*, typed_data::Obj, Error, Exception, RArray, RClass, RString, Ruby, Value,
@@ -38,14 +38,8 @@ fn read_memory(
     let bytes = string_bytes(RString::try_convert(input)?);
     let errors = ruby.ary_new();
     let label = optional_c_string(encoding)?;
-    let (input, is_labelled) = decode_input(ruby, &bytes, label.as_deref(), url, errors)?;
-
-    let mut parser = DocumentParser::new(input, parse_options(options));
-    while parser.step() {
-        check_interrupts()?;
-    }
-    let mut parsed = parser.finish();
-    append_errors(ruby, errors, &parsed.errors, url)?;
+    let (mut parsed, is_labelled) =
+        parse_bytes(ruby, &bytes, label.as_deref(), url, options, errors)?;
     if options & RECOVER == 0 && !parsed.is_well_formed() {
         return Err(aggregate(ruby, errors)?);
     }
@@ -58,6 +52,26 @@ fn read_memory(
     object.ivar_set("@url", url)?;
     object.ivar_set("@errors", errors)?;
     Ok(document)
+}
+
+/// Parses a whole document. Also says whether it was in the encoding that `label`
+/// names.
+pub fn parse_bytes(
+    ruby: &Ruby,
+    bytes: &[u8],
+    label: Option<&[u8]>,
+    url: Value,
+    options: i32,
+    errors: RArray,
+) -> Result<(Parsed, bool), Error> {
+    let (input, is_labelled) = decode_input(ruby, bytes, label, url, errors)?;
+    let mut parser = DocumentParser::new(input, parse_options(options));
+    while parser.step() {
+        check_interrupts()?;
+    }
+    let parsed = parser.finish();
+    append_errors(ruby, errors, &parsed.errors, url)?;
+    Ok((parsed, is_labelled))
 }
 
 /// The parse of `Node#in_context` in an XML document. The top-level nodes come
@@ -107,6 +121,7 @@ pub fn wrap_error(ruby: &Ruby, error: &ParseError, file: Value) -> Result<Except
         line: error.line,
         column: error.column,
         str1: None,
+        path: None,
     };
     syntax_error::wrap(ruby, syntax_error_class(ruby)?, &error)
 }

@@ -93,13 +93,19 @@ jobs:
           if [ "$TARGET" = xml ] || [ "$TARGET" = xml_reader ] || [ "$TARGET" = xml_sax ] || [ "$TARGET" = xml_c14n ]; then
             script/fetch_xmlconf
             seeds=(tmp/xmlconf/xmltest tmp/xmlconf/eduni tmp/xmlconf/sun)
+          elif [ "$TARGET" = xml_schema ]; then
+            # The target splits an input at a NUL into a schema and a document.
+            files=test/fixtures/nokogiri/files
+            mkdir -p tmp/schema-seeds
+            { cat "$files/po.xsd"; printf '\0'; cat "$files/po.xml"; } > tmp/schema-seeds/po
+            seeds=(tmp/schema-seeds test/differential/saml test/fixtures/ruby-saml/responses test/fixtures/ruby-saml/metadata)
           fi
           dict=()
           if [ -f "fuzz/$TARGET.dict" ]; then
             dict=(-dict="$PWD/fuzz/$TARGET.dict")
           elif [ "$TARGET" = html5_scaling ]; then
             dict=(-dict="$PWD/fuzz/html5.dict")
-          elif [ "$TARGET" = xml_reader ] || [ "$TARGET" = xml_sax ] || [ "$TARGET" = xml_c14n ]; then
+          elif [ "$TARGET" = xml_reader ] || [ "$TARGET" = xml_sax ] || [ "$TARGET" = xml_c14n ] || [ "$TARGET" = xml_schema ]; then
             dict=(-dict="$PWD/fuzz/xml.dict")
           fi
           fork=()

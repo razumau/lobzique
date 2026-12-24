@@ -91,6 +91,20 @@ What building it showed:
 - **`Node#canonicalize` is native.** Nokogiri's asks a Ruby block about every node
   of the document, and the block walks up the ancestors each time.
 
+Tier 5, schemas, is done: `XML::Schema` with `validate` and `valid?`, for XSD 1.0.
+Nokogiri's suite (`test/fixtures/nokogiri/xml/test_schema.rb`) runs on the facade
+except two tests, listed there. Run by hand on the facade, the suites of
+ruby-saml 1.18.1 and samlr 2.7.2 give the same results as on Nokogiri, with
+validation. So does caxlsx's, which validates what it writes with the OOXML
+schemas, but for a test that calls `collect_namespaces`. What building it showed:
+
+- **`xsi:type` can't stand in for a declaration.** A root, or a child under a strict
+  wildcard, that nothing declares isn't valid with the name of a known type,
+  and no element is with an abstract one. This is what libxml2 does.
+- **An import that can't be read is an error**, unless there is no file. Without its
+  declarations a lax wildcard would let anything through.
+- **activemerchant's CyberSource tests** with an XSD are not run yet.
+
 ## What exists before this plan
 
 - `xml/serialize.rs`: libxml2's `xmlSaveTree`, so `to_xml`, `write_xml_to`
@@ -184,6 +198,8 @@ gems read documents. Each tier ends with the facade's stubs for it removed,
 `inventory/scope.yml` updated, and its gems' suites run through `measure:apps`
 or from `test/fixtures`.
 
+Tier 5, added later, is `XML::Schema` (below).
+
 C14N fixes the output byte for byte, and the signer used its own
 implementation, so conforming to the spec is what counts here, not
 matching libxml2. A wrong byte makes a digest mismatch, so bugs fail
@@ -210,39 +226,56 @@ closed.
 
 ## Out of scope
 
-XSLT, DTD validation, RelaxNG, XInclude, external entities, and the
-namespace axis in XPath (decision 2). `validate`, `XML.Schema` and
-`XML.RelaxNG` keep raising `NotImplementedError` on the facade.
+XSLT, DTD validation, RelaxNG, XInclude, external entities, XSD 1.1, and the
+namespace axis in XPath (decision 2). `XML.RelaxNG` keeps raising
+`NotImplementedError` on the facade.
 
-## Open question: XSD
+## Decision: XSD
 
-`Nokogiri::XML::Schema` is libxml2's XSD validator (`xmlschemas.c`, about
-30k lines of C), and no mature XSD validator exists in Rust. Whether to
-build one is to be decided now that tier 4 is done, with these facts:
+samlr validates every response it parses, and ruby-saml every message, against
+the SAML schemas they bundle. SAML is where libxml2 is most exposed, as the XML
+comes from the browser before login, and where a bug is an authentication bypass.
+Turning validation off isn't an answer: it is one of the defenses against
+wrapped messages.
 
-- **Who needs it.** samlr validates every response it parses against the
-  SAML schemas it bundles (which import xmldsig and xenc) and refuses one
-  that fails, unless the app sets `Samlr.validation_mode = :log`. ruby-saml
-  validates against its own SAML schemas. The inventory also finds
-  `validate` calls in caxlsx and docx, not yet read.
-- **Why it matters.** SAML is where libxml2 is most exposed: the XML comes
-  from the browser before login. It is also where a bug is an
-  authentication bypass. ruby-saml's bypasses of 2024–25 were parser
-  differentials between REXML and Nokogiri.
+**What the schemas need.** Sequences, choices and groups; extension and restriction,
+abstract types and `xsi:type`; wildcards, mostly `##other` and lax; enumerations,
+lists, a union and a few facets; `import` and `include` of local files. samlr
+also bundles `XMLSchema.xsd`, which nothing loads.
 
-The options:
+**Our own validator**, in `crates/lobzique-core/src/xml/schema/`, without new
+dependencies. Four crates were compared with libxml2 on 15,636 validations of
+SAML messages first. xsd-schema 0.4.1 and nimloth-xsd 0.4.0 differed only where
+libxml2 departs from the specification, oxixml-schema 0.1.3 came close, and
+uppsala 0.12.4 refused `anyURI` values that occur in real messages. Only xsd-schema
+can validate the arena; parsing a message again with another parser is the
+mismatch that ruby-saml's bypasses of 2024–25 came from. A trial with it showed
+that it costs more than it gives:
 
-1. **Leave XSD out.** Apps with a SAML gem stay in seam mode: Rails' HTML
-   avoids libxml2, the SAML path keeps it.
-2. **A validator for the XSD the SAML schemas use**: sequences, choices,
-   simple types with facets, `any`/`anyAttribute` with namespace
-   constraints, imports. These schemas are fixed and fairly plain. Still
-   an XSD implementation that has to be right, perhaps 3–5k lines, tested
-   against libxml2 on the SAML schemas and on the parts of the W3C XSD
-   test suite they use.
-3. **Setting `validation_mode = :log`**, or the like, in apps. Not
-   recommended: validation is one of the defenses against malformed and
-   wrapped messages.
+- 26 more crates, a library of 7.5 MB on arm64 macOS (3.2 MB with our own
+  validator, 2.6 MB without any), and Rust 1.88 to build the gem from source;
+- it keeps the names of each document for good, compiles references that lead
+  nowhere, and takes `xsi:type` for a declaration, so much of a wrapper around it
+  only corrects it;
+- one maintainer and a first release in 2026, for code that decides who logs in.
 
-To find out before deciding: which XSD features the SAML schemas of samlr
-and ruby-saml use, and whether a general XSD crate has appeared.
+It covers all of XSD 1.0 but `cos-particle-restrict`, which libxml2 doesn't check
+either, so that also schemas other than SAML's work. caxlsx's OOXML schemas do.
+
+**Fail closed.** What the validator doesn't support, can't resolve or can't finish is an
+error, of the schema or of the document. Wrongly rejecting a message breaks a login;
+wrongly accepting one can let someone in. The elements and attributes of schema documents
+are checked against a table, so a feature of XSD 1.1 is an error too.
+
+**Hostile documents.** Validation stops after 1,000 errors, messages are
+shortened, `xsi:schemaLocation` is never followed, and nothing is loaded from the
+network. Names of documents are looked up in the schema and never added to it. A child
+takes one step in the content model, however large `maxOccurs` is, and patterns
+match in linear time.
+
+**Testing.** `script/differential --mode schema` compares verdicts with Nokogiri's on
+ruby-saml's messages and random mutations of them; `--rounds` and `--seed` make
+it a fuzzer with an oracle. The `xml_schema` fuzz target looks for panics. Run once
+by hand, the W3C's XSD test suite (w3c/xsdtests, the tests for 1.0 with one schema
+document) agrees on 38,857 of 39,232 schemas and documents, and most of the others are
+schemas that break `cos-particle-restrict`. xsd-schema agreed on 38,905.

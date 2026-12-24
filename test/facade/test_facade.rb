@@ -108,7 +108,7 @@ class TestFacade < Minitest::Test
   # What lobzique leaves out raises with a reason, not NoMethodError.
   def test_unsupported_methods
     [
-      ["Nokogiri::XML.Schema", -> { Nokogiri::XML::Schema("<a/>") }],
+      ["Nokogiri::XML.RelaxNG", -> { Nokogiri::XML::RelaxNG("<a/>") }],
       ["Nokogiri.XSLT", -> { Nokogiri::XSLT("<a/>") }],
       ["Nokogiri::CSS.parse", -> { Nokogiri::CSS.parse("p") }],
       ["Nokogiri.Slop", -> { Nokogiri::Slop("<a/>") }]

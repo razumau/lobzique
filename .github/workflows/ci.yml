@@ -99,6 +99,8 @@ jobs:
         run: bundle exec ruby -Ilib script/differential --mode html4
       - name: Compare XML parsing with libxml2's
         run: bundle exec ruby -Ilib script/differential --mode xml
+      - name: Compare validation of SAML messages with libxml2's
+        run: bundle exec ruby -Ilib script/differential --mode schema
 
   gc-stress:
     name: GC.stress on Ruby ${{ matrix.ruby }}

@@ -81,6 +81,7 @@ pub fn unsupported(
         line: 0,
         column: 0,
         str1: label,
+        path: None,
     };
     syntax_error::wrap(ruby, syntax_error_class(ruby)?, &error)
 }

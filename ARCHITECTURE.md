@@ -41,7 +41,7 @@ when the Nokogiri version in `Gemfile.lock` moves.
 - `css/parser`, `tokenizer`, `xpath_visitor` and `css/node`: ported to the
   core instead (`css`), so `Searchable` gets a compiled `CSS::Selector`
   where Nokogiri gets an XPath string.
-- SAX, XSLT, Schema and RelaxNG.
+- XSLT and RelaxNG.
 
 ### HTML4 names (`lib/lobzique/html4`)
 
@@ -148,8 +148,8 @@ Nokogiri's path, a header naming it, `# lobzique:` on changes.
 On the facade nothing at boot says that Nokogiri isn't there, so what
 lobzique leaves out fails loudly at the first call:
 `facade/lib/nokogiri/unsupported.rb` defines Nokogiri's entry points to
-schemas, HTML SAX, XSLT, the CSS syntax tree and Slop
-(`XML::Schema()`, `CSS.parse`, …) to raise `NotImplementedError`,
+RELAX NG, HTML SAX, XSLT, the CSS syntax tree and Slop
+(`XML::RelaxNG()`, `CSS.parse`, …) to raise `NotImplementedError`,
 and makes their constants (`HTML4::SAX`, `XSLT`, …) raise `NameError`
 from `const_missing`, both naming the facade and pointing to seam mode.
 `const_missing` keeps `defined?` false for them. `Nokogiri.parse`, `make`
@@ -348,6 +348,7 @@ returned in one call.
 | `XML::Reader` | `from_memory`, `from_io` and the cursor's methods. It wraps the core's `xml::Reader` in a `RefCell` borrowed as an arena is (memory model, rule 3) | same |
 | `XML::SAX::ParserContext`, `XML::SAX::PushParser` | `native_io`, `native_memory`, `native_file` and `parse_with`; `native_write`. Each wraps the core's `xml::SaxParser` in a `RefCell`, borrowed to find one event and free while the handler gets it | same |
 | `XML::SAX::Parser` | `initialize_native`, which does nothing; `xml/sax/parser.rs` has the calls to the `SAX::Document` | the C struct with the callbacks |
+| `XML::Schema` | `from_document`, `validate_document` and `validate_file`. It wraps the core's `xml::Schema`, which nothing changes after it is compiled | same |
 | `CSS::Selector` | `new(rule, prefixes:, doctype:, namespaces:, builtins:, first:)`: a selector list compiled for the implied XPath contexts of the searching class, as Nokogiri's `XPathVisitor` is configured | none; Nokogiri translates CSS into XPath strings |
 | `CSS::Parser` | `xpath_for(selector, visitor)`: the XPath strings for a selector list, reading the visitor's `builtins`, `doctype`, `prefix` and `namespaces` | a Ruby class (racc), same method |
 
@@ -382,6 +383,7 @@ assemble it.
 | `xml::serialize` | `native_write_to`: libxml2's `xmlSaveTree` for XML and XHTML output, with its escaping, formatting, XHTML 1.0 appendix C rules and encoding switch; the binding transcodes the result |
 | `xml::html` | `native_write_to` for `to_html` in XML documents: libxml2's `htmlNodeDumpFormatOutput`, with its formatting, URI escaping, `Content-Type` `<meta>` and named entities where no encoding is known |
 | `xml::c14n` | `canonicalize`: Canonical XML 1.0 and 1.1 and Exclusive XML Canonicalization 1.0, of a document, a subtree or a node set |
+| `xml::schema` | `XML::Schema`, XSD 1.0 on the arena: `source` (the schema's documents, with the local files it includes and imports), `syntax` (the schema for schemas as a table), `compile` (documents to `components`, which refer to each other by index), `content` (content models as automata with counters), `value`, `simple` and `pattern` (built-in types, facets, regular expressions matched in linear time over `unicode`, which `script/generate_unicode_tables` generates), `identity` (`unique`, `key`, `keyref`) and `validate` (the walk over a document, without recursion). docs/xml.md, "Decision: XSD", has the reasons |
 | `css` | Nokogiri's CSS front end, ported: `tokenizer` (rex rules in order), `parser` (racc's parse loop over `tables`, which `script/generate_css_tables` generates from Nokogiri's parser, and the grammar's actions), `translate` (`XPathVisitor`, building `xpath` trees where it writes strings) and `write` (`XPathVisitor` again, writing the strings, for `CSS.xpath_for`) |
 | `xpath` | `ast` (expressions as trees, operators of one precedence as lists), `eval` (libxml2's evaluation: XPath 1.0 values, comparisons and functions, node sets in document order, positions per step, libxml2's evaluation errors, custom calls answered in rounds), `parse` (XPath strings read as libxml2 reads them, with its error codes); `XML::XPathContext` errors |
 | `work` | a count of nodes read, bytes escaped and parser calls, kept only under `cfg(fuzzing)`, so `html5_scaling` can check that work grows linearly |
@@ -466,6 +468,17 @@ assemble it.
 | line feeds in canonical forms | next to any comment or processing instruction before the first written element | only next to those outside the document element | Canonical XML 1.0, 2.3; shows when one is canonicalized alone |
 | `xml:base` in Canonical XML 1.1 | an empty one is always dropped; `a/` and `..` join to `.`, `/a` and `..` to `/..` | dropped only as the result of a join; joined to nothing and to `/` | Canonical XML 1.1, 2.4 |
 | namespace URIs that `canonicalize` refuses | relative ones and any that isn't a valid URI, such as an IRI | relative ones; the message says which | the specifications refuse only those |
+| `XML::Schema`, schemas that raise | those libxml2 can't use | also those that break `cos-element-consistent` or `cos-nonambig`, that aren't well-formed, or that import a file that can't be read. Neither checks that the content model of a restriction allows no more than that of its base (`cos-particle-restrict`) | a schema that isn't what its author wrote shouldn't decide what is valid |
+| `XML::Schema`, `xml.xsd` and `xlink.xsd` | an import from w3.org is skipped, and then references to `xml:lang` raise | the core has a schema for each | nothing is loaded from the network, so it is this or an error |
+| `XML::Schema`, base64Binary | characters outside the alphabet are skipped | an error | XSD 1.0, 3.2.16 |
+| `XML::Schema`, anyURI | checked by RFC 2396 | any text | XSD 1.0, 3.2.17 |
+| `XML::Schema`, names in values (`ID`, `NCName`) | the characters of XML 1.0, fourth edition | the fifth edition's | as in the parser |
+| `XML::Schema`, white space | an error around a `dateTime` in an attribute, and in a CDATA section between elements | allowed | XSD 1.0, 3.2.7; a CDATA section is only a way to write characters |
+| `XML::Schema`, `xsi:nil` on an element without a declaration | any value | a boolean | XSD 1.0 declares the attribute |
+| `XML::Schema`, `IDREF` | any name | the name has to be an `ID` in the document | XSD 1.0, `cvc-id.1` |
+| `XML::Schema`, fixed values | compared as text, so `1.0` isn't `1` | compared as values | XSD 1.0, `cvc-elt.5.2.2.2.2` and `cvc-au` |
+| `XML::Schema`, years and durations | any that fit in its numbers | up to 11 digits in each part; more is an error | the sums can't overflow |
+| errors of `Schema#validate` | all of them, with the line | the first 1,000, without the line. `code`, `path` and most messages are the same | nodes don't keep lines; a document that is sent to be rejected shouldn't cost more |
 | `XML::Namespace` objects | one per libxml2 `xmlNs`, shared by the nodes that use it | one per prefix and URI in a document, so equal definitions in two places are the same object | the arena keeps namespaces as names, not objects; gems compare the namespace of a node with a definition |
 | `xmlns=""` | a namespace with an empty URI, in `namespace` and its `href` | no namespace: `namespace` is `nil`. The definition is kept, and stops `namespace_inheritance`, but a copy to another document doesn't get one | Namespaces in XML 1.0, 6.2 |
 | a namespace whose prefix has no matching definition in scope (`namespace=` where the prefix means something else, or a node moved away from its definition) | a definition further down can be dropped as if it were in scope, and an attribute copied to another document can lose its namespace | the definition and the namespace are kept | the output would have the nodes in another namespace, or in none |

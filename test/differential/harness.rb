@@ -85,7 +85,7 @@ module Differential
       cases.each do |kase|
         expected = observe(@oracle, kase)
         actual = @implementation ? observe(@implementation, kase) : expected
-        known = @known.find { |k| k[:pattern].match?(kase.id) }
+        known = find_known(kase, expected, actual)
         tally = @counts[kase.source]
         if expected == actual
           tally[:pass] += 1
@@ -99,6 +99,8 @@ module Differential
       end
       self
     end
+
+    def find_known(kase, _expected, _actual) = @known.find { |k| k[:pattern].match?(kase.id) }
 
     def ok? = @failures.empty?
 

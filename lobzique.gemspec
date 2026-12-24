@@ -21,7 +21,7 @@ Gem::Specification.new do |spec|
   spec.files = Dir.glob(%w[
     lib/**/*.rb
     ext/**/*.{rb,rs,toml}
-    crates/**/*.{rs,toml}
+    crates/**/*.{rs,toml,xsd}
     Cargo.toml Cargo.lock
     README.md CHANGELOG.md LICENSE.txt LICENSE-NOKOGIRI.md
   ], base: __dir__)

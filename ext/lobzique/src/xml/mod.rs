@@ -13,6 +13,7 @@ pub mod parse;
 pub mod processing_instruction;
 pub mod reader;
 pub mod sax;
+mod schema;
 pub mod syntax_error;
 pub mod text;
 pub mod xpath_context;
@@ -49,6 +50,7 @@ pub fn init(ruby: &Ruby) -> Result<(), Error> {
     processing_instruction::init(ruby)?;
     reader::init(ruby)?;
     sax::init(ruby)?;
+    schema::init(ruby)?;
     xpath_context::init(ruby)?;
     Ok(())
 }

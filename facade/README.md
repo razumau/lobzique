@@ -1,7 +1,7 @@
 # nokogiri, by lobzique
 
 [lobzique](https://github.com/razumau/lobzique) under Nokogiri's name, for
-apps that need Nokogiri only for HTML and for reading XML. Rails, Loofah, rails-html-sanitizer
+apps that need Nokogiri for HTML and XML. Rails, Loofah, rails-html-sanitizer
 and rails-dom-testing run on it unpatched, and libxml2 leaves the bundle.
 
 ```ruby
@@ -21,8 +21,8 @@ Only if nothing in the bundle needs what lobzique leaves out. Each of these
 raises `NotImplementedError` or `NameError` at the first call, with a message
 that names the facade:
 
-- schemas, XSLT, `HTML4::SAX` and `Slop`. That rules out ruby-saml and samlr,
-  which validate each response;
+- RELAX NG, XSLT, `HTML4::SAX` and `Slop`. XSD 1.0 schemas work, so ruby-saml and
+  samlr do;
 - `Nokogiri::CSS.parse`, `CSS::Node` and `CSS::Tokenizer`: CSS is parsed
   natively, so there is no syntax tree in Ruby. `CSS.xpath_for` works
   (Capybara's rack_test driver and the xpath gem use it), but an

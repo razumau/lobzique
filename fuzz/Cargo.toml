@@ -86,6 +86,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "xml_schema"
+path = "fuzz_targets/xml_schema.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "xml_c14n"
 path = "fuzz_targets/xml_c14n.rs"
 test = false

@@ -1,15 +1,36 @@
 # frozen_string_literal: true
 
+require "minitest/spec"
+require "socket"
+
 # The helper.rb of Nokogiri's suites is for its own bundle, so what the suites
 # here use of it is defined here.
-class Nokogiri::TestCase < Minitest::Test
+class Nokogiri::TestCase < Minitest::Spec
   XML_FILE = File.join(FacadeSuite::FIXTURES, "nokogiri/files/staff.xml")
   SNUGGLES_FILE = File.join(FacadeSuite::FIXTURES, "nokogiri/files/snuggles.xml")
+  ASSETS_DIR = File.join(FacadeSuite::FIXTURES, "nokogiri/files")
+  PO_SCHEMA_FILE = File.join(ASSETS_DIR, "po.xsd")
+  PO_XML_FILE = File.join(ASSETS_DIR, "po.xml")
 
   def refute_valgrind_errors = yield
 
   def refute_raises = yield
+
+  # Counts the connections made to a local port.
+  module MockServer
+    def self.supported? = true
+  end
+
+  def refute_network_connection(path:, scheme: "http")
+    server = TCPServer.new("127.0.0.1", 0)
+    yield "#{scheme}://127.0.0.1:#{server.addr[1]}#{path}"
+    assert_nil server.accept_nonblock(exception: false).then { _1 unless _1 == :wait_readable }
+  ensure
+    server&.close
+  end
 end
+
+Nokogiri::MockServer = Nokogiri::TestCase::MockServer
 
 # The spec-style suites are not in Nokogiri::TestCase.
 class Minitest::Test

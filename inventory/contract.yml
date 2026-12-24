@@ -2901,8 +2901,8 @@ entries:
       - lib/roo/utils.rb:105
 - api: Nokogiri::XML.Schema
   kind: singleton
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: ruby-saml, samlr and caxlsx validate with it (docs/xml.md)
   usage: runtime
   domains:
   - xml

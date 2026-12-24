@@ -37,9 +37,9 @@ module Nokogiri
         mod.singleton_class.prepend(hook)
       end
 
-      schema = "no schema validation"
-      stub_methods(schema, XML, :Schema, :RelaxNG)
-      stub_constants(schema, XML, :Schema, :RelaxNG)
+      relax_ng = "no RELAX NG validation"
+      stub_methods(relax_ng, XML, :RelaxNG)
+      stub_constants(relax_ng, XML, :RelaxNG)
 
       stub_constants("no nodes for entity references and DTD declarations", XML,
         :EntityReference, :AttributeDecl, :ElementDecl, :EntityDecl, :ElementContent, :Notation)

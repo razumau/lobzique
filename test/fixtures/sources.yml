@@ -134,6 +134,7 @@ sources:
           - "test/xml/test_reader.rb"
           - "test/xml/test_builder.rb"
           - "test/xml/test_c14n.rb"
+          - "test/xml/test_schema.rb"
           - "test/xml/sax/test_*.rb"
           - "test/xml/test_namespace.rb"
           - "test/namespaces/*.rb"
@@ -154,8 +155,30 @@ sources:
           - "test/files/snuggles.xml"
           - "test/files/staff.xml"
           - "test/files/po.xml"
+          - "test/files/po.xsd"
+          - "test/files/valid_bar.xml"
+          - "test/files/foo/foo.xsd"
+          - "test/files/bar/bar.xsd"
+          - "test/files/saml/*.xsd"
           - "test/files/tlm.html"
           - "test/files/huge-xpath-query.txt"
+        strip: test
+        to: .
+
+  ruby-saml:
+    repo: SAML-Toolkits/ruby-saml
+    ref: 8c395b5d75a2c4cd5516a705171b16a80cf19c35 # v1.18.1
+    license: MIT
+    license_files: [LICENSE]
+    purpose: >-
+      The SAML 2.0 schemas of OASIS and the W3C, as SAML gems bundle them, and
+      messages and metadata to validate, attacks among them. The differential
+      harness mutates them (--mode schema).
+    files:
+      - include: ["lib/schemas/*.xsd"]
+        strip: lib
+        to: .
+      - include: ["test/responses/**", "test/logout_requests/*", "test/metadata/*"]
         strip: test
         to: .
 

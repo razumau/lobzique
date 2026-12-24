@@ -21,6 +21,7 @@ mod reader_tests;
 mod sax;
 #[cfg(test)]
 mod sax_tests;
+mod schema;
 mod serialize;
 #[cfg(test)]
 mod tests;
@@ -38,5 +39,6 @@ pub use parse::{
 };
 pub use reader::{ReadFailed, Reader, ReaderNodeType, ReaderState};
 pub use sax::{SaxAttribute, SaxEvent, SaxName, SaxParser};
+pub use schema::{Schema, SchemaError, Violation};
 pub use serialize::{save_options, write, HtmlUnsupported, Output};
 pub use tokenizer::{Event, Tokenizer};

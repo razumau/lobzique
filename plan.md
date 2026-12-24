@@ -30,7 +30,7 @@ matches Nokogiri::HTML5 byte for byte; a sanitizer with Rails' Full / Link /
 SafeList semantics.
 
 Out (for now): XPath's namespace axis (decision 2), XSLT,
-XSD/RelaxNG/DTD, HTML SAX, the HTML4 quirks parser (HTML4 names parse as HTML5,
+XSD 1.1, RelaxNG, DTD validation, HTML SAX, the HTML4 quirks parser (HTML4 names parse as HTML5,
 see decision 3). XML came later (docs/xml.md).
 
 This should be a drop-in replacement for Nokogiri. We will test by patching existing Rails app to use this gem, and that patching should be minimal.
@@ -474,7 +474,7 @@ are in `inventory/raw/src`.
 
    Decided: HTML first. XML users wait, smallest first: inline_svg (parse,
    attribute edits, `//comment()`), then fog-xml and twilio-ruby. ruby-saml
-   needs XSD, C14N and namespaced XPath, so it stays on Nokogiri. sanitize
+   needs XSD, C14N and namespaced XPath, which came last (docs/xml.md). sanitize
    (HTML5 only), reverse_markdown, premailer, roadie and html-pipeline are
    HTML gems and belong to the HTML work; the last four parse with the HTML4
    names (decision 3).

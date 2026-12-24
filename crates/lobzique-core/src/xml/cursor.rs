@@ -180,7 +180,7 @@ pub(super) fn is_space(byte: u8) -> bool {
 }
 
 /// `NameStartChar`, fifth edition
-fn is_name_start(c: char) -> bool {
+pub(super) fn is_name_start(c: char) -> bool {
     matches!(c,
         'a'..='z' | 'A'..='Z' | '_' | ':'
         | '\u{C0}'..='\u{D6}' | '\u{D8}'..='\u{F6}' | '\u{F8}'..='\u{2FF}'
@@ -190,7 +190,7 @@ fn is_name_start(c: char) -> bool {
 }
 
 /// `NameChar`
-fn is_name_char(c: char) -> bool {
+pub(super) fn is_name_char(c: char) -> bool {
     is_name_start(c)
         || matches!(c, '-' | '.' | '0'..='9' | '\u{B7}'
             | '\u{300}'..='\u{36F}' | '\u{203F}'..='\u{2040}')

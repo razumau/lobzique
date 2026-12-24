@@ -265,6 +265,7 @@ fn syntax_errors(ruby: &Ruby, errors: Vec<ParseError>, file: Value) -> Result<RA
             line: error.line,
             column: 0,
             str1: None,
+            path: None,
         };
         array.push(syntax_error::wrap(ruby, class, &error)?)?;
     }
