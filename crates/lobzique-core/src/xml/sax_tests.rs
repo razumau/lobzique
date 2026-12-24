@@ -124,3 +124,38 @@ fn positions_do_not_depend_on_what_was_dropped() {
     }
     assert_eq!(positions, [(1, 3), (2, 3), (3, 4)]);
 }
+
+#[test]
+fn positions_count_lines_and_characters() {
+    let mut parser = SaxParser::new();
+    parser.feed(Input::utf8("<a>é\n\né\u{1F600}<b/></a>".into()));
+    while !matches!(parser.next_event(), Some(SaxEvent::Characters(_))) {}
+    assert!(parser.next_event().is_some());
+    assert_eq!(parser.position(), (3, 5));
+}
+
+#[test]
+fn characters_that_no_document_can_have() {
+    for character in ['\0', '\u{1F}', '\u{FFFE}', '\u{FFFF}'] {
+        let input = Input::utf8(format!("é\u{FF21}{character}x").into());
+        assert_eq!(input.text, "é\u{FF21}");
+        assert!(input.error.is_some());
+    }
+    let allowed = "\t\n\u{7F}\u{85}\u{F000}\u{FEFF}\u{FFFD}\u{1FFFF}";
+    let input = Input::utf8(allowed.into());
+    assert_eq!(input.text, allowed);
+    assert!(input.error.is_none());
+}
+
+#[test]
+fn duplicate_attributes_among_few_and_many() {
+    for count in [2, 8, 9, 40] {
+        let names: String = (1..count).map(|index| format!(" b{index}=''")).collect();
+        let is_error = |tag: String| {
+            let events = events(tag.as_bytes(), usize::MAX);
+            matches!(events.last(), Some(SaxEvent::Error(error)) if error.is_fatal())
+        };
+        assert!(!is_error(format!("<a{names}/>")));
+        assert!(is_error(format!("<a{names} b1=''/>")));
+    }
+}

@@ -50,6 +50,13 @@ impl Lookup {
                 searched: 1,
             });
         }
+        let tag = Lookup {
+            search: Search::Tag { quote: None },
+            searched: 1,
+        };
+        if !matches!(markup, [_] | [_, b'!' | b'?' | b'/', ..]) {
+            return Some(tag);
+        }
         for (opening, search) in OPENINGS {
             if markup.starts_with(opening) {
                 return Some(Lookup {
@@ -61,10 +68,7 @@ impl Lookup {
                 return None;
             }
         }
-        Some(Lookup {
-            search: Search::Tag { quote: None },
-            searched: 1,
-        })
+        Some(tag)
     }
 
     /// Whether the end is in `markup`, which is what it was the last time and

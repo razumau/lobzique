@@ -255,11 +255,18 @@ class TestXMLSAXLobzique < Minitest::Test
   end
 
   def test_an_interrupt_during_a_parse
-    parser = root::XML::SAX::Parser.new
+    assert_interruptible { |xml| root::XML::SAX::Parser.new.parse(xml) }
+  end
+
+  def test_an_interrupt_during_a_write
+    assert_interruptible { |xml| root::XML::SAX::PushParser.new.write(xml) }
+  end
+
+  private def assert_interruptible
     xml = "<a>#{"<b>x</b>" * 200_000}</a>"
     parsing = Thread.new {
       Thread.stop
-      parser.parse(xml)
+      yield xml
     }
     parsing.report_on_exception = false
     Thread.pass until parsing.stop?

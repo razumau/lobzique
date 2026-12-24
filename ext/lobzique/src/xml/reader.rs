@@ -9,7 +9,7 @@ use crate::XML;
 use lobzique_core::xml::{self, ParseError};
 use magnus::{
     function, method, prelude::*, scan_args::scan_args, typed_data::Obj, value::Lazy, Error,
-    RArray, RClass, RHash, RString, Ruby, TypedData, Value,
+    RArray, RClass, RHash, RString, Ruby, StaticSymbol, TypedData, Value,
 };
 use std::cell::RefCell;
 
@@ -21,6 +21,8 @@ static READER: Lazy<RClass> = Lazy::new(|ruby| {
     class.undef_default_alloc_func();
     class
 });
+
+static ENCODING: Lazy<StaticSymbol> = Lazy::new(|ruby| ruby.sym_new("@encoding"));
 
 #[derive(TypedData)]
 #[magnus(class = "Lobzique::XML::Reader", free_immediately)]
@@ -164,7 +166,7 @@ fn read(ruby: &Ruby, rb_self: Obj<Reader>) -> Result<Option<Obj<Reader>>, Error>
         feed(ruby, rb_self)?;
     };
     collect_errors(ruby, rb_self)?;
-    let encoding: Value = rb_self.ivar_get("@encoding")?;
+    let encoding: Value = rb_self.ivar_get(ruby.get_inner(&ENCODING))?;
     if encoding.is_nil() {
         let declared = rb_self.string(ruby, |cursor| cursor.encoding().map(str::to_owned))?;
         let encoding = declared.unwrap_or_else(|| utf8_string(ruby, "UTF-8"));
@@ -329,8 +331,8 @@ fn xml_version(ruby: &Ruby, rb_self: Obj<Reader>) -> Result<Option<RString>, Err
     rb_self.string(ruby, |cursor| cursor.version().map(str::to_owned))
 }
 
-fn encoding(rb_self: Obj<Reader>) -> Result<Value, Error> {
-    rb_self.ivar_get("@encoding")
+fn encoding(ruby: &Ruby, rb_self: Obj<Reader>) -> Result<Value, Error> {
+    rb_self.ivar_get(ruby.get_inner(&ENCODING))
 }
 
 pub fn init(ruby: &Ruby) -> Result<(), Error> {

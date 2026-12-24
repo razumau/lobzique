@@ -11,6 +11,7 @@ use super::input::Input;
 use super::lookup::Lookup;
 use crate::dom::{LocalName, Namespace, NamespaceDefinition, Prefix, QualName};
 use html5ever::ns;
+use memchr::{memchr2, memchr_iter, memrchr};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 
@@ -26,6 +27,9 @@ const MAX_DEPTH_HUGE: usize = 2048;
 const LONG_TEXT: usize = 300;
 /// The most text that references in it can add up to in one event for SAX.
 const MAX_TEXT: usize = 1 << 16;
+
+/// Up to this many attributes, comparing each two is faster than hashing.
+const FEW_ATTRIBUTES: usize = 8;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Event {
@@ -533,8 +537,11 @@ impl Tokenizer {
                 }
                 Some(_) => {
                     let rest = cursor.rest();
-                    let mut run = &rest[..rest.find(['<', '&']).unwrap_or(rest.len())];
-                    if let Some(end) = run.find("]]>") {
+                    let mut run =
+                        &rest[..memchr2(b'<', b'&', rest.as_bytes()).unwrap_or(rest.len())];
+                    let end = memchr_iter(b']', run.as_bytes())
+                        .find(|&end| run.as_bytes()[end..].starts_with(b"]]>"));
+                    if let Some(end) = end {
                         self.text.push_str(&run[..end]);
                         let message = "']]>' is not allowed in text";
                         let position = cursor.position + end;
@@ -672,18 +679,20 @@ impl Tokenizer {
         }
         self.set_position(cursor.position);
 
-        let mut seen = HashSet::with_capacity(attributes.len());
-        if let Some((duplicate, _)) = attributes.iter().find(|(name, _)| !seen.insert(*name)) {
+        if let Some(duplicate) = find_duplicate(&attributes) {
             let message = format!("Attribute '{duplicate}' is given twice");
             let failure = Failure::new(Code::DuplicateAttribute, cursor.position, message);
             return Err(failure);
         }
-        let defaults: Vec<(String, String)> = self
+        let mut defaults: Vec<(String, String)> = self
             .dtd
             .defaults(name)
-            .filter(|(name, _)| !seen.contains(name))
             .map(|(name, value)| (name.to_owned(), value.to_owned()))
             .collect();
+        if !defaults.is_empty() {
+            let given: HashSet<&str> = attributes.iter().map(|(name, _)| *name).collect();
+            defaults.retain(|(name, _)| !given.contains(&**name));
+        }
         for (_, value) in &defaults {
             self.dtd.expand(value.len(), cursor.position)?;
         }
@@ -883,6 +892,22 @@ impl Tokenizer {
     }
 }
 
+fn find_duplicate<'a>(attributes: &[(&'a str, String)]) -> Option<&'a str> {
+    let mut names = attributes.iter().map(|(name, _)| *name);
+    if attributes.len() > FEW_ATTRIBUTES {
+        let mut seen = HashSet::with_capacity(attributes.len());
+        return names.find(|name| !seen.insert(*name));
+    }
+    names
+        .enumerate()
+        .find(|(index, name)| {
+            attributes[..*index]
+                .iter()
+                .any(|(before, _)| before == name)
+        })
+        .map(|(_, name)| name)
+}
+
 /// The namespace constraints on a definition. `false` for the one that can only
 /// repeat what is built in.
 fn check_definition(prefix: Option<&str>, href: &str) -> Result<bool, (Code, String)> {
@@ -956,14 +981,14 @@ impl Location {
             self.position = 0;
             (self.lines, self.columns) = self.discarded;
         }
-        for character in text[self.position..position].chars() {
-            if character == '\n' {
-                self.lines += 1;
-                self.columns = 0;
-            } else {
-                self.columns += 1;
-            }
+        let mut passed = &text.as_bytes()[self.position..position];
+        if let Some(last) = memrchr(b'\n', passed) {
+            self.lines += passed.iter().filter(|&&byte| byte == b'\n').count() as u64;
+            self.columns = 0;
+            passed = &passed[last + 1..];
         }
+        let is_character_start = |byte: &&u8| **byte & 0xC0 != 0x80;
+        self.columns += passed.iter().filter(is_character_start).count() as u64;
         self.position = position;
         (self.lines + 1, self.columns + 1)
     }

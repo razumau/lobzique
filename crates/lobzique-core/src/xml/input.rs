@@ -1,5 +1,6 @@
 //! Input bytes to the text that the tokenizer reads.
 
+use super::cursor::is_space;
 use super::error::Code;
 use crate::xpath::chars::is_xml_char;
 
@@ -142,6 +143,21 @@ impl Input {
     }
 }
 
+fn first_invalid(text: &str) -> Option<(usize, char)> {
+    // Of what UTF-8 can encode, `Char` excludes only controls, U+FFFE and U+FFFF,
+    // and the last two start with EF. `fold` is vectorized, unlike `any`.
+    let may_be_invalid = |byte: u8| (byte < 0x20) & !is_space(byte) | (byte == 0xEF);
+    text.as_bytes()
+        .chunks(4096)
+        .any(|chunk| {
+            chunk
+                .iter()
+                .fold(false, |found, &b| found | may_be_invalid(b))
+        })
+        .then(|| text.char_indices().find(|&(_, c)| !is_xml_char(c)))
+        .flatten()
+}
+
 /// Decodes input that comes in pieces, which can end inside a character or
 /// a line break.
 pub struct Decoder {
@@ -233,7 +249,7 @@ impl Decoder {
     }
 
     fn normalize(&mut self, mut text: String, mut error: Option<InputError>) -> Input {
-        if let Some((position, character)) = text.char_indices().find(|&(_, c)| !is_xml_char(c)) {
+        if let Some((position, character)) = first_invalid(&text) {
             text.truncate(position);
             let message = format!("Character U+{:04X} is not allowed", u32::from(character));
             error = Some((Code::InvalidCharacter, message));

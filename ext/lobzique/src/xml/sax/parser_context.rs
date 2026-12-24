@@ -158,7 +158,6 @@ fn parse_with(ruby: &Ruby, rb_self: Obj<ParserContext>, parser: Value) -> Result
     }
     let decoder = PieceDecoder::new(rb_self.label.clone());
     loop {
-        check_interrupts()?;
         if let Some(event) = rb_self.with(SaxParser::next_event) {
             deliver(ruby, parser, event)?;
         } else if rb_self.with(|parser| parser.needs_input()) {
@@ -167,7 +166,7 @@ fn parse_with(ruby: &Ruby, rb_self: Obj<ParserContext>, parser: Value) -> Result
             break;
         }
     }
-    let _: Value = handler(parser)?.funcall("end_document", ())?;
+    let _: Value = handler(ruby, parser)?.funcall("end_document", ())?;
     Ok(())
 }
 
@@ -177,6 +176,7 @@ fn feed(
     parser: Value,
     decoder: &PieceDecoder,
 ) -> Result<(), Error> {
+    check_interrupts()?;
     let (bytes, is_last) = match rb_self.source {
         Source::String(ref pieces) => pieces.next(),
         Source::Io { is_ours } => {
@@ -215,7 +215,7 @@ fn read_or_warn(ruby: &Ruby, io: Value, parser: Value) -> Result<Vec<u8>, Error>
         None => error.to_string(),
     };
     let message = utf8_string(ruby, format!("IO error: {message}"));
-    let _: Value = handler(parser)?.funcall("warning", (message,))?;
+    let _: Value = handler(ruby, parser)?.funcall("warning", (message,))?;
     Ok(Vec::new())
 }
 

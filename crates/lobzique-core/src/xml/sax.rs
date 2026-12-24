@@ -33,12 +33,12 @@ pub enum SaxEvent {
     },
     StartDocument,
     StartElement {
-        name: SaxName,
+        name: Arc<SaxName>,
         attributes: Vec<SaxAttribute>,
         /// The prefix and URI of each definition
         namespaces: Vec<(Option<String>, String)>,
     },
-    EndElement(SaxName),
+    EndElement(Arc<SaxName>),
     /// A part of the text between other events
     Characters(String),
     CData(String),
@@ -59,7 +59,7 @@ pub enum SaxEvent {
 
 pub struct SaxParser {
     tokenizer: Tokenizer,
-    open: Vec<SaxName>,
+    open: Vec<Arc<SaxName>>,
     has_started: bool,
     replaces_entities: bool,
     /// What was found along with the last event of the tokenizer
@@ -161,15 +161,15 @@ impl SaxParser {
                 namespaces,
                 ..
             } => {
-                let name = SaxName::new(name);
-                self.open.push(name.clone());
+                let name = Arc::new(SaxName::new(name));
+                self.open.push(Arc::clone(&name));
                 SaxEvent::StartElement {
                     name,
                     attributes: attributes
                         .into_iter()
                         .map(|(name, value)| SaxAttribute {
                             name: SaxName::new(name),
-                            value: if self.replaces_entities {
+                            value: if self.replaces_entities || !value.contains('&') {
                                 value
                             } else {
                                 value.replace('&', "&#38;")

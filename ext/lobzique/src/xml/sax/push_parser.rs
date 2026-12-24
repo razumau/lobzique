@@ -8,8 +8,8 @@ use crate::xml::node::utf8_string;
 use crate::xml::parse::{wrap_error, HUGE, RECOVER};
 use lobzique_core::xml::{ParseError, SaxEvent, SaxParser};
 use magnus::{
-    method, prelude::*, typed_data::Obj, value::Lazy, Error, RClass, RString, Ruby, TypedData,
-    Value,
+    method, prelude::*, typed_data::Obj, value::Lazy, Error, RClass, RString, Ruby, StaticSymbol,
+    TypedData, Value,
 };
 use std::cell::{Cell, RefCell};
 
@@ -41,6 +41,7 @@ impl PushParser {
     }
 }
 
+static SAX_PARSER: Lazy<StaticSymbol> = Lazy::new(|ruby| ruby.sym_new("@sax_parser"));
 /// Hidden instance variable
 const FILE_NAME: &str = "file_name";
 
@@ -80,8 +81,8 @@ fn native_write(
         if is_last {
             rb_self.is_finished.set(true);
             if !had_failed || recovers(rb_self) {
-                let parser: Value = rb_self.ivar_get("@sax_parser")?;
-                let _: Value = handler(parser)?.funcall("end_document", ())?;
+                let parser: Value = rb_self.ivar_get(ruby.get_inner(&SAX_PARSER))?;
+                let _: Value = handler(ruby, parser)?.funcall("end_document", ())?;
             }
         }
     }
@@ -95,6 +96,7 @@ fn native_write(
 }
 
 fn feed(ruby: &Ruby, rb_self: Obj<PushParser>, bytes: Vec<u8>, is_last: bool) -> Result<(), Error> {
+    check_interrupts()?;
     let nil = ruby.qnil().as_value();
     // No encoding is named, so there are no errors.
     let input = rb_self
@@ -113,14 +115,13 @@ fn feed(ruby: &Ruby, rb_self: Obj<PushParser>, bytes: Vec<u8>, is_last: bool) ->
 
 fn deliver_events(ruby: &Ruby, rb_self: Obj<PushParser>) -> Result<(), Error> {
     while let Some(event) = rb_self.with(SaxParser::next_event) {
-        check_interrupts()?;
         match &event {
             SaxEvent::Error(error) if error.is_fatal() => {
                 *rb_self.failure.borrow_mut() = Some(error.clone());
             }
             _ => {}
         }
-        let parser: Value = rb_self.ivar_get("@sax_parser")?;
+        let parser: Value = rb_self.ivar_get(ruby.get_inner(&SAX_PARSER))?;
         deliver(ruby, parser, event)?;
     }
     Ok(())
