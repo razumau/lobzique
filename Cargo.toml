@@ -8,3 +8,9 @@ resolver = "2"
 # The release profile keeps Cargo's default of no debug info, which also strips
 # std's DWARF; the symbol table stays for backtraces. With debug = true, DWARF
 # was ~90% of each Linux and mingw binary (a 30 MB gem instead of ~3 MB).
+
+# One codegen unit keeps inlining from depending on how rustc splits the crate.
+# LTO inlines across lobzique-core, html5ever and the bindings.
+[profile.release]
+codegen-units = 1
+lto = "fat"
