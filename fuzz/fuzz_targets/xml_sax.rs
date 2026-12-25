@@ -1,10 +1,12 @@
 #![no_main]
 
 //! `XML::SAX` must find the errors that a parse of the document finds, balance
-//! its elements, and give the same events however the input is cut. The first
-//! byte has the options, the second the size of the pieces.
+//! its elements, and give the same events however the input is cut. When it replaces
+//! entities, its text must be that of the parsed document. The first byte has
+//! the options, the second the size of the pieces.
 
 use libfuzzer_sys::fuzz_target;
+use lobzique_core::dom::NodeId;
 use lobzique_core::xml::{
     detect_encoding, parse_document, Decoder, Detector, Encoding, Input, ParseOptions, SaxEvent,
     SaxParser,
@@ -15,14 +17,18 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
     let huge = flags & 1 != 0;
-    let whole = events(input, input.len().max(1), huge);
-    assert_eq!(events(input, usize::from(*size) + 1, huge), whole);
+    let replaces = flags & 2 != 0;
+    let whole = events(input, input.len().max(1), huge, replaces);
+    assert_eq!(events(input, usize::from(*size) + 1, huge, replaces), whole);
 
     let mut depth = 0_usize;
+    let mut text = String::new();
     for event in &whole {
         match event {
             SaxEvent::StartElement { .. } => depth += 1,
             SaxEvent::EndElement(_) => depth = depth.checked_sub(1).expect("it was open"),
+            SaxEvent::Characters(more) | SaxEvent::CData(more) => text.push_str(more),
+            SaxEvent::Reference { .. } => assert!(!replaces),
             _ => {}
         }
     }
@@ -44,15 +50,22 @@ fuzz_target!(|data: &[u8]| {
         huge,
         recover: false,
     };
-    assert_eq!(parse_document(decoded, options).errors, errors);
+    let parsed = parse_document(decoded, options);
+    assert_eq!(parsed.errors, errors);
+    if parsed.is_well_formed() {
+        let content = parsed.document.content(NodeId::DOCUMENT);
+        let content = String::from_utf8(content.unwrap_or_default()).expect("it was UTF-8");
+        assert_eq!(text, content);
+    }
 });
 
 /// The events, with adjacent text joined.
-fn events(input: &[u8], size: usize, huge: bool) -> Vec<SaxEvent> {
+fn events(input: &[u8], size: usize, huge: bool, replaces: bool) -> Vec<SaxEvent> {
     let mut detector = Detector::default();
     let mut decoder = None;
     let mut parser = SaxParser::new();
     parser.set_huge(huge);
+    parser.set_replaces_entities(replaces);
     let mut pieces = input.chunks(size).peekable();
     let mut events = Vec::new();
     loop {

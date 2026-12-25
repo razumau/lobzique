@@ -70,6 +70,14 @@ fuzz_target!(|data: &[u8]| {
 
 fn decode(input: &[u8], recover: bool) -> Input {
     let decoder = match detect_encoding(input) {
+        Encoding::Contradicted(name) => return Input::contradicted(&name),
+        // The caller has decoders for others.
+        Encoding::Other(name) if name.starts_with(['x', 'X']) => {
+            return match recover {
+                true => Input::recovered_unsupported(&name, input.to_vec()),
+                false => Input::unsupported(&name),
+            }
+        }
         Encoding::Utf16Le => Decoder::utf16(false),
         Encoding::Utf16Be => Decoder::utf16(true),
         _ => Decoder::utf8(),

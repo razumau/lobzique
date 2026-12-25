@@ -53,3 +53,5 @@
 "\xEF\xBB\xBF"
 "\xFF\xFE"
 "\xFE\xFF"
+" encoding='UTF-16'"
+" encoding='x-unknown'"
