@@ -167,3 +167,20 @@ fn violations_and_their_messages_are_limited() {
     );
     assert_eq!(violations(schema, &many).len(), MAX_VIOLATIONS);
 }
+
+#[test]
+fn a_bound_is_a_value_of_the_base_type() {
+    let derived = |base: &str, facet: &str| {
+        schema_of(&format!(
+            "<xs:simpleType name='b'><xs:restriction base='xs:integer'>{base}</xs:restriction>\
+             </xs:simpleType><xs:simpleType name='d'><xs:restriction base='b'>{facet}\
+             </xs:restriction></xs:simpleType>"
+        ))
+    };
+    let enumeration = "<xs:enumeration value='1'/><xs:enumeration value='5'/>";
+    assert!(derived(enumeration, "<xs:minInclusive value='5'/>").is_ok());
+    assert!(derived(enumeration, "<xs:minExclusive value='2'/>").is_err());
+    assert!(derived("<xs:pattern value='..'/>", "<xs:maxInclusive value='100'/>").is_err());
+    let exclusive = "<xs:maxExclusive value='9'/>";
+    assert!(derived(exclusive, exclusive).is_err());
+}

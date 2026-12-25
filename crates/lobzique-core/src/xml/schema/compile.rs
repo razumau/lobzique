@@ -1017,6 +1017,8 @@ impl<'a> Compiler<'a> {
                     {
                         return Err(bad(&format!("is past the {opposite}imum.")));
                     }
+                    simple::check(self, base, &text, &|_| Err(()))
+                        .map_err(|fault| bad(&format!("is not valid: {}", fault.message)))?;
                     match is_min {
                         true => facets.min = Some(bound),
                         false => facets.max = Some(bound),
