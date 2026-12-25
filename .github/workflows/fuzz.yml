@@ -113,7 +113,8 @@ jobs:
           fi
           fork=()
           if [ "$FUZZ_WORKERS" -gt 1 ]; then
-            fork=(-fork="$FUZZ_WORKERS")
+            # -fork ignores both by default.
+            fork=(-fork="$FUZZ_WORKERS" -ignore_ooms=0 -ignore_timeouts=0)
           fi
           cargo fuzz run --target "$FUZZ_TARGET_TRIPLE" "$TARGET" "fuzz/corpus/$TARGET" "${seeds[@]}" -- \
             -max_total_time="$FUZZ_SECONDS" -max_len=65536 -timeout=10 -malloc_limit_mb=512 "${dict[@]}" "${fork[@]}"

@@ -23,6 +23,9 @@ use lobzique_core::xml::{
 /// Each copy of a copy can double a document.
 const MAX_NODES: usize = 1 << 16;
 
+/// Copies of long text outgrow the RSS limit well before `MAX_NODES`.
+const MAX_HEAP: usize = 32 << 20;
+
 const POSITIONS: [Position; 4] = [
     Position::LastChild,
     Position::Before,
@@ -77,7 +80,10 @@ fuzz_target!(|data: &[u8]| {
     let href = |at: u8, flags: u8| HREFS[usize::from(at ^ (flags >> 1)) % HREFS.len()];
 
     for &[kind, x, y, flags] in ops.as_chunks::<4>().0 {
-        if docs.iter().any(|doc| doc.node_ids().len() > MAX_NODES) {
+        if docs
+            .iter()
+            .any(|doc| doc.node_ids().len() > MAX_NODES || doc.heap_size() > MAX_HEAP)
+        {
             break;
         }
         let [this, other] = &mut docs;
