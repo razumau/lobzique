@@ -151,9 +151,11 @@ impl Document {
             }
             kind => kind.clone(),
         };
+        let line = src.line(id);
         let reconciles = matches!(kind, NodeKind::Element(_)) && depth != CopyDepth::Shallow
             || matches!(kind, NodeKind::Attribute(_));
         let copy = self.create(kind);
+        self.set_line(copy, line);
         let root = match placement {
             Some((parent, root)) => {
                 self.append_child(parent, copy)

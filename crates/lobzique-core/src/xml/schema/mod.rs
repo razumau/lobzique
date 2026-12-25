@@ -32,11 +32,27 @@ const MAX_SHOWN: usize = 200;
 
 /// Why a document is not a usable schema.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SchemaError(pub String);
+pub struct SchemaError {
+    pub message: String,
+    /// The document at fault, if it is a file.
+    pub file: Option<String>,
+    /// In that document. 0 if no line is at fault.
+    pub line: u32,
+}
+
+impl SchemaError {
+    fn new(message: impl Into<String>) -> SchemaError {
+        SchemaError {
+            message: message.into(),
+            file: None,
+            line: 0,
+        }
+    }
+}
 
 impl fmt::Display for SchemaError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(&self.0)
+        f.write_str(&self.message)
     }
 }
 
@@ -55,7 +71,7 @@ pub struct Violation {
 #[derive(Debug)]
 pub struct Schema {
     components: components::Components,
-    warnings: Vec<String>,
+    warnings: Vec<SchemaError>,
 }
 
 impl Schema {
@@ -70,7 +86,7 @@ impl Schema {
     }
 
     /// The imports that were skipped.
-    pub fn warnings(&self) -> &[String] {
+    pub fn warnings(&self) -> &[SchemaError] {
         &self.warnings
     }
 

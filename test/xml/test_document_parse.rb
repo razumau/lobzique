@@ -86,6 +86,56 @@ module XMLParseContract
     assert_equal 1, doc.xpath("//x:thumb", "x" => "urn:media").size
   end
 
+  LINES = <<~XML
+    <?xml version="1.0"?>
+    <!DOCTYPE a [
+      <!ENTITY e "x">
+    ]>
+    <!-- 1
+         2 -->
+    <a
+      b="1"
+      c="2">text
+    text<d
+    /><?p 1
+    2?><![CDATA[3]]>
+      <e/>&e;&amp;
+    text</a>
+  XML
+
+  def test_lines
+    doc = root.XML(LINES)
+    comment, a = doc.children.to_a.last(2)
+    assert_equal [6, 9], [comment.line, a.line]
+    assert_equal [9, 9], a.attribute_nodes.map(&:line)
+    assert_equal [10, 11, 12, 12, 13, 13], a.children.first(6).map(&:line)
+    assert_equal 14, a.children.last.line
+    assert_equal [9, 13], [doc.dup.root.line, doc.at("e").dup.line]
+    [doc, doc.internal_subset].each { |node| refute_respond_to node, :line }
+  end
+
+  def test_lines_of_nodes_that_move_or_are_new
+    doc = root.XML(LINES)
+    node = root::XML::Node.new("n", doc)
+    assert_equal 0, node.line
+    node.line = 7
+    assert_equal [7, 7], [node.line, node.dup.line]
+    other = root.XML("<z/>")
+    other.root << doc.at("e")
+    assert_equal 13, other.at("e").line
+    assert_equal [1, 2], doc.root.parse("<k/>\n<l/>").select(&:element?).map(&:line)
+  end
+
+  def test_lines_past_16_bits
+    assert_equal 70_001, root.XML("<r>#{"\n" * 70_000}<a/>t</r>").at("a").line
+  end
+
+  def test_lines_with_noblanks
+    doc = root.XML("<r>\n <a>\n </a>\n\n <b/>\n</r>", &:noblanks)
+    assert_equal [2, 5], doc.root.element_children.map(&:line)
+    assert_equal 3, doc.at("a").child.line
+  end
+
   def test_collect_namespaces
     assert_equal({"xmlns" => "urn:feed", "xmlns:m" => "urn:media"}, root.XML(XML).collect_namespaces)
     {

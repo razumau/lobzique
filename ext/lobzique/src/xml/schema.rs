@@ -1,16 +1,16 @@
 //! `XML::Schema`. The validator is in the core.
 
 use super::document::{self, with_arena};
-use super::node::{Node, NODE};
+use super::node::{utf8_string, Node, NODE};
 use super::parse::{aggregate, parse_bytes, syntax_error_class};
 use super::syntax_error::{self, XmlError};
 use crate::support::{displayed_class, optional_arg, string_bytes, warn_deprecated};
 use crate::XML;
 use lobzique_core::dom;
-use lobzique_core::xml::{self, Violation};
+use lobzique_core::xml::{self, SchemaError, Violation};
 use magnus::{
-    method, prelude::*, typed_data::Obj, value::Lazy, Error, Exception, RArray, RClass, RString,
-    Ruby, TypedData, Value,
+    method, prelude::*, typed_data::Obj, value::Lazy, Error, Exception, IntoValue, RArray, RClass,
+    RString, Ruby, TypedData, Value,
 };
 
 static SCHEMA: Lazy<RClass> = Lazy::new(|ruby| {
@@ -70,7 +70,7 @@ fn from_document(ruby: &Ruby, class: RClass, args: &[Value]) -> Result<Value, Er
     let schema = match compiled {
         Ok(schema) => schema,
         Err(error) => {
-            errors.push(schema_error(ruby, PARSER_INTERNAL, ERROR, &error.0)?)?;
+            errors.push(schema_error(ruby, PARSER_INTERNAL, ERROR, &error)?)?;
             return Err(aggregate(ruby, errors)?);
         }
     };
@@ -103,14 +103,20 @@ fn check_well_formed(ruby: &Ruby, document: Obj<Node>) -> Result<(), Error> {
     }
 }
 
-fn schema_error(ruby: &Ruby, code: i32, level: i32, message: &str) -> Result<Exception, Error> {
+fn schema_error(
+    ruby: &Ruby,
+    code: i32,
+    level: i32,
+    fault: &SchemaError,
+) -> Result<Exception, Error> {
+    let file = fault.file.as_ref().map(|file| utf8_string(ruby, file));
     let error = XmlError {
         domain: FROM_SCHEMA_PARSER,
         code,
-        message,
+        message: &fault.message,
         level,
-        file: ruby.qnil().as_value(),
-        line: 0,
+        file: file.into_value_with(ruby),
+        line: fault.line.into(),
         column: 0,
         str1: None,
         path: None,
@@ -119,19 +125,20 @@ fn schema_error(ruby: &Ruby, code: i32, level: i32, message: &str) -> Result<Exc
 }
 
 impl Schema {
-    /// The violations in a tree, each with the path to its node.
+    /// The violations in a tree, each with the path and line of its node.
     /// Without Ruby, as it runs while an arena is borrowed (ARCHITECTURE.md, "Memory
     /// model").
     fn violations(
         schema: &xml::Schema,
         arena: &dom::Document,
-    ) -> Vec<(Violation, Option<Vec<u8>>)> {
+    ) -> Vec<(Violation, Option<Vec<u8>>, u32)> {
         schema
             .validate(arena)
             .into_iter()
             .map(|violation| {
                 let path = violation.node.and_then(|node| arena.path(node));
-                (violation, path)
+                let line = violation.node.map_or(0, |node| arena.line(node));
+                (violation, path, line)
             })
             .collect()
     }
@@ -139,22 +146,23 @@ impl Schema {
 
 fn wrap_violations(
     ruby: &Ruby,
-    violations: &[(Violation, Option<Vec<u8>>)],
-    with_paths: bool,
+    violations: &[(Violation, Option<Vec<u8>>, u32)],
+    file: Value,
 ) -> Result<RArray, Error> {
     let errors = ruby.ary_new_capa(violations.len());
     let class = syntax_error_class(ruby)?;
-    for (violation, path) in violations {
+    for (violation, path, line) in violations {
         let error = XmlError {
             domain: FROM_VALIDATOR,
             code: violation.code,
             message: &violation.message,
             level: ERROR,
-            file: ruby.qnil().as_value(),
-            line: 0,
+            file,
+            line: u64::from(*line),
             column: 0,
             str1: None,
-            path: path.as_deref().filter(|_| with_paths),
+            // As in Nokogiri, where the tree of a file is gone by now
+            path: path.as_deref().filter(|_| file.is_nil()),
         };
         errors.push(syntax_error::wrap(ruby, class, &error)?)?;
     }
@@ -166,7 +174,7 @@ fn validate_document(ruby: &Ruby, rb_self: Obj<Schema>, given: Value) -> Result<
     let document = document::unwrap(ruby, given)?;
     let schema = &rb_self.0;
     let violations = with_arena(ruby, document, |arena| Schema::violations(schema, arena))?;
-    wrap_violations(ruby, &violations, true)
+    wrap_violations(ruby, &violations, ruby.qnil().as_value())
 }
 
 /// `validate_file(path)`. A file that isn't well-formed has only the errors of its
@@ -179,7 +187,7 @@ fn validate_file(ruby: &Ruby, rb_self: Obj<Schema>, path: Value) -> Result<RArra
         return Ok(errors);
     }
     let violations = Schema::violations(&rb_self.0, &parsed.document);
-    wrap_violations(ruby, &violations, false)
+    wrap_violations(ruby, &violations, path)
 }
 
 pub fn init(ruby: &Ruby) -> Result<(), Error> {

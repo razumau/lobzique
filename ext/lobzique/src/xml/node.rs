@@ -336,6 +336,16 @@ impl Node {
         rb_self.with_arena(ruby, |arena, id| arena.is_blank(id))
     }
 
+    fn line(ruby: &Ruby, rb_self: &Self) -> Result<u32, Error> {
+        rb_self.with_arena(ruby, |arena, id| arena.line(id))
+    }
+
+    fn set_line(ruby: &Ruby, rb_self: &Self, line: i32) -> Result<i32, Error> {
+        let known = u32::try_from(line).unwrap_or(0);
+        rb_self.with_arena_mut(ruby, move |arena, id| arena.set_line(id, known))?;
+        Ok(line)
+    }
+
     fn path(ruby: &Ruby, rb_self: &Self) -> Result<RString, Error> {
         let path = rb_self.with_arena(ruby, |arena, id| arena.path(id))?;
         Ok(utf8_string(ruby, path.as_deref().unwrap_or(b"?")))
@@ -989,6 +999,8 @@ pub fn init(ruby: &Ruby) -> Result<(), Error> {
     class.define_method("blank?", method!(Node::blank_p, 0))?;
     class.define_method("lang", method!(Node::lang, 0))?;
     class.define_method("path", method!(Node::path, 0))?;
+    class.define_method("line", method!(Node::line, 0))?;
+    class.define_method("line=", method!(Node::set_line, 1))?;
     class.define_method("pointer_id", method!(Node::pointer_id, 0))?;
     class.define_method(
         "encode_special_chars",

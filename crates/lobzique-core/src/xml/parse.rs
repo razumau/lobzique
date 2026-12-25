@@ -53,7 +53,7 @@ impl DocumentParser {
         let mut builder = Builder::new();
         builder.document.set_version(Some(b"1.0".to_vec()));
         DocumentParser {
-            events: Events::new(tokenizer, options),
+            events: Events::new(tokenizer, options).tracking_lines(),
             builder,
         }
     }
@@ -88,7 +88,7 @@ impl FragmentParser {
         let mut tokenizer = Tokenizer::for_fragment(input, options.huge, namespaces);
         tokenizer.set_recover(options.recover);
         FragmentParser {
-            events: Events::new(tokenizer, options),
+            events: Events::new(tokenizer, options).tracking_lines(),
             builder: Builder::new(),
         }
     }
@@ -145,6 +145,7 @@ pub(super) struct Builder {
     pub document: Document,
     /// The document itself, then the open elements.
     open: Vec<NodeId>,
+    line: u32,
 }
 
 impl Builder {
@@ -152,6 +153,7 @@ impl Builder {
         Builder {
             document: Document::new(DocumentKind::Xml),
             open: vec![NodeId::DOCUMENT],
+            line: 0,
         }
     }
 
@@ -160,7 +162,10 @@ impl Builder {
         let end = events.progress() + CHUNK;
         while events.progress() < end {
             match events.next_event() {
-                Some(event) => self.add(event),
+                Some(event) => {
+                    self.line = events.line;
+                    self.add(event);
+                }
                 None => return false,
             }
         }
@@ -168,6 +173,7 @@ impl Builder {
     }
 
     fn append(&mut self, node: NodeId) {
+        self.document.set_line(node, self.line);
         self.document
             .append_child(*self.open.last().expect("the document stays open"), node)
             .expect("the parser puts nodes where they can go");

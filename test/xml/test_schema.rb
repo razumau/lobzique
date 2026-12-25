@@ -34,6 +34,30 @@ module SchemaTests
     end
   end
 
+  def test_errors_have_lines
+    xml = %(<!-- -->\n<r\n n="x"><a\n>z</a>\n<c/></r>)
+    errors = schema.validate(root::XML(xml))
+    assert_equal [3, 4, 5], errors.map(&:line)
+    assert_match(/\A3:0: ERROR: /, errors.first.to_s)
+    Dir.mktmpdir do |dir|
+      path = File.join(dir, "r.xml")
+      File.write(path, xml)
+      assert_equal [[3, path], [4, path], [5, path]], schema.validate(path).map { [_1.line, _1.file] }
+    end
+  end
+
+  def test_errors_of_schemas_have_lines
+    error = assert_raises(root::XML::SyntaxError) { schema_of(%(\n<xs:element name="r" type="none"/>)) }
+    assert_equal 2, error.line
+    Dir.mktmpdir do |dir|
+      File.write(File.join(dir, "part.xsd"), %(<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">\n\n<xs:element name="r" type="none"/></xs:schema>))
+      path = File.join(dir, "main.xsd")
+      File.write(path, %(<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"><xs:include schemaLocation="part.xsd"/></xs:schema>))
+      error = assert_raises(root::XML::SyntaxError) { File.open(path) { root::XML::Schema(_1) } }
+      assert_equal [3, "part.xsd"], [error.line, File.basename(error.file)]
+    end
+  end
+
   def test_a_valid_document
     doc = root::XML('<r n="1"><!--c--><a>1</a><b/></r>')
     assert_empty schema.validate(doc)

@@ -116,7 +116,8 @@ html5lib tokenizer inputs.
    3. Read-only DOM: traversal, attributes and content, porting the rest of
       `node.rb` that needs no mutation. Done, and the differential harness
       compares each node's `path`, namespaces in scope and `lang`. Left
-      out: `line` (html5ever reports lines per token, not per node),
+      out: `line` (html5ever reports lines per token, not per node; added
+      later for XML, and 0 in HTML),
       `external_subset` (with `create_external_subset`), `description`
       (libxml2's HTML4 element table), and `matches?` and
       `ancestors(selector)`, which wait for CSS.

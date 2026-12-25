@@ -195,10 +195,9 @@ module Lobzique
         DocumentFragment.new(self, tags, root)
       end
 
-      # lobzique: Nokogiri also undefines line, which is not defined here.
       undef_method :swap, :parent, :namespace, :default_namespace=
       undef_method :add_namespace_definition, :attributes
-      undef_method :namespace_definitions, :add_namespace
+      undef_method :namespace_definitions, :line, :line=, :add_namespace
 
       def add_child(node_or_tags)
         raise "A document may not have multiple root nodes." if root && root.name != "nokogiri_text_wrapper" && !(node_or_tags.comment? || node_or_tags.processing_instruction?)

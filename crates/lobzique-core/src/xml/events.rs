@@ -13,9 +13,12 @@ pub(super) struct Events {
     /// The document or fragment, then the open elements.
     open: Vec<Open>,
     /// White space that is dropped, unless what follows makes it text.
-    held_space: Option<String>,
+    held_space: Option<(String, u32)>,
     /// What followed white space that was text.
-    next: Option<Event>,
+    next: Option<(Event, u32)>,
+    tracks_lines: bool,
+    /// The line where the last event ended, if lines are tracked
+    pub line: u32,
     has_ended: bool,
     pub errors: Vec<ParseError>,
 }
@@ -36,8 +39,18 @@ impl Events {
             open: vec![Open::default()],
             held_space: None,
             next: None,
+            tracks_lines: false,
+            line: 0,
             has_ended: false,
             errors: Vec::new(),
+        }
+    }
+
+    /// Only for input that is whole.
+    pub fn tracking_lines(self) -> Events {
+        Events {
+            tracks_lines: true,
+            ..self
         }
     }
 
@@ -46,17 +59,20 @@ impl Events {
     pub fn next_event(&mut self) -> Option<Event> {
         loop {
             let event = match self.next.take() {
-                Some(event) => event,
+                Some((event, line)) => {
+                    self.line = line;
+                    event
+                }
                 None => self.pull()?,
             };
             let open = self.open.last_mut().expect("the document stays open");
-            if let Some(text) = self.held_space.take() {
+            if let Some((text, line)) = self.held_space.take() {
                 // The whole content of an element, or next to a CDATA section or
                 // an entity
                 let is_only_child = event == Event::EndElement && !open.has_children;
                 if is_only_child || matches!(event, Event::CData(_) | Event::Reference { .. }) {
                     open.has_children = true;
-                    self.next = Some(event);
+                    self.next = Some((event, std::mem::replace(&mut self.line, line)));
                     return Some(Event::Text {
                         text,
                         has_references: false,
@@ -77,7 +93,7 @@ impl Events {
                     && !open.ends_with_cdata
                     && text.bytes().all(is_space) =>
                 {
-                    self.held_space = Some(text.clone());
+                    self.held_space = Some((text.clone(), self.line));
                     continue;
                 }
                 Event::Declaration { .. } => {}
@@ -111,6 +127,9 @@ impl Events {
             self.errors.push(error);
             None
         });
+        if self.tracks_lines {
+            self.line = self.tokenizer.line();
+        }
         self.has_ended = event.is_none() && !self.tokenizer.needs_input();
         event
     }

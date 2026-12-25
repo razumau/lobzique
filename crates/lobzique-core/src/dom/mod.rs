@@ -292,6 +292,20 @@ impl Document {
         }))
     }
 
+    /// The line of the input where the markup of a node ended, for elements that of
+    /// the start tag. Counted from 1. 0 for a node that the XML parser didn't make.
+    /// That of an attribute is its element's, as in libxml2.
+    pub fn line(&self, id: NodeId) -> u32 {
+        match (self.node_kind(id), self.parent(id)) {
+            (NodeKind::Attribute(_), Some(element)) => self.node(element).line,
+            _ => self.node(id).line,
+        }
+    }
+
+    pub fn set_line(&mut self, id: NodeId, line: u32) {
+        self.node_mut(id).line = line;
+    }
+
     /// Bytes that the arena holds on the heap, for `ObjectSpace.memsize_of`.
     /// Walks every node.
     pub fn heap_size(&self) -> usize {

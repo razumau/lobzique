@@ -10,9 +10,10 @@ module Lobzique
       undef_method :content
       undef_method :namespace
       undef_method :namespace_definitions
-      # lobzique: Nokogiri also undefines line, which is not defined yet,
-      # and defines keys and each over the attribute declarations of the DTD,
-      # which are out of scope.
+      undef_method :line
+      undef_method :line=
+      # lobzique: Nokogiri also defines keys and each over the attribute
+      # declarations of the DTD, which are out of scope.
 
       def html_dtd?
         name.casecmp("html").zero?

@@ -487,11 +487,8 @@ impl<'a> Compiler<'a> {
                 }
             }
             check_model(&components, index).map_err(|message| match self.type_places[index] {
-                Some(place) => {
-                    let source = &self.sources[place.source];
-                    syntax::error(&source.document, place.node, &message)
-                }
-                None => SchemaError(message),
+                Some(place) => syntax::error(&self.sources[place.source], place.node, &message),
+                None => SchemaError::new(message),
             })?;
         }
         Ok(components)
@@ -533,7 +530,7 @@ impl<'a> Compiler<'a> {
     }
 
     fn error(&self, place: Place, message: &str) -> SchemaError {
-        syntax::error(&self.source(place).document, place.node, message)
+        syntax::error(self.source(place), place.node, message)
     }
 
     fn fail<T>(&self, place: Place, message: &str) -> Result<T> {

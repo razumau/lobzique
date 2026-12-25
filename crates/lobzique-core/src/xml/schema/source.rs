@@ -26,6 +26,7 @@ const BUILT_IN: [(&str, &str); 2] = [
 
 pub(super) struct Source {
     pub document: Document,
+    pub file: Option<String>,
     pub root: NodeId,
     /// The namespace of its definitions. Empty for none.
     pub target: String,
@@ -39,7 +40,7 @@ pub(super) struct Source {
 pub(super) struct Sources {
     /// A document comes after those that it includes, so that it can redefine them.
     pub list: Vec<Source>,
-    pub warnings: Vec<String>,
+    pub warnings: Vec<SchemaError>,
     /// The index in `list` of each `redefine` element's document, by the index of its own
     pub redefined: Vec<(usize, NodeId, usize)>,
     /// Namespaces without a schema that could be loaded, for which there is one here
@@ -70,6 +71,14 @@ impl Location {
     fn directory(&self) -> Option<&Path> {
         match self {
             Location::File(path) => Some(path.parent().unwrap_or(Path::new(""))),
+            Location::Remote => None,
+        }
+    }
+
+    fn file(&self) -> Option<String> {
+        match self {
+            Location::File(path) if path.as_os_str().is_empty() => None,
+            Location::File(path) => Some(path.to_string_lossy().into_owned()),
             Location::Remote => None,
         }
     }
@@ -113,20 +122,22 @@ impl Sources {
         depth: usize,
     ) -> Result<Option<usize>, SchemaError> {
         if depth > MAX_DEPTH {
-            return Err(SchemaError("The includes are nested too deep.".to_owned()));
+            return Err(SchemaError::new(
+                "The includes are nested too deep.".to_owned(),
+            ));
         }
         let Some(root) = document.element_children(NodeId::DOCUMENT).next() else {
             let message = "The schema document has no document element.";
-            return Err(SchemaError(message.to_owned()));
+            return Err(SchemaError::new(message.to_owned()));
         };
         if local_name(&document, root) != Some("schema") {
             let message = "The XML document is not a schema document.";
-            return Err(SchemaError(message.to_owned()));
+            return Err(SchemaError::new(message.to_owned()));
         }
         let own_target = attribute(&document, root, "targetNamespace");
         if own_target.as_deref() == Some("") {
             let message = "The attribute 'targetNamespace' of a schema is empty.";
-            return Err(SchemaError(message.to_owned()));
+            return Err(SchemaError::new(message.to_owned()));
         }
         let is_chameleon = own_target.is_none() && including.is_some_and(|ns| !ns.is_empty());
         let target = own_target.or(including.map(str::to_owned));
@@ -152,25 +163,37 @@ impl Sources {
             if !matches!(directive, "include" | "import" | "redefine") {
                 continue;
             }
+            let at_child = |message: String| SchemaError {
+                message,
+                file: base.file(),
+                line: document.line(child),
+            };
             let found = attribute(&document, child, "schemaLocation");
             if directive == "import" {
                 let namespace = attribute(&document, child, "namespace").unwrap_or_default();
                 if namespace == target {
-                    return Err(SchemaError(format!(
+                    let message = format!(
                         "A schema can't import its own namespace '{target}'. [src-import.1]"
-                    )));
+                    );
+                    return Err(at_child(message));
                 }
-                references.push(self.import(&namespace, found.as_deref(), base, depth)?);
+                references.push(self.import(
+                    &namespace,
+                    found.as_deref(),
+                    base,
+                    depth,
+                    at_child,
+                )?);
                 imports.push(namespace);
                 continue;
             }
             let Some(found) = found else {
-                return Err(SchemaError(format!(
+                return Err(at_child(format!(
                     "Element '{directive}': The attribute 'schemaLocation' is required but missing."
                 )));
             };
             let failed = |reason: String| {
-                SchemaError(format!(
+                at_child(format!(
                     "Failed to load the document '{found}' for inclusion: {reason}"
                 ))
             };
@@ -210,6 +233,7 @@ impl Sources {
         }
         self.list.push(Source {
             document,
+            file: base.file(),
             root,
             target,
             is_chameleon,
@@ -224,6 +248,7 @@ impl Sources {
         location: Option<&str>,
         base: &Location,
         depth: usize,
+        at_import: impl Fn(String) -> SchemaError,
     ) -> Result<Option<usize>, SchemaError> {
         let failure = match location {
             None => None,
@@ -233,7 +258,7 @@ impl Sources {
                     let target =
                         root.and_then(|root| attribute(&document, root, "targetNamespace"));
                     if target.as_deref().unwrap_or_default() != namespace {
-                        return Err(SchemaError(format!(
+                        return Err(SchemaError::new(format!(
                             "The schema '{location}' was imported for the namespace '{namespace}', \
                              but it is for another one. [src-import.3.1]"
                         )));
@@ -251,7 +276,7 @@ impl Sources {
             self.built_in.push(index);
         } else if let (Some(location), Some(reason)) = (location, failure) {
             let message = format!("Skipping the import of '{location}': {reason}");
-            self.warnings.push(message);
+            self.warnings.push(at_import(message));
         }
         Ok(None)
     }
@@ -274,7 +299,7 @@ impl Sources {
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
                 return Ok(Err(error.to_string()))
             }
-            Err(error) => return Err(SchemaError(format!("{}: {error}", path.display()))),
+            Err(error) => return Err(SchemaError::new(format!("{}: {error}", path.display()))),
         };
         let key = std::fs::canonicalize(path).unwrap_or_else(|_| path.clone());
         let key = (key, namespace.to_owned());
@@ -285,7 +310,7 @@ impl Sources {
         let parsed = parse_document(decode(bytes), ParseOptions::default());
         if !parsed.is_well_formed() {
             let reason = parsed.errors.last().map(ToString::to_string);
-            return Err(SchemaError(format!(
+            return Err(SchemaError::new(format!(
                 "{}: {}",
                 path.display(),
                 reason.unwrap_or_default()

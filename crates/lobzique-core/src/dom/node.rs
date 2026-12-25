@@ -121,6 +121,8 @@ pub(super) struct Node {
     pub(super) next_sibling: Option<NodeId>,
     pub(super) first_child: Option<NodeId>,
     pub(super) last_child: Option<NodeId>,
+    /// 0 where it is not known.
+    pub(super) line: u32,
 }
 
 impl Node {
@@ -132,6 +134,7 @@ impl Node {
             next_sibling: None,
             first_child: None,
             last_child: None,
+            line: 0,
         }
     }
 }

@@ -5,7 +5,7 @@
 use super::source::{attribute, local_name, Source};
 use super::value::is_nc_name;
 use super::SchemaError;
-use crate::dom::{Document, NodeId, NodeKind};
+use crate::dom::{NodeId, NodeKind};
 use crate::xml::cursor::is_space;
 use std::collections::HashSet;
 
@@ -156,7 +156,7 @@ pub(super) fn check(source: &Source) -> Result<(), SchemaError> {
     let mut pending = vec![(source.root, "")];
     while let Some((element, parent)) = pending.pop() {
         let name = local_name(document, element).expect("only those of XSD are added");
-        let fail = |message: String| Err(error(document, element, &message));
+        let fail = |message: String| Err(error(source, element, &message));
         let (attributes, children) = rule(name, parent).expect("the parent allows only known ones");
         for &id in document.attributes(element) {
             let NodeKind::Attribute(found) = document.node_kind(id) else {
@@ -310,14 +310,20 @@ fn is_count(value: &str) -> bool {
 }
 
 /// An error at an element of a schema document
-pub(super) fn error(document: &Document, element: NodeId, message: &str) -> SchemaError {
+pub(super) fn error(source: &Source, element: NodeId, message: &str) -> SchemaError {
+    let document = &source.document;
     let name = String::from_utf8_lossy(document.node_name(element).unwrap_or_default());
     // Anonymous components are told by the nearest one with a name.
     let named = std::iter::once(element)
         .chain(document.ancestors(element))
         .find_map(|node| attribute(document, node, "name"));
-    match named {
-        Some(named) => SchemaError(format!("Element '{name}' (in '{named}'): {message}")),
-        None => SchemaError(format!("Element '{name}': {message}")),
+    let message = match named {
+        Some(named) => format!("Element '{name}' (in '{named}'): {message}"),
+        None => format!("Element '{name}': {message}"),
+    };
+    SchemaError {
+        message,
+        file: source.file.clone(),
+        line: document.line(element),
     }
 }

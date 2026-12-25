@@ -133,6 +133,7 @@ pub struct Tokenizer {
     failed: Option<ParseError>,
     errors: VecDeque<ParseError>,
     location: Location,
+    lines: LineCount,
 }
 
 impl Tokenizer {
@@ -201,6 +202,7 @@ impl Tokenizer {
             failed: None,
             errors: VecDeque::new(),
             location: Location::default(),
+            lines: LineCount::default(),
         }
     }
 
@@ -271,6 +273,13 @@ impl Tokenizer {
         let source = &self.sources[0];
         self.location
             .at(&source.text, source.position - self.tag_end)
+    }
+
+    /// The line that was read up to. In an entity it is that of the reference to it.
+    /// Only for input that is whole.
+    pub fn line(&mut self) -> u32 {
+        let source = &self.sources[0];
+        self.lines.at(&source.text, source.position)
     }
 
     /// The next event. `None` at the end, after an error, and if it
@@ -1123,6 +1132,26 @@ impl Scope {
         }
         let namespaces = self.namespaces.get(prefix.unwrap_or_default())?;
         namespaces.last().cloned()
+    }
+}
+
+/// The lines up to a position that only grows. [`Location`] also goes back, for
+/// errors, and then counts from the start.
+#[derive(Default)]
+struct LineCount {
+    position: usize,
+    breaks: u32,
+}
+
+impl LineCount {
+    fn at(&mut self, text: &str, position: usize) -> u32 {
+        let passed = &text.as_bytes()[self.position..position];
+        let breaks = memchr_iter(b'\n', passed).count();
+        self.position = position;
+        self.breaks = self
+            .breaks
+            .saturating_add(u32::try_from(breaks).unwrap_or(u32::MAX));
+        self.breaks.saturating_add(1)
     }
 }
 
