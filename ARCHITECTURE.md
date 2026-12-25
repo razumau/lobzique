@@ -470,7 +470,7 @@ assemble it.
 | line feeds in canonical forms | next to any comment or processing instruction before the first written element | only next to those outside the document element | Canonical XML 1.0, 2.3; shows when one is canonicalized alone |
 | `xml:base` in Canonical XML 1.1 | an empty one is always dropped; `a/` and `..` join to `.`, `/a` and `..` to `/..` | dropped only as the result of a join; joined to nothing and to `/` | Canonical XML 1.1, 2.4 |
 | namespace URIs that `canonicalize` refuses | relative ones and any that isn't a valid URI, such as an IRI | relative ones; the message says which | the specifications refuse only those |
-| `XML::Schema`, schemas that raise | those libxml2 can't use | also those that break `cos-element-consistent` or `cos-nonambig`, that aren't well-formed, or that import a file that can't be read. Neither checks that the content model of a restriction allows no more than that of its base (`cos-particle-restrict`) | a schema that isn't what its author wrote shouldn't decide what is valid |
+| `XML::Schema`, schemas that raise | those libxml2 can't use | also those that break `cos-element-consistent`, `cos-nonambig`, `ct-props-correct.5` (two attributes of type `ID`) or the limits of a restriction (facets that contradict inherited ones, an attribute wildcard that allows more), that aren't well-formed, or that import a file that can't be read. Neither checks that the content model of a restriction allows no more than that of its base (`cos-particle-restrict`) | a schema that isn't what its author wrote shouldn't decide what is valid |
 | `XML::Schema`, `xml.xsd` and `xlink.xsd` | an import from w3.org is skipped, and then references to `xml:lang` raise | the core has a schema for each | nothing is loaded from the network, so it is this or an error |
 | `XML::Schema`, base64Binary | characters outside the alphabet are skipped | an error | XSD 1.0, 3.2.16 |
 | `XML::Schema`, anyURI | checked by RFC 2396 | any text | XSD 1.0, 3.2.17 |
@@ -478,6 +478,10 @@ assemble it.
 | `XML::Schema`, white space | an error around a `dateTime` in an attribute, and in a CDATA section between elements | allowed | XSD 1.0, 3.2.7; a CDATA section is only a way to write characters |
 | `XML::Schema`, `xsi:nil` on an element without a declaration | any value | a boolean | XSD 1.0 declares the attribute |
 | `XML::Schema`, `IDREF` | any name | the name has to be an `ID` in the document | XSD 1.0, `cvc-id.1` |
+| `XML::Schema`, extending an `all` with attributes only | raises | allowed: the content stays that of the base | XSD 1.0, 3.4.2 |
+| `XML::Schema`, duplicate `ID`s | an error in attributes; not looked for in elements | an error in both | XSD 1.0, `cvc-id.2` |
+| `XML::Schema`, other values | an empty `NMTOKENS`, the float `1e` and `NaN` within bounds are valid; an empty attribute matches any fixed value | errors | XSD 1.0, 3.2.4, 3.3.5; `cvc-au` |
+| `XML::Schema`, a field of `key` or `unique` that is nilled or an empty list | an internal error, "No precomputed value available" | no value; an empty value | XSD 1.0, 3.11.4 |
 | `XML::Schema`, fixed values | compared as text, so `1.0` isn't `1` | compared as values | XSD 1.0, `cvc-elt.5.2.2.2.2` and `cvc-au` |
 | `XML::Schema`, years and durations | any that fit in its numbers | up to 11 digits in each part; more is an error | the sums can't overflow |
 | errors of `Schema#validate` | all of them | the first 1,000. `line`, `code`, `path` and most messages are the same | a document that is sent to be rejected shouldn't cost more |

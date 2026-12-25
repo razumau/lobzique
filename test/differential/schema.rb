@@ -2,7 +2,9 @@
 
 require "base64"
 require "zlib"
+require "tmpdir"
 require_relative "harness"
+require_relative "schema_generator"
 
 module Differential
   # SAML messages and metadata, and random mutations of them: the messages of
@@ -142,9 +144,30 @@ module Differential
     end
   end
 
-  # The schema mode (docs/xml.md): the verdict of XML::Schema#validate on each
-  # message. For a difference, `match` in known.yml is for the errors
-  # of the side that rejects the message, all of them, after the name of that side.
+  # Documents for random schemas, which use what the SAML ones don't
+  module GeneratedSchemas
+    DOCUMENTS = 8
+
+    module_function
+
+    # `context` has the files of the schema.
+    def each(count:, seed:)
+      return enum_for(:each, count: count, seed: seed) unless block_given?
+
+      count.times do |index|
+        generator = SchemaGenerator.new(seed + index)
+        files = generator.files
+        generator.documents(DOCUMENTS).each_with_index do |document, number|
+          yield Case.new(id: "schema #{seed + index}##{number}", source: "generated", kind: :document, input: document, context: files)
+        end
+      end
+    end
+  end
+
+  # The schema mode (docs/xml.md): whether the schema can be used, and the verdict
+  # of XML::Schema#validate on each document. For a difference, `match` in known.yml
+  # is for the errors of the side that rejects the document or the schema, all of them,
+  # after the name of that side.
   class SchemaHarness < Harness
     MODE = "schema"
 
@@ -153,7 +176,12 @@ module Differential
       # libxml2 takes white space in a CDATA section for text that isn't
       # white space (ARCHITECTURE.md). As text it doesn't.
       doc.xpath("//text()").each { |node| node.replace(doc.create_text_node(node.content)) if node.cdata? && node.blank? }
-      errors = schema(root, kase.context).validate(doc).map(&:message)
+      schema = schema(root, kase.context)
+      return {verdict: "no schema", errors: Errors.new(schema)} if schema.is_a?(Array)
+
+      errors = schema.validate(doc).map(&:message)
+      # A key without the field that libxml2 failed to evaluate
+      errors = errors.grep_v(/Not all fields of key/) if errors.grep(/No precomputed value/).any?
       {verdict: errors.empty? ? "valid" : "invalid", errors: Errors.new(errors)}
     end
 
@@ -163,7 +191,9 @@ module Differential
     end
 
     def explain(result)
-      [["Nokogiri", result.expected], ["lobzique", result.actual]].map do |name, seen|
+      kase = result.kase
+      input = kase.context.is_a?(Hash) ? [*kase.context.map { |file| file.join(": ") }, kase.input] : []
+      ["FAIL #{kase.id}", *input] + [["Nokogiri", result.expected], ["lobzique", result.actual]].map do |name, seen|
         "#{name}: #{[seen[:verdict], *seen[:errors].messages.first(3)].join("\n    ")}"
       end
     end
@@ -173,18 +203,41 @@ module Differential
     def find_known(_kase, expected, actual)
       return if expected == actual
 
-      messages = {"Nokogiri" => expected, "lobzique" => actual}.flat_map do |name, seen|
+      sides = {"Nokogiri" => expected, "lobzique" => actual}
+      strictest = VERDICTS & sides.values.map { |seen| seen[:verdict] }
+      messages = sides.select { |_, seen| seen[:verdict] == strictest.first }.flat_map do |name, seen|
         seen[:errors].messages.map { |message| "#{name}: #{message}" }
       end
       entries = messages.map { |message| @known.find { |known| known[:pattern].match?(message) } }
       entries.first if entries.all?
     end
 
+    VERDICTS = ["no schema", "invalid", "valid"].freeze
+
+    # The errors of one that can't be used
     def schema(root, name)
+      return generated(root, name) if name.is_a?(Hash)
+
       @schemas ||= {}
       @schemas[[root, name]] ||= File.open(File.join(SAMLCorpus::SCHEMA_DIR, SAMLCorpus::SCHEMAS.fetch(name))) do |file|
         root::XML::Schema(file)
       end
+    end
+
+    def generated(root, files)
+      @generated ||= {}
+      files_before, schema = @generated[root]
+      return schema if files_before.equal?(files)
+
+      schema = Dir.mktmpdir do |directory|
+        files.each { |name, text| File.write(File.join(directory, name), text) }
+        File.open(File.join(directory, "main.xsd")) { |file| root::XML::Schema(file) }
+      rescue root::XML::SyntaxError => e
+        # The errors that libxml2 repeats less specifically are left out.
+        e.message.lines(chomp: true).grep(/ERROR/).grep_v(/does not validate against the base type/).map { |line| "schema: #{line}" }
+      end
+      @generated[root] = [files, schema]
+      schema
     end
   end
 end

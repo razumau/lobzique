@@ -305,7 +305,9 @@ match in linear time.
 
 **Testing.** `script/differential --mode schema` compares verdicts with Nokogiri's on
 ruby-saml's messages and random mutations of them; `--rounds` and `--seed` make
-it a fuzzer with an oracle. The `xml_schema` fuzz target looks for panics. Run once
+it a fuzzer with an oracle. It does the same with
+random schemas, which use what the SAML ones don't. The `xml_schema` fuzz target looks for
+panics, and for a schema that says something else when it is included. Run once
 by hand, the W3C's XSD test suite (w3c/xsdtests, the tests for 1.0 with one schema
 document) agrees on 38,857 of 39,232 schemas and documents, and most of the others are
 schemas that break `cos-particle-restrict`. xsd-schema agreed on 38,905.

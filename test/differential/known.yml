@@ -234,3 +234,65 @@
   reason: >-
     `xsi:nil="maybe"` on an element without a declaration. XSD 1.0 (3.2.7 of Structures)
     declares xsi:nil a boolean everywhere; libxml2 doesn't look at it there.
+- mode: schema
+  match: "\\Alobzique: schema: .*(\\[cos-nonambig\\]|\\[ct-props-correct\\.5\\]|\\[cos-element-consistent\\])\\z"
+  reason: >-
+    libxml2 doesn't check these constraints, or misses some of the content models that
+    break them.
+- mode: schema
+  match: "\\ANokogiri: schema: .*A type cannot be derived by extension from a type which has an 'all' model group"
+  reason: >-
+    An extension that adds only attributes has the content of its base (XSD 1.0,
+    3.4.2), so there is no sequence with the 'all' in it.
+- mode: schema
+  match: "\\Alobzique: (schema: )?.*\\[facet '(min|max)(In|Ex)clusive'\\] The value 'NaN' "
+  reason: >-
+    NaN can't be compared, so any bound excludes it (XSD 1.0, 3.2.4 of Datatypes).
+- mode: schema
+  match: "\\ANokogiri: .*No precomputed value available"
+  reason: >-
+    An internal error of libxml2, for a field of an identity constraint that is nilled or
+    an empty list.
+- mode: schema
+  match: "\\Alobzique: .*attribute '.*': (The value '' does not match the fixed value constraint '.+'|The value '.+' does not match the fixed value constraint '')\\.\\z"
+  reason: >-
+    libxml2 doesn't compare an empty attribute, or one whose fixed value is empty.
+- mode: schema
+  match: "\\ANokogiri: .*The actual value '[^']*' does not match the fixed value constraint '[^']*'\\.\\z"
+  reason: >-
+    libxml2 compares the text. XSD 1.0 (cvc-elt.5.2.2.2.2) compares the values, after
+    white space is normalized.
+- mode: schema
+  match: "\\Alobzique: .*'\\s*i\\d\\s*' is not a valid value of the (atomic type 'xs:ID'|(atomic|union) type '\\{urn:t\\}\\w+')\\.\\z"
+  reason: >-
+    libxml2 doesn't look for duplicates among the IDs that elements contain. XSD 1.0
+    (cvc-id.2) does.
+- mode: schema
+  match: "\\Alobzique: .*A field of identity-constraint '.*' evaluates to a node without a simple value"
+  reason: >-
+    Follows from a duplicate ID in the element of the field, above.
+- mode: schema
+  match: "\\Alobzique: .*\\[facet 'minLength'\\] The value has a length of '0'; this underruns the allowed minimum length of '1'\\.\\z"
+  reason: >-
+    libxml2 takes an empty NMTOKENS. XSD 1.0 (3.3.5 of Datatypes) has at least one token.
+- mode: schema
+  match: "\\Alobzique: schema: .*(Its facets for the length contradict each other|The value '.*' of the facet '(min|max)(In|Ex)clusive' is past the (min|max)imum)\\.\\z"
+  reason: >-
+    libxml2 compares a facet with the inherited one for the other end only in part.
+- mode: schema
+  match: "\\Alobzique: schema: .*Its attribute wildcard allows more than that of its base type\\.\\z"
+  reason: >-
+    libxml2 doesn't check it for a restriction. XSD 1.0 (derivation-ok-restriction.4) does.
+- mode: schema
+  match: "\\ANokogiri: .*ERROR: Element .*: '(\\s[^']*|[^']*\\s)' is not a valid value of the atomic type '(xs:(date|time|gYear|gMonthDay|duration|double|float)|\\{urn:[tb]\\}\\w+)'\\.\\z"
+  reason: >-
+    As for dateTime.
+- mode: schema
+  match: "\\Alobzique: .*'1e' is not a valid value of the (atomic|union) type "
+  reason: >-
+    libxml2 takes a float with an empty exponent.
+- mode: schema
+  match: "\\Alobzique: .*This element is not expected\\. Expected is \\( \\* \\)\\.\\z"
+  reason: >-
+    libxml2 lets an element that a wildcard doesn't allow stand for it, after another
+    wildcard that is optional.

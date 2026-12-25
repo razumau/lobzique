@@ -135,7 +135,7 @@ CI runs it next to the Rust targets.
 
 `--mode xml` parses the W3C XML Conformance Test Suite (`script/fetch_xmlconf` first; it isn't committed, as its licence forbids that) with `XML::Document.parse` and compares the trees, `to_xml`, `to_html`, what the selectors and XPaths find, what `XML::Reader` answers at each node, the calls of `XML::SAX`, and the canonical forms. `test/xml/test_conformance.rb` checks the same suite against its own expectations.
 
-`--mode schema` validates SAML messages (ruby-saml's test messages and `test/differential/saml`), and random mutations of them, with the SAML schemas, and compares the verdicts. `--rounds` sets the number of mutations of each message, and `--seed` which ones. CI runs it with the defaults.
+`--mode schema` validates SAML messages (ruby-saml's test messages and `test/differential/saml`), and random mutations of them, with the SAML schemas, and compares the verdicts. `--rounds` sets the number of mutations of each message, and `--seed` which ones. It also writes `--schemas` random schemas (`test/differential/schema_generator.rb`), with documents for each, and compares whether they can be used and the verdicts. CI runs it with the defaults.
 
 Crawled pages aren't committed: `test/differential/crawl.yml` pins byte ranges of WARC files with their SHA-256, and `script/fetch_crawl` downloads them into `tmp/crawl/`. A difference found on a crawled page becomes a small case in `cases.yml`. Accepted differences go in `test/differential/known.yml` with a reason.
 

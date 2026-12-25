@@ -18,7 +18,8 @@
 #   script/differential --mode xml           parse XML documents: the W3C XML Conformance Test
 #                                            Suite (script/fetch_xmlconf first) and fixtures
 #   script/differential --mode schema        validate SAML messages and random mutations of them
-#                                            (--rounds and --seed) with the SAML schemas
+#                                            (--rounds and --seed) with the SAML schemas,
+#                                            and documents for random schemas (--schemas)
 #
 # Until Lobzique can parse, it reports itself skipped and exits 0.
 
@@ -27,12 +28,13 @@ require "nokogiri"
 require "lobzique"
 require_relative "../test/differential/harness"
 
-options = {corpus: "fixtures", mode: "parse", only: nil, show: 10, oracle_only: false, rounds: 60, seed: 0}
+options = {corpus: "fixtures", mode: "parse", only: nil, show: 10, oracle_only: false, rounds: 60, schemas: 1000, seed: 0}
 OptionParser.new do |opts|
   opts.on("--corpus NAME", Differential::Corpus.names) { options[:corpus] = _1 }
   opts.on("--mode MODE", %w[parse sanitize action_text html4 xml schema]) { options[:mode] = _1 }
   opts.on("--rounds N", Integer, "mutations of each message in the schema mode (default 60)") { options[:rounds] = _1 }
-  opts.on("--seed N", Integer, "of these mutations (default 0)") { options[:seed] = _1 }
+  opts.on("--schemas N", Integer, "random schemas in the schema mode (default 1000)") { options[:schemas] = _1 }
+  opts.on("--seed N", Integer, "of the mutations and the first random schema (default 0)") { options[:seed] = _1 }
   opts.on("--only REGEXP", Regexp) { options[:only] = _1 }
   opts.on("--show N", Integer, "failures to print (default 10)") { options[:show] = _1 }
   opts.on("--oracle-only", "parse with Nokogiri only") { options[:oracle_only] = true }
@@ -66,7 +68,8 @@ when "xml"
   harness_class = Differential::XMLHarness
 when "schema"
   require_relative "../test/differential/schema"
-  cases = Differential::SAMLCorpus.each(rounds: options[:rounds], seed: options[:seed])
+  cases = Differential::SAMLCorpus.each(rounds: options[:rounds], seed: options[:seed]) +
+    Differential::GeneratedSchemas.each(count: options[:schemas], seed: options[:seed])
   harness_class = Differential::SchemaHarness
 else
   cases = Differential::Corpus.each(options[:corpus])
