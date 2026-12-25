@@ -105,6 +105,7 @@ fn shown(text: &str) -> Cow<'_, str> {
 
 /// The `XML_SCHEMAV_*` codes of libxml2
 mod code {
+    pub const INTERNAL: i32 = 1818;
     pub const DATATYPE: i32 = 1824;
     pub const DATATYPE_UNION: i32 = 1826;
     pub const ATTRIBUTE_OF_SIMPLE_TYPE: i32 = 1827;

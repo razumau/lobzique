@@ -284,14 +284,14 @@ fn entity_references_are_checked() {
 }
 
 #[test]
-fn entities_that_were_not_loaded_stay_as_written() {
+fn entities_that_were_not_loaded_stay_references() {
     for input in [
         "<!DOCTYPE a SYSTEM 'x.dtd'><a b='&foo;'>&nbsp;x</a>",
         "<!DOCTYPE a [<!ENTITY % p SYSTEM 'p'>%p;<!ENTITY nbsp 'n'>]><a b='&foo;'>&nbsp;x</a>",
     ] {
         let parsed = parse(input);
         assert!(parsed.is_well_formed(), "{input}");
-        assert!(xml(&parsed.document).ends_with("<a b=\"&amp;foo;\">&amp;nbsp;x</a>"));
+        assert!(xml(&parsed.document).ends_with("<a b=\"\">&nbsp;x</a>"));
         assert!(parsed.errors.iter().all(|e| e.code == Code::UnloadedEntity));
     }
     let standalone = "<?xml version='1.0' standalone='yes'?><!DOCTYPE a SYSTEM 'x'><a>&n;</a>";

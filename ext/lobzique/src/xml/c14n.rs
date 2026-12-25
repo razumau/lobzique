@@ -5,7 +5,7 @@ use super::namespace;
 use super::node::{utf8_string, wrap, Node};
 use crate::support::{c_string, displayed_class};
 use lobzique_core::dom::NodeId;
-use lobzique_core::xml::{self, C14nMode, C14nOptions, C14nSubset, NodeSubset, RelativeNamespace};
+use lobzique_core::xml::{self, C14nError, C14nMode, C14nOptions, C14nSubset, NodeSubset};
 use magnus::{
     prelude::*, scan_args::scan_args, typed_data::Obj, value::Fixnum, Error, RArray, RString, Ruby,
     Value,
@@ -129,16 +129,10 @@ pub fn options(
     })
 }
 
-pub fn result(
-    ruby: &Ruby,
-    canonical: Result<Vec<u8>, RelativeNamespace>,
-) -> Result<RString, Error> {
-    match canonical {
-        Ok(canonical) => Ok(utf8_string(ruby, canonical)),
-        Err(RelativeNamespace(uri)) => {
-            Err(failed(ruby, &format!("relative namespace URI {uri:?}")))
-        }
-    }
+pub fn result(ruby: &Ruby, canonical: Result<Vec<u8>, C14nError>) -> Result<RString, Error> {
+    canonical
+        .map(|canonical| utf8_string(ruby, canonical))
+        .map_err(|error| failed(ruby, &error.to_string()))
 }
 
 fn failed(ruby: &Ruby, reason: &str) -> Error {

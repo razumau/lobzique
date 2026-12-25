@@ -10,6 +10,7 @@ pub enum NodeType {
     Attribute = 2,
     Text = 3,
     CDataSection = 4,
+    EntityReference = 5,
     ProcessingInstruction = 7,
     Comment = 8,
     Document = 9,
@@ -26,6 +27,8 @@ pub enum NodeKind {
     Attribute(Attribute),
     Text(Vec<u8>),
     CData(Vec<u8>),
+    /// By name, to an entity whose declaration was not read or is missing.
+    EntityReference(Vec<u8>),
     Comment(Vec<u8>),
     Doctype(Doctype),
     ProcessingInstruction(ProcessingInstruction),
@@ -42,6 +45,7 @@ impl NodeKind {
             NodeKind::Attribute(_) => NodeType::Attribute,
             NodeKind::Text(_) => NodeType::Text,
             NodeKind::CData(_) => NodeType::CDataSection,
+            NodeKind::EntityReference(_) => NodeType::EntityReference,
             NodeKind::Comment(_) => NodeType::Comment,
             NodeKind::Doctype(_) => NodeType::Dtd,
             NodeKind::ProcessingInstruction(_) => NodeType::ProcessingInstruction,
@@ -60,6 +64,7 @@ impl NodeKind {
             NodeKind::Text(text) | NodeKind::CData(text) | NodeKind::Comment(text) => {
                 text.capacity()
             }
+            NodeKind::EntityReference(name) => name.capacity(),
             NodeKind::Doctype(doctype) => {
                 doctype.name.capacity()
                     + doctype.public_id.as_ref().map_or(0, Vec::capacity)

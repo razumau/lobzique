@@ -142,11 +142,11 @@
     Bytes invalid in the page's declared encoding (above): Nokogiri raises,
     lobzique reads them as U+FFFD.
 - mode: xml
-  match: \Axmlconf/(xmlconf\.xml|(eduni|eduni/(errata-[234]e|misc|namespaces|namespaces/errata-1e)|xmltest)/xmlconf\.xml|eduni/errata-2e/E(18|19|38)\.xml|eduni/errata-3e/E13\.xml|eduni/errata-4e/incl(8bom(bom|boom)?|bom(bom|boom)?_[bl]e)\.xml|ibm/not-wf/P7(7/ibm77n0[12]|8/ibm78n0[12])\.xml|ibm/valid/P(09/ibm09v0[35]|32/ibm32v02|78/ibm78v01)\.xml|sun/not-wf/encoding07\.xml|sun/valid/(ext0[12]|not-sa03|pe00)\.xml|xmltest/(not-wf|valid)/ext-sa/\d+\.xml|xmltest/valid/not-sa/031\.xml)\z
+  match: \Axmlconf/(xmlconf\.xml|(eduni|eduni/(errata-[234]e|misc|namespaces|namespaces/errata-1e)|xmltest)/xmlconf\.xml|eduni/errata-2e/E(18|19|38)\.xml|eduni/errata-3e/E13\.xml|eduni/errata-4e/incl(8bom(bom|boom)?|bom(bom|boom)?_[bl]e)\.xml|ibm/not-wf/P7(7/ibm77n0[12]|8/ibm78n0[12])\.xml|ibm/valid/P(09/ibm09v0[35]|32/ibm32v02|78/ibm78v01)\.xml|sun/not-wf/encoding07\.xml|sun/valid/(ext0[12]|pe00)\.xml|xmltest/(not-wf|valid)/ext-sa/\d+\.xml|xmltest/valid/not-sa/031\.xml)\z
   reason: >-
-    An entity that is external, or declared where neither parser looks, is
-    text as written; libxml2 makes an empty entity reference node
-    (ARCHITECTURE.md, Departures).
+    A reference to an entity that is external, or declared where neither parser
+    looks, stays a node with NOENT too; libxml2 drops it (ARCHITECTURE.md,
+    Departures).
 - mode: xml
   match: \Axmlconf/(ibm/invalid/P(32/ibm32i04|56/ibm56i03)|oasis/p(52|60)pass1|sun/invalid/(attr09|attr10|id04|id05)|sun/valid/(not-sa04|sa02|sa04|sgml01)|xmltest/valid/not-sa/(006|009|010)|xmltest/valid/sa/(044|045|046|080|091|094|096|097))\.xml\z
   reason: >-
@@ -192,7 +192,7 @@
 - mode: xml
   match: \Alibxml2/c14n/test/[^/]+/example-[15]\.xml\z
   reason: >-
-    An external entity is text as written, and a processing instruction without
+    A reference to an external entity stays with NOENT, and a processing instruction without
     data has none however it was spaced (above).
 - mode: xml
   match: \Alibxml2/c14n/test/1-1-without-comments/xmlbase-c14n11spec3-102\.xml\z

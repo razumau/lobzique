@@ -31,6 +31,12 @@ module XMLReaderContract
     ], reader(XML).map { [_1.node_type, _1.name, _1.value, _1.depth] }
   end
 
+  def test_entities_that_are_not_loaded
+    nodes = reader("<!DOCTYPE a SYSTEM 'x'><a b='1&e;2'>3&e;4</a>").map { [_1.node_type, _1.name, _1.value, _1.value?, _1.outer_xml] }
+    assert_equal [1, "a", nil, false, %(<a b="12">3&e;4</a>)], nodes[1]
+    assert_equal [[3, "#text", "3", true, "3"], [5, "e", nil, false, "&e;"], [3, "#text", "4", true, "4"]], nodes[2..4]
+  end
+
   def test_attributes_by_name
     feed = at("feed")
     assert_equal "y", feed.attribute("kind")

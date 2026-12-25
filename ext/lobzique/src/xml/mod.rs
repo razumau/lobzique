@@ -5,6 +5,7 @@ pub mod comment;
 pub mod document;
 pub mod document_fragment;
 pub mod dtd;
+pub mod entity_reference;
 pub mod input;
 pub mod namespace;
 pub mod node;
@@ -39,6 +40,7 @@ pub fn init(ruby: &Ruby) -> Result<(), Error> {
     node::init(ruby)?;
     attr::init(ruby)?;
     dtd::init(ruby)?;
+    entity_reference::init(ruby)?;
     ruby.get_inner(&ELEMENT);
     ruby.get_inner(&CHARACTER_DATA);
     comment::init(ruby)?;

@@ -200,6 +200,9 @@ pub(super) fn check(source: &Source) -> Result<(), SchemaError> {
                 {
                     return fail("It can't have text.".to_owned());
                 }
+                NodeKind::EntityReference(_) => {
+                    return fail("It can't have an entity that is not loaded.".to_owned());
+                }
                 _ => continue,
             }
             let child_name = local_name(document, child).unwrap_or_default();

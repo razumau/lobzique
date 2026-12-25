@@ -3,8 +3,8 @@
 use super::ELEMENT;
 use super::{
     attr::ATTR, c14n, cdata::CDATA, comment::COMMENT, document,
-    document_fragment::DOCUMENT_FRAGMENT, dtd::DTD, namespace, node_set, parse,
-    processing_instruction::PROCESSING_INSTRUCTION, text::TEXT,
+    document_fragment::DOCUMENT_FRAGMENT, dtd::DTD, entity_reference::ENTITY_REFERENCE, namespace,
+    node_set, parse, processing_instruction::PROCESSING_INSTRUCTION, text::TEXT,
 };
 use crate::html5ever;
 use crate::support::{c_string, call_initialize, obj_class, warn_deprecated, yield_to_block};
@@ -892,6 +892,7 @@ fn class_for(ruby: &Ruby, node_type: NodeType) -> RClass {
         NodeType::Element => ruby.get_inner(&ELEMENT),
         NodeType::Text => ruby.get_inner(&TEXT),
         NodeType::CDataSection => ruby.get_inner(&CDATA),
+        NodeType::EntityReference => ruby.get_inner(&ENTITY_REFERENCE),
         NodeType::Comment => ruby.get_inner(&COMMENT),
         NodeType::DocumentFragment => ruby.get_inner(&DOCUMENT_FRAGMENT),
         NodeType::Dtd => ruby.get_inner(&DTD),

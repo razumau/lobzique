@@ -236,6 +236,50 @@ module XMLParseContract
     end
   end
 
+  XHTML = %(<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">)
+
+  def test_entities_that_are_not_loaded_are_references
+    doc = root.XML(%(#{XHTML}<html><p t="a&nbsp;b">a&nbsp;b</p><p>&nbsp;<b/></p></html>), &:strict)
+    first, second = doc.root.element_children.to_a
+    assert_equal %(<p t="ab">a&nbsp;b</p>), first.to_xml
+    assert_equal %(<p t="ab">a&nbsp;b</p>), first.to_xhtml
+    assert_equal %(<p t="ab">a&nbsp;b</p>), first.to_html.chomp
+    assert_equal "<p>&nbsp;<b/></p>", second.to_xml
+    assert_equal ["ab", "ab"], [first["t"], first.text]
+    assert_equal [27, true], doc.errors.fetch(0).then { [_1.code, _1.warning?] }
+
+    reference = first.children[1]
+    assert_instance_of root::XML::EntityReference, reference
+    assert_equal ["nbsp", 5, "", "?"], [reference.name, reference.type, reference.content, reference.path]
+    assert_empty reference.children
+    assert_equal %w[a b], first.xpath("node()").map(&:text)
+    assert_equal doc.to_xml, doc.dup.to_xml
+    assert_raises(RuntimeError) { doc.canonicalize }
+  end
+
+  def test_undeclared_entities_are_references
+    doc = root.XML("<a>&nbsp;&copy; b</a>")
+    assert_equal "<a>&nbsp;&copy; b</a>", doc.root.to_xml
+    assert_equal [26, 26], doc.errors.map(&:code)
+  end
+
+  def test_new_entity_references
+    doc = root.XML("<a>x</a>")
+    ["copy", "&copy;", "#169"].each { doc.root << root::XML::EntityReference.new(doc, _1) }
+    doc.root << "y"
+    assert_equal "<a>x&copy;&copy;&#169;y</a>", doc.root.to_xml
+    doc.root.children[1].name = "reg"
+    other = root.XML("<b/>")
+    other.root << doc.root.children[1]
+    assert_equal ["<b>&reg;</b>", 4], [other.root.to_xml, doc.root.children.size]
+    assert_raises(TypeError) { root::XML::EntityReference.new("a", "b") }
+  end
+
+  def test_noblanks_keeps_space_next_to_entities
+    doc = root.XML("#{XHTML}<html> <p> &nbsp; </p></html>", &:noblanks)
+    assert_equal "<p> &nbsp; </p>", doc.root.child.to_xml
+  end
+
   def test_fragments
     fragment = root::XML.fragment("<a/>text<!-- c --><b>1</b>")
     assert_instance_of root::XML::DocumentFragment, fragment
@@ -300,6 +344,7 @@ class TestXMLParseLobzique < Minitest::Test
   def test_recovery_loses_less
     {
       "<a>1 ]]> 2</a>" => "<a>1 ]]&gt; 2</a>",
+      "<a>&nbsp;&amp;</a>" => "<a>&nbsp;&amp;</a>",
       "<a b='1&#0;2'/>" => %(<a b="12"/>),
       "<a b='1\x012'/>" => %(<a b="12"/>),
       "<a><![CDATA[1\x012]]><!--1\x012--></a>" => "<a><![CDATA[12]]><!--12--></a>",
@@ -324,10 +369,9 @@ class TestXMLParseLobzique < Minitest::Test
     assert_equal %(<!DOCTYPE a [<!ENTITY e "x">]>), doc.internal_subset.to_xml
   end
 
-  def test_entities_that_are_not_loaded_are_text
-    doc = Lobzique.XML(%(<!DOCTYPE a SYSTEM "x"><a>&nbsp;</a>), &:strict)
-    assert_equal "&nbsp;", doc.root.text
-    assert_predicate doc.errors.fetch(0), :warning?
+  def test_entities_that_are_not_loaded_stay_with_noent
+    doc = Lobzique.XML(%(<!DOCTYPE a SYSTEM "x"><a>&nbsp;</a>), &:noent)
+    assert_equal "<a>&nbsp;</a>", doc.root.to_xml
   end
 
   def test_declared_defaults_apply_to_prefixed_attributes

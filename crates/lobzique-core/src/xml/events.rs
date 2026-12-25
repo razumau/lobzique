@@ -51,9 +51,10 @@ impl Events {
             };
             let open = self.open.last_mut().expect("the document stays open");
             if let Some(text) = self.held_space.take() {
-                // The whole content of an element, or next to a CDATA section
+                // The whole content of an element, or next to a CDATA section or
+                // an entity
                 let is_only_child = event == Event::EndElement && !open.has_children;
-                if is_only_child || matches!(event, Event::CData(_)) {
+                if is_only_child || matches!(event, Event::CData(_) | Event::Reference { .. }) {
                     open.has_children = true;
                     self.next = Some(event);
                     return Some(Event::Text {

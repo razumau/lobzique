@@ -29,7 +29,7 @@ mod tokenizer;
 mod uri;
 
 pub use c14n::{
-    canonicalize, namespace_axis, C14nMode, C14nOptions, C14nSubset, NodeSubset, RelativeNamespace,
+    canonicalize, namespace_axis, C14nError, C14nMode, C14nOptions, C14nSubset, NodeSubset,
 };
 pub use error::{Code, Level, ParseError};
 pub use input::{detect_encoding, named_encoding, Decoder, Detector, Encoding, Input};

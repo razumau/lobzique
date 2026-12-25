@@ -41,8 +41,8 @@ module Nokogiri
       stub_methods(relax_ng, XML, :RelaxNG)
       stub_constants(relax_ng, XML, :RelaxNG)
 
-      stub_constants("no nodes for entity references and DTD declarations", XML,
-        :EntityReference, :AttributeDecl, :ElementDecl, :EntityDecl, :ElementContent, :Notation)
+      stub_constants("no nodes for DTD declarations", XML,
+        :AttributeDecl, :ElementDecl, :EntityDecl, :ElementContent, :Notation)
 
       stub_constants("no SAX parser for HTML", HTML4, :SAX)
 

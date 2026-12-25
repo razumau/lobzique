@@ -41,6 +41,11 @@ module SchemaTests
   end
 
   # What is validated is the tree, however it was made.
+  def test_an_entity_that_is_not_loaded_is_not_valid
+    doc = root::XML('<!DOCTYPE r SYSTEM "x"><r n="1"><a>1&e;</a></r>')
+    assert_includes schema.validate(doc).map(&:code), 1818
+  end
+
   def test_an_edited_document
     doc = root::XML('<r n="1"><a>1</a></r>')
     doc.at("a").content = "x"

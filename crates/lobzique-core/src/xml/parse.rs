@@ -235,7 +235,10 @@ impl Builder {
                     .create_processing_instruction(target.into_bytes(), data.into_bytes());
                 self.append(instruction);
             }
-            Event::Reference { .. } => unreachable!("only for SAX"),
+            Event::Reference { name, .. } => {
+                let reference = self.document.create_entity_reference(name.into_bytes());
+                self.append(reference);
+            }
         }
     }
 }

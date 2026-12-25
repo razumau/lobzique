@@ -125,6 +125,15 @@ impl<'a> Walk<'a> {
                 NodeKind::Text(text) | NodeKind::CData(text) if !text.is_empty() => {
                     self.text(frame, text);
                 }
+                // Its text is unknown, so nothing says that it is valid.
+                NodeKind::EntityReference(name) => {
+                    let name = String::from_utf8_lossy(name);
+                    self.violations.push(Violation {
+                        node: Some(frame.node),
+                        code: code::INTERNAL,
+                        message: format!("The entity '{}' is not loaded.", shown(&name)),
+                    });
+                }
                 _ => {}
             }
         }

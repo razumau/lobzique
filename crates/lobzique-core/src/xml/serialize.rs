@@ -204,9 +204,11 @@ impl<'a> Saver<'a> {
                         }
                         if self.format
                             && document.children(current).any(|child| {
-                                matches!(document.node_kind(child), NodeKind::Text(_))
-                                    || (!xhtml
-                                        && matches!(document.node_kind(child), NodeKind::CData(_)))
+                                matches!(
+                                    document.node_kind(child),
+                                    NodeKind::Text(_) | NodeKind::EntityReference(_)
+                                ) || (!xhtml
+                                    && matches!(document.node_kind(child), NodeKind::CData(_)))
                             })
                         {
                             self.format = false;
@@ -223,6 +225,7 @@ impl<'a> Saver<'a> {
                     }
                 }
                 NodeKind::Text(text) => self.text(c_string(text)),
+                NodeKind::EntityReference(name) => self.entity_reference(name),
                 NodeKind::ProcessingInstruction(pi) => {
                     if !xhtml && current != root && self.format {
                         self.indent(self.level);
@@ -280,6 +283,12 @@ impl<'a> Saver<'a> {
                 }
             }
         }
+    }
+
+    pub(super) fn entity_reference(&mut self, name: &[u8]) {
+        self.out.push(b'&');
+        self.out.extend_from_slice(c_string(name));
+        self.out.push(b';');
     }
 
     fn document_content(&mut self) {

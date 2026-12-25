@@ -111,6 +111,7 @@ fuzz_target!(|data: &[u8]| {
                     internal_subset: None,
                 })
             }
+            17 if flags & 0x10 != 0 => _ = doc.create_entity_reference(bytes(x, y).to_vec()),
             17 => _ = doc.create_cdata(bytes(x, y).to_vec()),
             18 => {
                 // Enough comparisons to number the nodes. Each is checked

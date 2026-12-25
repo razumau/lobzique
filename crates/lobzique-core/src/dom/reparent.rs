@@ -302,7 +302,7 @@ fn may_contain(parent: NodeType, child: NodeType) -> bool {
     use NodeType::*;
     let content = matches!(
         child,
-        Element | ProcessingInstruction | Comment | Text | CDataSection
+        Element | ProcessingInstruction | Comment | Text | CDataSection | EntityReference
     );
     match parent {
         Document | HtmlDocument | DocumentFragment | Element => content,

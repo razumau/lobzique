@@ -66,8 +66,8 @@ pub enum Event {
         target: String,
         data: String,
     },
-    /// A reference to a general entity. Only for SAX, and after the events of its
-    /// replacement text.
+    /// A reference to a general entity that is not loaded. For SAX also to one
+    /// that is, after the events of its replacement text.
     Reference {
         name: String,
         /// `None` for one that is not loaded.
@@ -149,8 +149,7 @@ impl Tokenizer {
     }
 
     /// Reads a document as [`Tokenizer::in_pieces`]. References to entities are
-    /// events, and the ones that are not loaded are not in the text. Long text
-    /// can be split.
+    /// events. Long text can be split.
     pub fn for_sax() -> Tokenizer {
         let mut tokenizer = Tokenizer::in_pieces(false);
         tokenizer.is_for_sax = true;
@@ -910,8 +909,8 @@ impl Tokenizer {
             .note(Level::Error, Failure::new(code, position, message));
     }
 
-    /// `Reference` in content. An entity becomes the source to read from. For
-    /// SAX, the text before it is an event first.
+    /// `Reference` in content. An entity becomes the source to read from. If the
+    /// reference is an event, the text before it is one first.
     fn reference(&mut self, cursor: &mut Cursor<'_>) -> Read<Option<Event>> {
         let start = cursor.position;
         if cursor.take("&#") {
@@ -937,7 +936,10 @@ impl Tokenizer {
             }
         };
         let predefined = predefined_entity(name);
-        if self.is_for_sax && predefined.is_none() && !self.text.is_empty() {
+        let entity = self.dtd.entity(name);
+        let is_event = predefined.is_none()
+            && (self.is_for_sax || !matches!(entity, Some(Entity::Internal(_))));
+        if is_event && !self.text.is_empty() {
             return Ok(Some(self.take_text()));
         }
         self.has_references = true;
@@ -949,7 +951,6 @@ impl Tokenizer {
             self.text.push(character);
             return Ok(None);
         }
-        let entity = self.dtd.entity(name);
         match entity {
             Some(Entity::Internal(text)) => {
                 let active = self.sources[1..]
@@ -973,14 +974,10 @@ impl Tokenizer {
             None => self.dtd.undeclared(name, start)?,
         }
         self.collect_notes();
-        if self.is_for_sax {
-            return Ok(Some(Event::Reference {
-                name: name.to_owned(),
-                content: None,
-            }));
-        }
-        self.text.push_str(&cursor.text[start..cursor.position]);
-        Ok(None)
+        Ok(Some(Event::Reference {
+            name: name.to_owned(),
+            content: None,
+        }))
     }
 
     fn take_text(&mut self) -> Event {

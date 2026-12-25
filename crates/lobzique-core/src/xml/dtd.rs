@@ -432,7 +432,6 @@ impl Dtd {
         value: &mut String,
         active: &mut Vec<Arc<str>>,
     ) -> Read<()> {
-        let start = cursor.position;
         if cursor.take("&#") {
             value.push(cursor.character_reference()?);
             return Ok(());
@@ -457,11 +456,8 @@ impl Dtd {
                 Code::ExternalEntityInAttribute,
                 format!("Attribute values can't refer to the external entity '{name}'"),
             ),
-            None => {
-                self.undeclared(name, position)?;
-                value.push_str(&cursor.text[start..cursor.position]);
-                Ok(())
-            }
+            // The value is text, so as in libxml2 the reference is dropped.
+            None => self.undeclared(name, position),
         }
     }
 

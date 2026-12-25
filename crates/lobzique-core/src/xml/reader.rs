@@ -22,6 +22,7 @@ pub enum ReaderNodeType {
     Element = 1,
     Text = 3,
     CData = 4,
+    EntityReference = 5,
     ProcessingInstruction = 7,
     Comment = 8,
     DocumentType = 10,
@@ -230,10 +231,10 @@ impl Reader {
                 Event::Comment(_) => ReaderNodeType::Comment,
                 Event::ProcessingInstruction { .. } => ReaderNodeType::ProcessingInstruction,
                 Event::Doctype { .. } => ReaderNodeType::DocumentType,
-                Event::Declaration { .. }
-                | Event::StartElement { .. }
-                | Event::EndElement
-                | Event::Reference { .. } => unreachable!("not leaves"),
+                Event::Reference { .. } => ReaderNodeType::EntityReference,
+                Event::Declaration { .. } | Event::StartElement { .. } | Event::EndElement => {
+                    unreachable!("not leaves")
+                }
             },
         }
     }
@@ -306,11 +307,10 @@ impl Reader {
                 Event::CData(_) => "#cdata-section",
                 Event::Comment(_) => "#comment",
                 Event::ProcessingInstruction { target, .. } => target,
-                Event::Doctype { name, .. } => name,
-                Event::Declaration { .. }
-                | Event::StartElement { .. }
-                | Event::EndElement
-                | Event::Reference { .. } => unreachable!("not leaves"),
+                Event::Doctype { name, .. } | Event::Reference { name, .. } => name,
+                Event::Declaration { .. } | Event::StartElement { .. } | Event::EndElement => {
+                    unreachable!("not leaves")
+                }
             }),
             _ => Some(&self.element()?.name.local),
         }
@@ -327,7 +327,8 @@ impl Reader {
 
     /// Whether nodes of this type have values.
     pub fn has_value(&self) -> bool {
-        matches!(&self.current, Current::Leaf(event) if !matches!(event, Event::Doctype { .. }))
+        matches!(&self.current, Current::Leaf(event)
+            if !matches!(event, Event::Doctype { .. } | Event::Reference { .. }))
     }
 
     pub fn value(&self) -> Option<&str> {

@@ -135,7 +135,9 @@ none:
 - **Entities.** Character references and the five predefined entities are
   expanded, as in libxml2. Entities declared in the internal subset are
   expanded too, as the Infoset has it, with a limit on expansion. libxml2
-  without `NOENT` keeps them as `EntityReference` nodes. External
+  without `NOENT` keeps them as `EntityReference` nodes. Here only what can't
+  be expanded is one, such as `&nbsp;` with the doctype of XHTML, so that it is
+  written back as it was. External
   entities and DTDs are never loaded, which Nokogiri's defaults (`NONET`,
   no `DTDLOAD`) already do.
 - **`NOBLANKS`.** Whitespace-only text between elements is dropped, except

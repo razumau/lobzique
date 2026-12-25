@@ -87,6 +87,10 @@ pub fn serialize(
                 write_all(&mut out, &[b"<![CDATA[", c_string(text), b"]]>"]);
                 false
             }
+            NodeKind::EntityReference(name) => {
+                write_all(&mut out, &[b"&", c_string(name), b";"]);
+                false
+            }
             NodeKind::Comment(text) => {
                 write_all(&mut out, &[b"<!--", c_string(text), b"-->"]);
                 false

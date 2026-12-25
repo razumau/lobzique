@@ -241,6 +241,7 @@ impl HtmlWriter<'_> {
                 }
             }
             NodeKind::CData(text) => self.put(c_string(text)),
+            NodeKind::EntityReference(name) => self.saver.entity_reference(name),
             NodeKind::Comment(text) => {
                 self.put(b"<!--");
                 self.put(c_string(text));
@@ -389,7 +390,10 @@ impl HtmlWriter<'_> {
     }
 
     fn is_text(&self, id: NodeId) -> bool {
-        matches!(self.document.node_kind(id), NodeKind::Text(_))
+        matches!(
+            self.document.node_kind(id),
+            NodeKind::Text(_) | NodeKind::EntityReference(_)
+        )
     }
 
     fn has_many_children(&self, id: NodeId) -> bool {

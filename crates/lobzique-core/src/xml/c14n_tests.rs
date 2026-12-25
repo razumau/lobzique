@@ -1,6 +1,6 @@
 use super::{
-    canonicalize, namespace_axis, parse_document, C14nMode, C14nOptions, C14nSubset, Input,
-    NodeSubset, ParseOptions, RelativeNamespace,
+    canonicalize, namespace_axis, parse_document, C14nError, C14nMode, C14nOptions, C14nSubset,
+    Input, NodeSubset, ParseOptions,
 };
 use crate::dom::{Document, NodeId, NodeKind};
 use C14nMode::{Exclusive1_0, Inclusive1_0, Inclusive1_1};
@@ -199,7 +199,7 @@ fn a_relative_namespace_anywhere_is_an_error() {
     let b = C14nSubset::Tree(find(&document, "b"));
     assert_eq!(
         canonicalize(&document, b, &options(Exclusive1_0, &[])),
-        Err(RelativeNamespace("../x".into()))
+        Err(C14nError::RelativeNamespace("../x".into()))
     );
 }
 

@@ -170,14 +170,15 @@ impl Document {
             NodeKind::Text(_) => Some(b"text"),
             NodeKind::Comment(_) => Some(b"comment"),
             NodeKind::Doctype(doctype) => Some(&doctype.name),
+            NodeKind::EntityReference(name) => Some(name),
             NodeKind::ProcessingInstruction(pi) => Some(&pi.target),
             NodeKind::Document | NodeKind::DocumentFragment | NodeKind::CData(_) => None,
         }
     }
 
     /// libxml2's `xmlNodeSetName`: renames an element or attribute and keeps
-    /// its namespace, or renames a doctype or processing instruction. Other
-    /// nodes keep their fixed names.
+    /// its namespace, or renames a doctype, processing instruction or entity
+    /// reference. Other nodes keep their fixed names.
     pub fn set_name(&mut self, id: NodeId, name: &str) {
         match &mut self.node_mut(id).kind {
             NodeKind::Element(Element {
@@ -187,6 +188,7 @@ impl Document {
                 name: qual_name, ..
             }) => qual_name.local = LocalName::from(name),
             NodeKind::Doctype(doctype) => doctype.name = name.into(),
+            NodeKind::EntityReference(entity) => *entity = name.into(),
             NodeKind::ProcessingInstruction(pi) => pi.target = name.into(),
             _ => {}
         }
@@ -265,6 +267,10 @@ impl Document {
 
     pub fn create_cdata(&mut self, text: Vec<u8>) -> NodeId {
         self.create(NodeKind::CData(text))
+    }
+
+    pub fn create_entity_reference(&mut self, name: Vec<u8>) -> NodeId {
+        self.create(NodeKind::EntityReference(name))
     }
 
     pub fn create_comment(&mut self, text: Vec<u8>) -> NodeId {

@@ -4,6 +4,7 @@
 use super::uri;
 use crate::dom::{c_string, Document, NamespaceRef, NodeId, NodeKind};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::fmt;
 
 const XML_NAMESPACE: &str = "http://www.w3.org/XML/1998/namespace";
 const DEFAULT: &str = "";
@@ -56,10 +57,25 @@ impl NodeSubset {
     }
 }
 
-/// "Implementations of XML canonicalization MUST report an operation failure
-/// on documents containing relative namespace URIs."
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct RelativeNamespace(pub String);
+pub enum C14nError {
+    /// "Implementations of XML canonicalization MUST report an operation failure
+    /// on documents containing relative namespace URIs."
+    RelativeNamespace(String),
+    /// Canonical XML has the text of entities, and that of this one isn't there.
+    EntityReference(String),
+}
+
+impl fmt::Display for C14nError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            C14nError::RelativeNamespace(uri) => write!(f, "relative namespace URI {uri:?}"),
+            C14nError::EntityReference(name) => write!(f, "entity {name:?} is not loaded"),
+        }
+    }
+}
+
+impl std::error::Error for C14nError {}
 
 /// The namespace nodes of an element in the data model of XPath, without
 /// the one for `xml`, which is never written.
@@ -76,7 +92,7 @@ pub fn canonicalize(
     document: &Document,
     subset: C14nSubset<'_>,
     options: &C14nOptions,
-) -> Result<Vec<u8>, RelativeNamespace> {
+) -> Result<Vec<u8>, C14nError> {
     check_namespaces(document)?;
     let mut writer = Writer {
         document,
@@ -95,6 +111,7 @@ pub fn canonicalize(
         rendered: Bindings::default(),
         after_document_element: false,
         out: Vec::new(),
+        unloaded_entity: None,
     };
     match subset {
         C14nSubset::Document | C14nSubset::Nodes(_) => writer.document(),
@@ -105,15 +122,18 @@ pub fn canonicalize(
             }
         }
     }
-    Ok(writer.out)
+    match writer.unloaded_entity {
+        Some(name) => Err(C14nError::EntityReference(name)),
+        None => Ok(writer.out),
+    }
 }
 
 /// The whole document is checked, whatever the subset.
-fn check_namespaces(document: &Document) -> Result<(), RelativeNamespace> {
+fn check_namespaces(document: &Document) -> Result<(), C14nError> {
     for id in document.descendants(NodeId::DOCUMENT) {
         for definition in document.namespace_definitions(id) {
             if !definition.href.is_empty() && !has_scheme(&definition.href) {
-                return Err(RelativeNamespace(definition.href.to_string()));
+                return Err(C14nError::RelativeNamespace(definition.href.to_string()));
             }
         }
     }
@@ -190,6 +210,7 @@ struct Writer<'a> {
     rendered: Bindings<'a>,
     after_document_element: bool,
     out: Vec<u8>,
+    unloaded_entity: Option<String>,
 }
 
 impl<'a> Writer<'a> {
@@ -287,7 +308,12 @@ impl<'a> Writer<'a> {
                         });
                     }
                 }
+                NodeKind::EntityReference(name) if self.is_visible(current) => {
+                    let name = String::from_utf8_lossy(name).into_owned();
+                    self.unloaded_entity.get_or_insert(name);
+                }
                 NodeKind::Doctype(_)
+                | NodeKind::EntityReference(_)
                 | NodeKind::Attribute(_)
                 | NodeKind::Document
                 | NodeKind::DocumentFragment => {}
