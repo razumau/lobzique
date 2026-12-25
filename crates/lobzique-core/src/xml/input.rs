@@ -140,8 +140,15 @@ impl Input {
 
     /// Nothing is read of a document in an unsupported encoding.
     pub fn unsupported(encoding: &str) -> Input {
-        let message = format!("Unsupported encoding: {encoding}");
-        Input::new(String::new(), Some((Code::UnsupportedEncoding, message)))
+        Input::new(String::new(), Some(unsupported_encoding(encoding)))
+    }
+
+    /// Reads a document in an unsupported encoding as UTF-8, to recover what is
+    /// ASCII at least.
+    pub fn recovered_unsupported(encoding: &str, bytes: Vec<u8>) -> Input {
+        let mut input = Decoder::utf8().recovering().decode(bytes, true);
+        input.repairs.insert(0, (0, unsupported_encoding(encoding)));
+        input
     }
 
     pub fn contradicted(encoding: &str) -> Input {
@@ -296,6 +303,11 @@ impl Decoder {
         }
         Input::new(text, error)
     }
+}
+
+fn unsupported_encoding(name: &str) -> InputError {
+    let message = format!("Unsupported encoding: {name}");
+    (Code::UnsupportedEncoding, message)
 }
 
 fn invalid_bytes() -> InputError {

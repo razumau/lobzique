@@ -145,7 +145,8 @@ none:
   (`areBlanks`) that gives the same result on data-oriented XML.
 - **Encodings.** UTF-8 and UTF-16, which the spec requires, detected from
   the byte order mark or the XML declaration (Appendix F). Others are
-  transcoded in Ruby before the core sees them, as the HTML4 names do.
+  transcoded in Ruby before the core sees them, as the HTML4 names do. One that
+  Ruby doesn't know is an error (recovery, below).
 - **Messages, line and column numbers, error codes** are lobzique's.
   `XML::SyntaxError` and its attributes keep Nokogiri's names.
 - **Parse options.** Each option's constant exists. `RECOVER`, `STRICT`,
@@ -165,6 +166,8 @@ it. Now the tree builder goes on after the errors that real documents have:
   same one twice;
 - characters that aren't allowed, and invalid UTF-8;
 - an XML declaration that is malformed or not at the start;
+- a declared encoding that nothing reads: the input is read as UTF-8, and
+  `document.encoding` is `nil`;
 - `]]>` in text and `--` in a comment.
 
 The tree is libxml2's, however odd: an end tag ends the innermost element whatever its

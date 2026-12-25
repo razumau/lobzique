@@ -66,14 +66,18 @@ pub fn parse_bytes(
     errors: RArray,
 ) -> Result<(Parsed, bool), Error> {
     let options = parse_options(options);
-    let (input, is_labelled) = decode_input(ruby, bytes, label, options.recover, url, errors)?;
-    let mut parser = DocumentParser::new(input, options);
+    let decoded = decode_input(ruby, bytes, label, options.recover, url, errors)?;
+    let mut parser = DocumentParser::new(decoded.input, options);
     while parser.step() {
         check_interrupts()?;
     }
-    let parsed = parser.finish();
+    let mut parsed = parser.finish();
+    if decoded.is_unsupported {
+        // Output in it is impossible too.
+        parsed.document.set_encoding(None);
+    }
     append_errors(ruby, errors, &parsed.errors, url)?;
-    Ok((parsed, is_labelled))
+    Ok((parsed, decoded.is_labelled))
 }
 
 /// The parse of `Node#in_context` in an XML document. The top-level nodes come

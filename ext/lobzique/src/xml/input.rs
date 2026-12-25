@@ -15,6 +15,8 @@ enum Opened {
     /// `Document.decoder`
     Ruby(Proc),
     /// Nothing does.
+    Unsupported(String),
+    /// The input is not in it.
     Failed(Input),
 }
 
@@ -60,7 +62,7 @@ fn open_first(
         Encoding::Other(name) => name.clone(),
         _ => String::new(),
     };
-    let opened = open(ruby, detected)?.unwrap_or_else(|| Opened::Failed(Input::unsupported(&name)));
+    let opened = open(ruby, detected)?.unwrap_or(Opened::Unsupported(name));
     Ok((opened, false))
 }
 
@@ -101,7 +103,15 @@ fn decoded(lines: &mut Decoder, (text, is_valid): (Vec<u8>, bool), is_last: bool
     }
 }
 
-/// The whole input, and whether it was in the encoding that the caller names.
+pub struct Decoded {
+    pub input: Input,
+    /// It was in the encoding that the caller names.
+    pub is_labelled: bool,
+    /// It was not read in the encoding that it declares, which nothing reads.
+    pub is_unsupported: bool,
+}
+
+/// The whole input.
 pub fn decode_input(
     ruby: &Ruby,
     bytes: &[u8],
@@ -109,22 +119,29 @@ pub fn decode_input(
     recover: bool,
     url: Value,
     errors: RArray,
-) -> Result<(Input, bool), Error> {
+) -> Result<Decoded, Error> {
     let recovering = |decoder: Decoder| match recover {
         true => decoder.recovering(),
         false => decoder,
     };
     let detected = detect_encoding(bytes);
     let (opened, is_labelled) = open_first(ruby, label, detected, bytes, url, errors)?;
+    let is_unsupported = matches!(opened, Opened::Unsupported(_));
     let input = match opened {
         Opened::Core(decoder) => recovering(decoder).decode(bytes.to_vec(), true),
         Opened::Ruby(decoder) => {
             let text = call(ruby, decoder, bytes, true)?;
             decoded(&mut recovering(Decoder::utf8()), text, true)
         }
+        Opened::Unsupported(name) if recover => Input::recovered_unsupported(&name, bytes.to_vec()),
+        Opened::Unsupported(name) => Input::unsupported(&name),
         Opened::Failed(input) => input,
     };
-    Ok((input, is_labelled))
+    Ok(Decoded {
+        input,
+        is_labelled,
+        is_unsupported,
+    })
 }
 
 enum State {
@@ -187,6 +204,7 @@ impl PieceDecoder {
                         self.uses_ruby.set(true);
                         Decoder::utf8()
                     }
+                    Opened::Unsupported(name) => return Ok(Some(Input::unsupported(&name))),
                     Opened::Failed(input) => return Ok(Some(input)),
                 };
                 *self.state.borrow_mut() = State::Decoding(decoder);

@@ -198,7 +198,13 @@ module XMLParseContract
     doc = root.XML("<a/>", nil, "nope")
     assert_equal "a", doc.root.name
     assert_equal ["Unsupported encoding: nope", 32, true], doc.errors[0].then { [_1.to_s[/Unsup.*/], _1.code, _1.warning?] }
-    assert_predicate root.XML(%(<?xml version="1.0" encoding="nope"?><a/>)).errors[0], :fatal?
+    ["é", "\xE9".b].zip(["é", "\uFFFD"]).each do |input, text|
+      doc = root.XML(%(<?xml version="1.0" encoding="nope"?><a>).b + input.b + "<b/></a>")
+      assert_equal [text, nil], [doc.text, doc.encoding]
+      assert_equal %(<?xml version="1.0"?>\n<a>#{text}<b/></a>\n), doc.to_xml(encoding: "UTF-8").sub(' encoding="UTF-8"', "")
+      assert_equal [32, true], doc.errors[0].then { [_1.code, _1.fatal?] }
+    end
+    assert_raises(root::XML::SyntaxError) { root.XML(%(<?xml version="1.0" encoding="nope"?><a/>), &:strict) }
     assert_nil root.XML(%(<?xml version="1.0" encoding="UTF-16"?><a/>)).root
   end
 
