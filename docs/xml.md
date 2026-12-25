@@ -96,7 +96,7 @@ Nokogiri's suite (`test/fixtures/nokogiri/xml/test_schema.rb`) runs on the facad
 except two tests, listed there. Run by hand on the facade, the suites of
 ruby-saml 1.18.1 and samlr 2.7.2 give the same results as on Nokogiri, with
 validation. So does caxlsx's, which validates what it writes with the OOXML
-schemas, but for a test that calls `collect_namespaces`. What building it showed:
+schemas. What building it showed:
 
 - **`xsi:type` can't stand in for a declaration.** A root, or a child under a strict
   wildcard, that nothing declares isn't valid with the name of a known type,

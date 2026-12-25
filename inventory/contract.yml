@@ -563,8 +563,8 @@ entries:
       - lib/view_component/test_helpers.rb:119
 - api: Nokogiri::XML
   kind: module
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: XML gems parse and build with it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -719,7 +719,7 @@ entries:
 - api: Nokogiri.Slop
   kind: singleton
   scope: out:xml
-  note: only XML-domain gems use it
+  note: the Slop decorator
   usage: runtime
   domains:
   - xml
@@ -1000,7 +1000,7 @@ entries:
 - api: Nokogiri.parse
   kind: singleton
   scope: out:xml
-  note: only XML-domain gems use it
+  note: the facade defines it
   usage: runtime
   domains:
   - xml
@@ -2101,8 +2101,8 @@ entries:
       - lib/tilt/nokogiri.rb:31
 - api: Nokogiri::XML::Comment
   kind: class
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: XML gems parse and build with it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -2135,8 +2135,8 @@ entries:
       - lib/twilio-ruby/twiml/twiml.rb:19
 - api: Nokogiri::XML::DTD
   kind: class
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: XML gems parse and build with it (docs/xml.md)
   usage: test
   domains:
   - xml
@@ -2359,8 +2359,8 @@ entries:
       - lib/loofah/concerns.rb:42
 - api: Nokogiri::XML::Element
   kind: class
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: XML gems parse and build with it (docs/xml.md)
   usage: test
   domains:
   - xml
@@ -2634,8 +2634,8 @@ entries:
       - lib/rspec-html-matchers/have_tag.rb:94
 - api: Nokogiri::XML::ParseOptions
   kind: class
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: XML gems parse and build with it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -2683,8 +2683,8 @@ entries:
       - lib/creek/sheet.rb:106
 - api: Nokogiri::XML::SyntaxError
   kind: class
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: XML gems parse and build with it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -2934,8 +2934,8 @@ entries:
       - lib/onelogin/ruby-saml/saml_message.rb:28
 - api: Nokogiri::XML.fragment
   kind: singleton
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: XML gems parse and build with it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -2958,8 +2958,8 @@ entries:
       - lib/active_merchant/billing/gateways/hdfc.rb:112
 - api: Nokogiri::XML.parse
   kind: singleton
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: XML gems parse and build with it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -3385,8 +3385,8 @@ entries:
       - lib/slather/coverage_service/html_output.rb:164
 - api: Nokogiri::XML::Comment.new
   kind: singleton
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: XML gems parse and build with it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -3409,8 +3409,8 @@ entries:
       - lib/twilio-ruby/twiml/twiml.rb:19
 - api: Nokogiri::XML::Document#collect_namespaces
   kind: instance
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: XML gems call it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -3728,8 +3728,8 @@ entries:
       - lib/rubyXL/objects/ooxml_object.rb:283
 - api: Nokogiri::XML::Document#errors
   kind: instance
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: XML gems call it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -3833,8 +3833,8 @@ entries:
       - lib/loofah/concerns.rb:127
 - api: Nokogiri::XML::Document#remove_namespaces!
   kind: instance
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: XML gems call it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -4084,8 +4084,8 @@ entries:
       - lib/slather/coverage_service/sonarqube_xml_output.rb:33
 - api: Nokogiri::XML::Document#root=
   kind: instance
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: XML gems call it (docs/xml.md)
   usage: test
   domains:
   - xml
@@ -4105,7 +4105,7 @@ entries:
 - api: Nokogiri::XML::Document#slop!
   kind: instance
   scope: out:xml
-  note: only XML-domain gems use it
+  note: the Slop decorator
   usage: runtime
   domains:
   - xml
@@ -4124,8 +4124,8 @@ entries:
       - lib/azure/storage/common/service/serialization.rb:318
 - api: Nokogiri::XML::Document#url
   kind: instance
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: XML gems call it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -4160,7 +4160,7 @@ entries:
 - api: Nokogiri::XML::Document#validate
   kind: instance
   scope: out:xml
-  note: only XML-domain gems use it
+  note: DTD validation (docs/xml.md, out of scope)
   usage: runtime
   domains:
   - xml
@@ -4209,8 +4209,8 @@ entries:
       - lib/saml_idp.rb:75
 - api: Nokogiri::XML::Document#version
   kind: instance
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: XML gems call it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -4537,8 +4537,8 @@ entries:
       - lib/action_text/markdown_conversion.rb:484
 - api: Nokogiri::XML::DocumentFragment#parse_options
   kind: instance
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: XML gems call it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -4753,6 +4753,7 @@ entries:
 - api: Nokogiri::XML::Node::SaveOptions
   kind: class
   scope: in
+  note: XML gems parse and build with it (docs/xml.md)
   usage: runtime
   domains:
   - html
@@ -6929,8 +6930,8 @@ entries:
       - lib/wasabi/document.rb:160
 - api: Nokogiri::XML::Node#document?
   kind: instance
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: XML gems call it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -7840,8 +7841,8 @@ entries:
       - lib/rails/html/scrubbers.rb:179
 - api: Nokogiri::XML::Node#name=
   kind: instance
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: XML gems call it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -8257,8 +8258,8 @@ entries:
       - lib/sax-machine/handlers/sax_oga_handler.rb:23
 - api: Nokogiri::XML::Node#node_type
   kind: instance
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: XML gems call it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -9197,8 +9198,8 @@ entries:
       - lib/rails/dom/testing/assertions/selector_assertions/html_selector.rb:81
 - api: Nokogiri::XML::Node#serialize
   kind: instance
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: XML gems call it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -9850,8 +9851,8 @@ entries:
       - lib/premailer/adapter/nokogumbo.rb:206
 - api: Nokogiri::XML::Node#to_xml
   kind: instance
-  scope: out:xml
-  note: no HTML-domain gem calls it (amazing_print's match is its own formatter)
+  scope: in
+  note: XML gems call it (docs/xml.md); amazing_print's match is its own formatter
   usage: test
   domains:
   - debug
@@ -10436,6 +10437,7 @@ entries:
 - api: Nokogiri::XML::Node::SaveOptions::AS_HTML
   kind: constant
   scope: in
+  note: XML gems parse and build with it (docs/xml.md)
   usage: runtime
   domains:
   - html
@@ -10456,8 +10458,8 @@ entries:
       - lib/action_text/html_conversion.rb:10
 - api: Nokogiri::XML::Node::SaveOptions::AS_XML
   kind: constant
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: XML gems parse and build with it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -10508,8 +10510,8 @@ entries:
       - lib/savon/log_message.rb:49
 - api: Nokogiri::XML::Node::SaveOptions::DEFAULT_XML
   kind: constant
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: XML gems parse and build with it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -10531,6 +10533,7 @@ entries:
 - api: Nokogiri::XML::Node::SaveOptions::NO_DECLARATION
   kind: constant
   scope: in
+  note: XML gems parse and build with it (docs/xml.md)
   usage: runtime
   domains:
   - html
@@ -10575,6 +10578,7 @@ entries:
 - api: Nokogiri::XML::Node::SaveOptions::NO_EMPTY_TAGS
   kind: constant
   scope: in
+  note: XML gems parse and build with it (docs/xml.md)
   usage: runtime
   domains:
   - html
@@ -10811,8 +10815,8 @@ entries:
       - lib/rails/dom/testing/assertions/selector_assertions.rb:382
 - api: Nokogiri::XML::NodeSet#document=
   kind: instance
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: XML gems call it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -11248,8 +11252,8 @@ entries:
       - lib/rails/dom/testing/assertions/selector_assertions.rb:271
 - api: Nokogiri::XML::NodeSet#set
   kind: instance
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: XML gems call it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -11409,8 +11413,8 @@ entries:
       - lib/rails/dom/testing/assertions/selector_assertions.rb:382
 - api: Nokogiri::XML::ParseOptions::DEFAULT_XML
   kind: constant
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: XML gems parse and build with it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -11431,8 +11435,8 @@ entries:
       - lib/logstash/filters/xml.rb:220
 - api: Nokogiri::XML::ParseOptions::NOBLANKS
   kind: constant
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: XML gems parse and build with it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -11453,8 +11457,8 @@ entries:
       - lib/roo/utils.rb:105
 - api: Nokogiri::XML::ParseOptions::NONET
   kind: constant
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: XML gems parse and build with it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -11475,8 +11479,8 @@ entries:
       - lib/xml_security.rb:43
 - api: Nokogiri::XML::ParseOptions::STRICT
   kind: constant
-  scope: out:xml
-  note: only XML-domain gems use it
+  scope: in
+  note: XML gems parse and build with it (docs/xml.md)
   usage: runtime
   domains:
   - xml
@@ -12690,8 +12694,8 @@ entries:
       - lib/twilio-ruby/twiml/twiml.rb:25
 - api: Nokogiri::XML::XPath::SyntaxError
   kind: class
-  scope: out:xml
-  note: XML-only feature
+  scope: in
+  note: XML gems parse and build with it (docs/xml.md)
   usage: runtime
   domains:
   - html

@@ -155,6 +155,18 @@ module Lobzique
         self
       end
 
+      # The namespaces in scope anywhere in the document, by the names of their
+      # definitions. Of those with the same prefix the last one is there.
+      #
+      # lobzique: Nokogiri's asks for //namespace::*, an axis that XPath here lacks.
+      def collect_namespaces
+        xpath("//*").each_with_object({}) do |element, hash|
+          element.namespace_scopes.each do |ns|
+            hash[["xmlns", ns.prefix].compact.join(":")] = ns.href if ns.prefix != "xml"
+          end
+        end
+      end
+
       # The modules extended into every node and node set of this document,
       # by the class they apply to.
       def decorators(key)

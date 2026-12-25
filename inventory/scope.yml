@@ -18,8 +18,8 @@ rules:
     scope: noise
     note: name match only; mechanize's receivers are links
   - match: '\ANokogiri::XML::Node#to_xml\z'
-    scope: out:xml
-    note: no HTML-domain gem calls it (amazing_print's match is its own formatter)
+    scope: in
+    note: XML gems call it (docs/xml.md); amazing_print's match is its own formatter
 
   # ------------------------------------------------- confirmed by reading the call sites
   - match: '\ANokogiri::XML::Node#(traverse|add_child|attribute|child|first_element_child|next_element|previous_element|prepend_child|swap)\z'
@@ -97,3 +97,21 @@ rules:
   - match: '\ANokogiri::XML(::|\.)Reader\b'
     scope: in
     note: creek and roo read sheets with it (docs/xml.md)
+  - match: '\ANokogiri::XML(\z|\.(fragment|parse)\z|::(Comment|DTD|Element|ParseOptions|SyntaxError|XPath::SyntaxError|Node::SaveOptions)\b)'
+    scope: in
+    note: XML gems parse and build with it (docs/xml.md)
+  - match: '\ANokogiri::XML::Document#(collect_namespaces|errors|remove_namespaces!|root=|url|version)\z'
+    scope: in
+    note: XML gems call it (docs/xml.md)
+  - match: '\ANokogiri::XML::(DocumentFragment#parse_options|Node#(document\?|name=|node_type|serialize)|NodeSet#(document=|set))\z'
+    scope: in
+    note: XML gems call it (docs/xml.md)
+  - match: '\ANokogiri::XML::Document#validate\z'
+    scope: out:xml
+    note: DTD validation (docs/xml.md, out of scope)
+  - match: '\ANokogiri(\.Slop|::XML::Document#slop!)\z'
+    scope: out:xml
+    note: the Slop decorator
+  - match: '\ANokogiri\.parse\z'
+    scope: out:xml
+    note: the facade defines it

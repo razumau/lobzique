@@ -86,6 +86,18 @@ module XMLParseContract
     assert_equal 1, doc.xpath("//x:thumb", "x" => "urn:media").size
   end
 
+  def test_collect_namespaces
+    assert_equal({"xmlns" => "urn:feed", "xmlns:m" => "urn:media"}, root.XML(XML).collect_namespaces)
+    {
+      "<a/>" => {},
+      "<a xmlns:p='1' xml:lang='en'><q:b xmlns:q='2' xmlns='3'/></a>" => {"xmlns:p" => "1", "xmlns:q" => "2", "xmlns" => "3"},
+      "<a xmlns:p='1'><b xmlns:p='2'/></a>" => {"xmlns:p" => "2"},
+      "<a xmlns:p='1'><b xmlns:p='2'/><c/></a>" => {"xmlns:p" => "1"},
+      "<a xmlns='1'><b xmlns=''/></a>" => {"xmlns" => ""}
+    }.each { |input, expected| assert_equal expected, root.XML(input).collect_namespaces, input }
+    assert_empty root::XML::Document.new.collect_namespaces
+  end
+
   def test_remove_namespaces
     doc = root.XML(XML)
     assert_same doc, doc.remove_namespaces!
