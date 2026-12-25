@@ -1,0 +1,3 @@
+
+ xmlns:p$='u:$' xml:x$='y'
+<a xml:base='b/'><p$:b/></a>

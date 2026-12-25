@@ -432,6 +432,7 @@ impl<'a> Writer<'a> {
         } else {
             let mut prefixes: BTreeSet<&str> = self.in_scope.uris.keys().copied().collect();
             prefixes.insert(DEFAULT);
+            crate::work::add(prefixes.len());
             prefixes
         };
         if is_exclusive {
@@ -586,6 +587,7 @@ impl<'a> Writer<'a> {
                 Some(mut inner) => {
                     let reference = String::from_utf8_lossy(&inner.value);
                     let base = String::from_utf8_lossy(&outer.value);
+                    crate::work::add(reference.len() + base.len());
                     inner.value = uri::join(&reference, &base).into_bytes();
                     inner
                 }
@@ -636,6 +638,7 @@ impl<'a> Writer<'a> {
     }
 
     fn escaped(&mut self, text: &[u8], reference: fn(u8) -> Option<&'static [u8]>) {
+        crate::work::add(text.len());
         let mut written = 0;
         for (index, &byte) in text.iter().enumerate() {
             if let Some(reference) = reference(byte) {

@@ -8,6 +8,7 @@ use crate::dom::{
     CopyDepth, Doctype, Document, DocumentKind, Namespace, NamespaceDefinition, NodeId, NodeKind,
     Prefix,
 };
+use std::collections::HashSet;
 
 /// The parse options that the core reads, of Nokogiri's `ParseOptions`.
 #[derive(Clone, Copy, Debug, Default)]
@@ -112,10 +113,11 @@ pub fn namespaces_in_scope(document: &Document, context: NodeId) -> Vec<Namespac
         .filter(|&id| matches!(document.node_kind(id), NodeKind::Element(_)))
         .filter_map(|id| document.namespace(id));
     let scopes = document.namespace_scopes(context);
-    let mut namespaces: Vec<NamespaceDefinition> = Vec::new();
+    let mut namespaces = Vec::new();
+    let mut seen = HashSet::new();
     for namespace in scopes.into_iter().chain(used) {
-        let prefix = namespace.prefix.map(Prefix::from);
-        if namespaces.iter().all(|defined| defined.prefix != prefix) {
+        if seen.insert(namespace.prefix) {
+            let prefix = namespace.prefix.map(Prefix::from);
             let href = Namespace::from(namespace.href);
             namespaces.push(NamespaceDefinition { prefix, href });
         }

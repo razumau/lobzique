@@ -184,3 +184,24 @@ fn a_bound_is_a_value_of_the_base_type() {
     let exclusive = "<xs:maxExclusive value='9'/>";
     assert!(derived(exclusive, exclusive).is_err());
 }
+
+#[test]
+fn a_reference_finds_keys_below_unless_different_elements_have_them() {
+    let schema = "<xs:element name='r'><xs:complexType><xs:sequence>\
+         <xs:element ref='g' maxOccurs='9'/><xs:element ref='i' maxOccurs='9'/>\
+         </xs:sequence></xs:complexType>\
+         <xs:keyref name='f' refer='k'><xs:selector xpath='a:i'/><xs:field xpath='@r'/></xs:keyref>\
+         </xs:element>\
+         <xs:element name='g'><xs:complexType><xs:sequence><xs:element ref='i' maxOccurs='9'/>\
+         </xs:sequence></xs:complexType>\
+         <xs:key name='k'><xs:selector xpath='a:i'/><xs:field xpath='@k'/></xs:key></xs:element>\
+         <xs:element name='i'><xs:complexType><xs:attribute name='k' type='xs:int'/>\
+         <xs:attribute name='r' type='xs:int'/></xs:complexType></xs:element>";
+    let schema = schema.replace("<xs:keyref", "<xs:keyref xmlns:a='urn:a'");
+    let schema = schema.replace("<xs:key ", "<xs:key xmlns:a='urn:a' ");
+    let found = |content: &str| codes(&schema, &format!("<r xmlns='urn:a'>{content}</r>"));
+    let groups = "<g><i k='1'/><i k='2'/></g><g><i k='2'/><i k='3'/></g>";
+    assert_eq!(found(&format!("{groups}<i r='1'/><i r='03'/>")), []);
+    assert_eq!(found(&format!("{groups}<i r='2'/>")), [code::IDENTITY]);
+    assert_eq!(found(&format!("{groups}<i r='4'/>")), [code::IDENTITY]);
+}

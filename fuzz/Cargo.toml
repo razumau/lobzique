@@ -98,3 +98,10 @@ path = "fuzz_targets/xml_c14n.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "xml_scaling"
+path = "fuzz_targets/xml_scaling.rs"
+test = false
+doc = false
+bench = false

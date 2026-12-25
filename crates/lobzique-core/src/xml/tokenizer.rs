@@ -223,11 +223,13 @@ impl Tokenizer {
             return;
         }
         self.tag_end = 0;
+        crate::work::add(input.text.len());
         let source = &mut self.sources[0];
         // Moving no more than what is dropped keeps the cost linear.
         if source.position >= source.text.len() - source.position {
             self.location.discard(&source.text, source.position);
             self.dtd.discarded += source.position;
+            crate::work::add(source.text.len());
             Arc::make_mut(&mut source.text).drain(..source.position);
             source.position = 0;
         }
@@ -379,7 +381,11 @@ impl Tokenizer {
                     self.needs_input = true;
                     return Ok(None);
                 }
-                if source.text.starts_with('<') && !self.has_markup() {
+                // Other markup is looked for when it is read, and only once.
+                let declaration = "<?xml";
+                let can_be_declared =
+                    source.text.starts_with(declaration) || declaration.starts_with(&**source.text);
+                if can_be_declared && !source.text.is_empty() && !self.has_markup() {
                     return Ok(None);
                 }
                 self.state = State::Prolog;
@@ -531,6 +537,7 @@ impl Tokenizer {
             let comment = match cursor.comment() {
                 Ok(comment) => comment,
                 Err(failure) if cursor.text[start..].contains("-->") => {
+                    crate::work::add(cursor.text[start..].find("-->").unwrap_or_default());
                     self.tolerate(failure)?;
                     cursor.position = start;
                     cursor.until("-->", Code::Comment)?
@@ -614,18 +621,23 @@ impl Tokenizer {
                     let rest = cursor.rest();
                     let mut run =
                         &rest[..memchr2(b'<', b'&', rest.as_bytes()).unwrap_or(rest.len())];
-                    let end = memchr_iter(b']', run.as_bytes())
-                        .find(|&end| run.as_bytes()[end..].starts_with(b"]]>"));
-                    if let Some(end) = end {
+                    crate::work::add(run.len());
+                    let mut start = cursor.position;
+                    // Here and not in the next turn, which would look for its end again
+                    while let Some(end) = memchr_iter(b']', run.as_bytes())
+                        .find(|&end| run.as_bytes()[end..].starts_with(b"]]>"))
+                    {
                         self.text.push_str(&run[..end]);
                         let message = "']]>' is not allowed in text";
-                        let position = cursor.position + end;
-                        self.tolerate(Failure::new(Code::CDataEndInText, position, message))?;
+                        let failure = Failure::new(Code::CDataEndInText, start + end, message);
+                        self.tolerate(failure)?;
                         self.text.push_str("]]>");
-                        self.set_position(position + "]]>".len());
-                        continue;
+                        run = &run[end + "]]>".len()..];
+                        start += end + "]]>".len();
+                        self.set_position(start);
                     }
-                    if run.len() == rest.len() && !is_in_entity && !self.is_complete {
+                    let is_at_end = start + run.len() == text.len();
+                    if is_at_end && !is_in_entity && !self.is_complete {
                         // The rest of a "]]>" can follow.
                         run = ["]]", "]"]
                             .iter()
@@ -636,7 +648,7 @@ impl Tokenizer {
                         }
                     }
                     self.text.push_str(run);
-                    self.set_position(cursor.position + run.len());
+                    self.set_position(start + run.len());
                 }
             }
         }
@@ -1121,6 +1133,7 @@ impl Scope {
         let prefix: Box<str> = definition.prefix.as_deref().unwrap_or_default().into();
         let namespaces = self.namespaces.entry(prefix.clone()).or_default();
         namespaces.push(definition.href.clone());
+        crate::work::add(1);
         self.bound.push(prefix);
     }
 
@@ -1155,9 +1168,11 @@ impl LineCount {
     #[inline]
     fn at(&mut self, text: &str, position: usize) -> u32 {
         while position >= self.next {
+            let start = self.next;
             self.line = self.line.saturating_add(1);
             self.next = memchr(b'\n', &text.as_bytes()[self.next..])
                 .map_or(usize::MAX, |length| self.next + length + 1);
+            crate::work::add(self.next.min(text.len()) - start);
         }
         self.line
     }
@@ -1185,6 +1200,7 @@ impl Location {
             self.columns = 0;
             passed = &passed[last + 1..];
         }
+        crate::work::add(position - self.position);
         let is_character_start = |byte: &&u8| **byte & 0xC0 != 0x80;
         self.columns += passed.iter().filter(is_character_start).count() as u64;
         self.position = position;

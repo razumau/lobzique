@@ -81,7 +81,7 @@ jobs:
         # corpus of the target. Seed files are long, so inputs have a size cap.
         # A slow input fails and does not stall the run. So does a single
         # allocation of more than 512 MB, well under the 2 GB RSS limit.
-        # html5_scaling counts work to catch slowness under the timeout.
+        # html5_scaling and xml_scaling count work to catch slowness under the timeout.
         # The dictionary of a target is fuzz/<target>.dict, or the one of html5
         # for html5_scaling and of xml for the other xml targets.
         run: |
@@ -97,6 +97,8 @@ jobs:
           elif [ "$TARGET" = xml ] || [ "$TARGET" = xml_reader ] || [ "$TARGET" = xml_sax ] || [ "$TARGET" = xml_c14n ]; then
             script/fetch_xmlconf
             seeds=(tmp/xmlconf/xmltest tmp/xmlconf/eduni tmp/xmlconf/sun)
+          elif [ "$TARGET" = xml_scaling ]; then
+            seeds=(fuzz/seeds/xml_scaling)
           elif [ "$TARGET" = xml_schema ]; then
             script/schema_seeds tmp/schema-seeds
             seeds=(tmp/schema-seeds test/differential/saml test/fixtures/ruby-saml/responses test/fixtures/ruby-saml/metadata)
@@ -106,7 +108,7 @@ jobs:
             dict=(-dict="$PWD/fuzz/$TARGET.dict")
           elif [ "$TARGET" = html5_scaling ]; then
             dict=(-dict="$PWD/fuzz/html5.dict")
-          elif [ "$TARGET" = xml_reader ] || [ "$TARGET" = xml_sax ] || [ "$TARGET" = xml_c14n ]; then
+          elif [ "$TARGET" = xml_reader ] || [ "$TARGET" = xml_sax ] || [ "$TARGET" = xml_c14n ] || [ "$TARGET" = xml_scaling ]; then
             dict=(-dict="$PWD/fuzz/xml.dict")
           fi
           fork=()

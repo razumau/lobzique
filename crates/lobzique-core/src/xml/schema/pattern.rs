@@ -93,6 +93,7 @@ impl Pattern {
         let mut next = States::new(self.steps.len());
         current.enter(&self.steps, 0);
         for char in text.chars() {
+            crate::work::add(current.list.len());
             next.clear();
             for &state in &current.list {
                 if let Step::Class(class) = &self.steps[state] {

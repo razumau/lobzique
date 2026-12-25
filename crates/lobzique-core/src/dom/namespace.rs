@@ -4,6 +4,7 @@
 
 use super::{Document, DocumentKind, NodeId, NodeKind, QualName};
 use html5ever::{ns, LocalName, Namespace, Prefix};
+use std::collections::HashSet;
 use std::iter;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -111,7 +112,10 @@ impl Document {
 
     pub fn namespace_definitions(&self, id: NodeId) -> &[NamespaceDefinition] {
         match self.node_kind(id) {
-            NodeKind::Element(element) => &element.namespace_definitions,
+            NodeKind::Element(element) => {
+                crate::work::add(element.namespace_definitions.len());
+                &element.namespace_definitions
+            }
             _ => &[],
         }
     }
@@ -245,11 +249,12 @@ impl Document {
     /// Every namespace in scope at the node, nearest definition first, one
     /// per prefix: libxml2's `xmlGetNsList`.
     pub fn namespace_scopes(&self, id: NodeId) -> Vec<NamespaceRef<'_>> {
-        let mut scopes: Vec<NamespaceRef<'_>> = Vec::new();
+        let mut scopes = Vec::new();
+        let mut seen = HashSet::new();
         for node in iter::once(id).chain(self.ancestors(id)) {
             for definition in self.namespace_definitions(node) {
                 let definition = NamespaceRef::from(definition);
-                if scopes.iter().all(|scope| scope.prefix != definition.prefix) {
+                if seen.insert(definition.prefix) {
                     scopes.push(definition);
                 }
             }

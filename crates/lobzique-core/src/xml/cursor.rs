@@ -72,6 +72,7 @@ impl<'a> Cursor<'a> {
             .bytes()
             .position(|byte| !is_space(byte))
             .unwrap_or(rest.len());
+        crate::work::add(length);
         self.position += length;
         length > 0
     }
@@ -106,6 +107,7 @@ impl<'a> Cursor<'a> {
         if length == 0 {
             return self.fail(Code::NameRequired, "Expected a name token");
         }
+        crate::work::add(length);
         self.position += length;
         Ok(&rest[..length])
     }
@@ -113,7 +115,9 @@ impl<'a> Cursor<'a> {
     /// The text up to `end`, which is read too.
     pub fn until(&mut self, end: &str, code: Code) -> Read<&'a str> {
         let rest = self.rest();
-        match rest.find(end) {
+        let found = rest.find(end);
+        crate::work::add(found.unwrap_or(rest.len()));
+        match found {
             Some(length) => {
                 self.position += length + end.len();
                 Ok(&rest[..length])

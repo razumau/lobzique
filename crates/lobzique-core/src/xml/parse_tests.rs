@@ -530,3 +530,18 @@ fn a_declaration_without_an_end_is_no_document() {
         assert!(!recovered(input.as_bytes()).is_well_formed(), "{input}");
     }
 }
+
+#[test]
+fn recovery_keeps_every_cdata_end_in_text() {
+    let options = ParseOptions {
+        recover: true,
+        ..ParseOptions::default()
+    };
+    let input = Input::utf8(b"<a>x]]>]]>y]]]>\n]]<b/>]]></a>".to_vec());
+    let parsed = parse_document(input, options);
+    let lines: Vec<_> = parsed.errors.iter().map(|error| error.column).collect();
+    assert_eq!(lines, [5, 8, 13, 7]);
+    let root = parsed.document.first_child(NodeId::DOCUMENT).unwrap();
+    let text = parsed.document.content(root).unwrap();
+    assert_eq!(text, b"x]]>]]>y]]]>\n]]]]>");
+}

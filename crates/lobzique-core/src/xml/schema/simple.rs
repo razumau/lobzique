@@ -155,6 +155,7 @@ pub(super) fn check(
     namespaces: value::Namespaces,
 ) -> Result<Valid, Fault> {
     let simple = components.simple_type(id);
+    crate::work::add(text.len());
     let text = normalize(text, simple.facets.white_space);
     let not_valid = |what: &str, code: i32| {
         let name = match simple.name {

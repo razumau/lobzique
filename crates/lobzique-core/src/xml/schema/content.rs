@@ -296,6 +296,7 @@ impl Model {
             if seen.len() >= MAX_STATES || !seen.insert(state.clone()) {
                 continue;
             }
+            crate::work::add(1);
             match &self.steps[state.step] {
                 Step::Leaf(..) | Step::End => states.push(state),
                 Step::Fork(targets) => pending.extend(targets.iter().rev().map(|&step| State {

@@ -394,6 +394,7 @@ impl Dtd {
             let rest = cursor.rest();
             let special = |c| matches!(c, '<' | '&' | '\t' | '\n' | '\r');
             let plain = rest.find(special).unwrap_or(rest.len());
+            crate::work::add(plain);
             value.push_str(&rest[..plain]);
             cursor.position += plain;
             match cursor.peek() {
@@ -482,6 +483,7 @@ impl Dtd {
             .get(element)
             .into_iter()
             .flat_map(|declared| &declared.list)
+            .inspect(|_| crate::work::add(1))
             .filter_map(|attribute| Some((&*attribute.name, attribute.default.as_deref()?)))
     }
 }

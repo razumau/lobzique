@@ -131,7 +131,43 @@ pub(super) struct Values {
     pub defaults: HashMap<NodeId, Vec<(Name, Value)>>,
     pub nilled: HashSet<NodeId>,
     /// The keys found so far, each with its constraint, in the order that elements ended
-    tables: Vec<(usize, HashMap<Vec<Value>, NodeId>)>,
+    tables: Vec<(usize, Table)>,
+}
+
+type Table = HashMap<Vec<Value>, NodeId>;
+
+/// The keys that references in an element can refer to: its own, and those of the
+/// elements below it, unless different ones have the same key (3.11.5).
+struct Keys<'a> {
+    own: Option<&'a Table>,
+    /// None for a key of different elements
+    below: HashMap<&'a [Value], Option<NodeId>>,
+}
+
+impl<'a> Keys<'a> {
+    fn new(tables: &'a [(usize, Table)], key: usize, has_own: bool) -> Keys<'a> {
+        let mut found = tables
+            .iter()
+            .rev()
+            .filter(|(index, _)| *index == key)
+            .map(|(_, table)| table);
+        let own = if has_own { found.next() } else { None };
+        let mut below: HashMap<&[Value], Option<NodeId>> = HashMap::new();
+        for (sequence, &node) in found.flatten() {
+            crate::work::add(1);
+            below
+                .entry(&**sequence)
+                .and_modify(|other| *other = other.filter(|&other| other == node))
+                .or_insert(Some(node));
+        }
+        Keys { own, below }
+    }
+
+    fn contains(&self, sequence: &[Value]) -> bool {
+        crate::work::add(1);
+        self.own.is_some_and(|own| own.contains_key(sequence))
+            || self.below.get(sequence).is_some_and(Option::is_some)
+    }
 }
 
 pub(super) struct Problem {
@@ -188,10 +224,11 @@ impl Values {
             let Kind::Reference(key) = constraint.kind else {
                 continue;
             };
+            let found = Keys::new(&self.tables[first_table..], key, keys.contains(&key));
             let sequences =
                 self.sequences(components, document, element, constraint, &mut problems);
             for (node, sequence) in sequences {
-                if !self.has_key(&self.tables[first_table..], key, &sequence, &keys) {
+                if !found.contains(&sequence) {
                     problems.push(Problem {
                         node,
                         message: format!(
@@ -204,27 +241,6 @@ impl Values {
             }
         }
         problems
-    }
-
-    /// Whether the element or one below it has the key. A key that different elements below
-    /// have doesn't count, unless the element itself has it (3.11.5).
-    fn has_key(
-        &self,
-        tables: &[(usize, HashMap<Vec<Value>, NodeId>)],
-        key: usize,
-        sequence: &[Value],
-        own_keys: &[usize],
-    ) -> bool {
-        let mut found = tables
-            .iter()
-            .rev()
-            .filter(|(index, _)| *index == key)
-            .map(|(_, table)| table.get(sequence));
-        if own_keys.contains(&key) && found.next().flatten().is_some() {
-            return true;
-        }
-        let nodes: HashSet<_> = found.flatten().collect();
-        nodes.len() == 1
     }
 
     /// The selected elements that have all fields, with the values of these

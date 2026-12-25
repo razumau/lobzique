@@ -74,6 +74,7 @@ impl Lookup {
     /// Whether the end is in `markup`, which is what it was the last time and
     /// what came since.
     pub fn finds_end(&mut self, markup: &[u8]) -> bool {
+        crate::work::add(markup.len() - self.searched);
         match &mut self.search {
             Search::Until(end) => skip_past(markup, &mut self.searched, end),
             Search::Tag { quote } => {

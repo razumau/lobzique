@@ -250,6 +250,7 @@ impl<'a> Walk<'a> {
                 let is_fixed = |id: ElementId| self.components.elements[id.0].constraint.is_some();
                 if matches!(frame.body, Body::Simple(..)) || frame.declaration.is_some_and(is_fixed)
                 {
+                    crate::work::add(text.len());
                     frame.text.push_str(&String::from_utf8_lossy(text));
                 }
             }
