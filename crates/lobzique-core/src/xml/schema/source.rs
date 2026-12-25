@@ -24,6 +24,24 @@ const BUILT_IN: [(&str, &str); 2] = [
     (XLINK_NAMESPACE, include_str!("xlink.xsd")),
 ];
 
+/// Where the documents that a schema refers to are
+pub trait SchemaFiles {
+    fn read(&self, path: &Path) -> io::Result<Vec<u8>>;
+    fn canonicalize(&self, path: &Path) -> io::Result<PathBuf>;
+}
+
+pub(super) struct Disk;
+
+impl SchemaFiles for Disk {
+    fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
+        std::fs::read(path)
+    }
+
+    fn canonicalize(&self, path: &Path) -> io::Result<PathBuf> {
+        std::fs::canonicalize(path)
+    }
+}
+
 pub(super) struct Source {
     pub document: Document,
     pub file: Option<String>,
@@ -36,8 +54,8 @@ pub(super) struct Source {
     pub imports: Vec<String>,
 }
 
-#[derive(Default)]
-pub(super) struct Sources {
+pub(super) struct Sources<'a> {
+    files: &'a dyn SchemaFiles,
     /// A document comes after those that it includes, so that it can redefine them.
     pub list: Vec<Source>,
     pub warnings: Vec<SchemaError>,
@@ -83,21 +101,33 @@ impl Location {
         }
     }
 
-    fn is_beside(&self, other: &Location) -> bool {
+    fn is_beside(&self, other: &Location, files: &dyn SchemaFiles) -> bool {
         let (own, other) = (self.directory(), other.directory());
         let canonical = |directory: Option<&Path>| {
             // An empty path is the working directory.
-            std::fs::canonicalize(directory?.join(".")).ok()
+            files.canonicalize(&directory?.join(".")).ok()
         };
         own == other || canonical(own).is_some_and(|own| canonical(other) == Some(own))
     }
 }
 
-impl Sources {
-    pub fn load(document: &Document, base: Option<&str>) -> Result<Sources, SchemaError> {
-        let mut sources = Sources::default();
+impl<'a> Sources<'a> {
+    pub fn load(
+        document: &Document,
+        base: Option<&str>,
+        files: &'a dyn SchemaFiles,
+    ) -> Result<Sources<'a>, SchemaError> {
+        let mut sources = Sources {
+            files,
+            list: Vec::new(),
+            warnings: Vec::new(),
+            redefined: Vec::new(),
+            built_in: Vec::new(),
+            loaded: HashMap::new(),
+            texts: HashMap::new(),
+        };
         let working_directory = Location::File(PathBuf::new());
-        let base = location(base.unwrap_or_default(), &working_directory);
+        let base = location(base.unwrap_or_default(), &working_directory, files);
         sources.add(document.copy_document(true), &base, None, 0)?;
         // At the end, since a later import can have a file for the namespace.
         while let Some(index) = sources.built_in.pop() {
@@ -144,8 +174,10 @@ impl Sources {
         let target = target.unwrap_or_default();
 
         let key = (text(&document, root), target.clone());
+        let files = self.files;
         let same = self.texts.entry(key.clone()).or_default();
-        if let Some(loaded) = same.iter().find(|loaded| loaded.location.is_beside(base)) {
+        let beside = |loaded: &&Loaded| loaded.location.is_beside(base, files);
+        if let Some(loaded) = same.iter().find(beside) {
             return Ok(loaded.index);
         }
         let position = same.len();
@@ -288,20 +320,23 @@ impl Sources {
         found: &str,
         base: &Location,
         namespace: &str,
-        add: impl FnOnce(&mut Sources, Document, &Location) -> Result<Option<usize>, SchemaError>,
+        add: impl FnOnce(&mut Self, Document, &Location) -> Result<Option<usize>, SchemaError>,
     ) -> Result<Result<Option<usize>, String>, SchemaError> {
-        let location = location(found, base);
+        let location = location(found, base, self.files);
         let Location::File(path) = &location else {
             return Ok(Err("only local files are loaded".to_owned()));
         };
-        let bytes = match std::fs::read(path) {
+        let bytes = match self.files.read(path) {
             Ok(bytes) => bytes,
             Err(error) if error.kind() == io::ErrorKind::NotFound => {
                 return Ok(Err(error.to_string()))
             }
             Err(error) => return Err(SchemaError::new(format!("{}: {error}", path.display()))),
         };
-        let key = std::fs::canonicalize(path).unwrap_or_else(|_| path.clone());
+        let key = self
+            .files
+            .canonicalize(path)
+            .unwrap_or_else(|_| path.clone());
         let key = (key, namespace.to_owned());
         if let Some(&index) = self.loaded.get(&key) {
             return Ok(Ok(index));
@@ -341,7 +376,7 @@ fn decode(bytes: Vec<u8>) -> Input {
 }
 
 /// `reference` against the location of the document that has it
-fn location(reference: &str, base: &Location) -> Location {
+fn location(reference: &str, base: &Location, files: &dyn SchemaFiles) -> Location {
     let path = match reference.split_once(':') {
         Some((scheme, rest)) if scheme.eq_ignore_ascii_case("file") => {
             match rest.strip_prefix("//") {
@@ -359,7 +394,7 @@ fn location(reference: &str, base: &Location) -> Location {
         return Location::Remote;
     };
     let written = directory.join(path);
-    if path.contains('%') && !written.exists() {
+    if path.contains('%') && files.canonicalize(&written).is_err() {
         return Location::File(directory.join(percent_decoded(path)));
     }
     Location::File(written)

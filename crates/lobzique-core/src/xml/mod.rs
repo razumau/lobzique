@@ -39,6 +39,6 @@ pub use parse::{
 };
 pub use reader::{ReadFailed, Reader, ReaderNodeType, ReaderState};
 pub use sax::{SaxAttribute, SaxEvent, SaxName, SaxParser};
-pub use schema::{Schema, SchemaError, Violation};
+pub use schema::{Schema, SchemaError, SchemaFiles, Violation};
 pub use serialize::{save_options, write, HtmlUnsupported, Output};
 pub use tokenizer::{Event, Tokenizer};

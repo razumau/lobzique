@@ -23,6 +23,8 @@ use crate::dom::{Document, NodeId};
 use std::borrow::Cow;
 use std::fmt;
 
+pub use source::SchemaFiles;
+
 /// Validation stops after this many violations. More of them can't make a document
 /// valid, and each takes time and memory that its sender chooses.
 const MAX_VIOLATIONS: usize = if cfg!(miri) { 10 } else { 1000 };
@@ -78,7 +80,16 @@ impl Schema {
     /// Compiles the schema in `document`, whose URL is `base`, with the local files
     /// that it includes and imports. Nothing is loaded from the network.
     pub fn new(document: &Document, base: Option<&str>) -> Result<Schema, SchemaError> {
-        let sources = source::Sources::load(document, base)?;
+        Schema::with_files(document, base, &source::Disk)
+    }
+
+    /// Like [`Schema::new`], but includes and imports what `files` has.
+    pub fn with_files(
+        document: &Document,
+        base: Option<&str>,
+        files: &dyn SchemaFiles,
+    ) -> Result<Schema, SchemaError> {
+        let sources = source::Sources::load(document, base, files)?;
         Ok(Schema {
             components: compile::compile(&sources)?,
             warnings: sources.warnings,
