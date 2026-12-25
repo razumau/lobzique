@@ -229,6 +229,22 @@ class TestXMLReaderLobzique < Minitest::Test
     assert_nil nodes.read
   end
 
+  def test_markup_after_an_error_of_the_io
+    pieces = ["<a>x<b/>", IOError, "y</a>"]
+    reads = 0
+    io = Object.new
+    io.define_singleton_method(:read) do |_|
+      raise "reads forever" if (reads += 1) > 10
+      piece = pieces.shift
+      (piece == IOError) ? raise(IOError) : piece
+    end
+    nodes = root::XML::Reader.from_io(io)
+    assert_raises(IOError) { nodes.each {} }
+    assert_nil nodes.outer_xml
+    assert_nil nodes.inner_xml
+    assert_equal ["y", nil], [nodes.read.value, nodes.read.value]
+  end
+
   def test_an_interrupt_while_looking_ahead
     nodes = reader("<a>#{"<b>x</b>" * 200_000}</a>")
     nodes.read

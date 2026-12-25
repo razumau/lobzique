@@ -99,13 +99,13 @@ RUBY_FUZZ_RUSTFLAGS = %w[
 ].freeze
 
 namespace :fuzz do
-  desc "Fuzz the Ruby API with Ruzzy under ASan (fuzz/ruby/api.rb; Linux, nightly Rust, " \
-    "the fuzz Gemfile group). FUZZOPTS go to libFuzzer"
-  task :ruby do
+  # `target` is a file of fuzz/ruby/. The seeds are read-only, after the corpus, as
+  # the Rust targets have them (fuzz.yml).
+  fuzz_ruby = lambda do |target, corpus_name, dictionary, seeds|
     begin
       require "ruzzy"
     rescue LoadError
-      abort "fuzz:ruby needs Ruzzy: `bundle config set --local with fuzz`, then bundle install with clang (README)"
+      abort "The Ruby fuzz targets need Ruzzy: `bundle config set --local with fuzz`, then bundle install with clang (README)"
     end
     ENV["RUSTUP_TOOLCHAIN"] = "nightly"
     # An explicit target keeps the instrumentation out of build scripts and proc
@@ -113,24 +113,41 @@ namespace :fuzz do
     ENV["CARGO_BUILD_TARGET"] = `rustc -vV`[/^host: (.+)$/, 1]
     ENV["RB_SYS_EXTRA_CARGO_ARGS"] = "-Zbuild-std"
     ENV["RUSTFLAGS"] = RUBY_FUZZ_RUSTFLAGS.join(" ")
-    # With the fat LTO of the release profile, the instrumented extension doesn't
-    # link: ASan's module destructor refers to undefined __sancov_gen_ symbols.
+    # With fat LTO, ld can't link the coverage counters on aarch64.
     ENV["CARGO_PROFILE_RELEASE_LTO"] = "off"
     Rake::Task["compile"].invoke
 
-    corpus, artifacts = "fuzz/corpus/ruby_api", "fuzz/artifacts/ruby_api/"
+    corpus, artifacts = "fuzz/corpus/#{corpus_name}", "fuzz/artifacts/#{corpus_name}/"
     mkdir_p [corpus, artifacts]
     # ASan of the extension needs a runtime in the process. Ruby handles stack
-    # overflow on its own signal stack.
+    # overflow on its own signal stack. To detect use after return, ASan moves locals
+    # to the heap, where the GC of Ruby doesn't see the objects that they refer to.
     env = {
+      "RUBY_FUZZ_TARGET" => target,
       "LD_PRELOAD" => Ruzzy::ASAN_PATH,
-      "ASAN_OPTIONS" => "allocator_may_return_null=1:detect_leaks=0:use_sigaltstack=0"
+      "ASAN_OPTIONS" => "allocator_may_return_null=1:detect_leaks=0:use_sigaltstack=0:detect_stack_use_after_return=0"
     }
-    # Read-only seeds after the corpus, as the Rust targets have them
-    # (fuzz.yml).
-    seeds = %w[test/fixtures/wpt-parsing/tree-construction test/fixtures/html5lib-tests/tokenizer]
-    sh env, "fuzz/ruby/trace.rb", corpus, *seeds, "-dict=fuzz/dom.dict", "-max_len=4096", "-timeout=10",
+    sh env, "fuzz/ruby/trace.rb", corpus, *seeds, "-dict=#{dictionary}", "-max_len=4096", "-timeout=10",
       "-artifact_prefix=#{artifacts}", *ENV.fetch("FUZZOPTS", "").split
+  end
+
+  desc "Fuzz the Ruby API with Ruzzy under ASan (fuzz/ruby/api.rb; Linux, nightly Rust, " \
+    "the fuzz Gemfile group). FUZZOPTS go to libFuzzer"
+  task :ruby do
+    seeds = %w[test/fixtures/wpt-parsing/tree-construction test/fixtures/html5lib-tests/tokenizer]
+    fuzz_ruby.call("api", "ruby_api", "fuzz/dom.dict", seeds)
+  end
+
+  desc "Fuzz the XML API as fuzz:ruby does the HTML5 one (fuzz/ruby/xml.rb)"
+  task :ruby_xml do
+    files = "test/fixtures/nokogiri/files"
+    seeds = "tmp/ruby-xml-seeds"
+    mkdir_p seeds
+    # The schema mode of the target, with validate_file too
+    File.binwrite("#{seeds}/schema", "#{File.binread("#{files}/po.xsd")}\0\x03\x04#{File.binread("#{files}/po.xml")}")
+    # script/fetch_xmlconf downloads the conformance suite.
+    conformance = %w[xmltest eduni sun].map { |suite| "tmp/xmlconf/#{suite}" }.select { |path| File.directory?(path) }
+    fuzz_ruby.call("xml", "ruby_xml", "fuzz/xml.dict", [seeds, files, *conformance])
   end
 end
 

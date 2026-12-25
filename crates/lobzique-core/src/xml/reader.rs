@@ -116,6 +116,16 @@ impl Reader {
         self.events.needs_input()
     }
 
+    /// Whether [`Reader::look_ahead`] can go on with more input. Not while only a
+    /// [`Reader::read`] that was given up waits for it.
+    pub fn needs_input_ahead(&self) -> bool {
+        self.needs_input() && self.is_looking_ahead()
+    }
+
+    fn is_looking_ahead(&self) -> bool {
+        matches!(self.current, Current::Start) && self.queued_depth >= 0
+    }
+
     /// Moves to the next node. `false` at the end, and if it
     /// [needs input](Reader::needs_input).
     pub fn read(&mut self) -> Result<bool, ReadFailed> {
@@ -431,11 +441,8 @@ impl Reader {
     /// Returns false when all of it is there, when the input ends before it, and
     /// if it [needs input](Reader::needs_input).
     pub fn look_ahead(&mut self) -> bool {
-        if !matches!(self.current, Current::Start) {
-            return false;
-        }
         let end = self.events.progress() + CHUNK;
-        while self.queued_depth >= 0 {
+        while self.is_looking_ahead() {
             if self.events.progress() >= end {
                 return true;
             }

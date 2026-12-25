@@ -185,7 +185,7 @@ fn look_ahead(ruby: &Ruby, rb_self: Obj<Reader>) -> Result<(), Error> {
     loop {
         if rb_self.with(ruby, xml::Reader::look_ahead)? {
             check_interrupts()?;
-        } else if rb_self.with(ruby, |cursor| cursor.needs_input())? {
+        } else if rb_self.with(ruby, |cursor| cursor.needs_input_ahead())? {
             feed(ruby, rb_self)?;
         } else {
             return Ok(());

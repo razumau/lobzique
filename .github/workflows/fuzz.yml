@@ -1,4 +1,5 @@
-# Fuzzes each target in fuzz/fuzz_targets/ in its own job, and the Ruby API (fuzz/ruby/)
+# Fuzzes each target in fuzz/fuzz_targets/ in its own job, and those of the Ruby API,
+# in fuzz/ruby/
 name: Fuzz
 on:
   workflow_call:
@@ -124,8 +125,18 @@ jobs:
           path: fuzz/artifacts/
 
   ruby:
-    name: Fuzz the Ruby API
+    name: Fuzz the Ruby API (${{ matrix.task }})
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - task: ruby
+            corpus: ruby_api
+            cache: fuzz-ruby-corpus-
+          - task: ruby_xml
+            corpus: ruby_xml
+            cache: fuzz-ruby-xml-corpus-
     env:
       FUZZ_SECONDS: ${{ inputs.seconds }}
       FUZZ_WORKERS: ${{ inputs.workers }}
@@ -152,19 +163,22 @@ jobs:
           components: rust-src
       - uses: actions/cache@v6
         with:
-          path: fuzz/corpus/ruby_api
-          key: fuzz-ruby-corpus-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: fuzz-ruby-corpus-
+          path: fuzz/corpus/${{ matrix.corpus }}
+          key: ${{ matrix.cache }}${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ matrix.cache }}
+      - name: Download the XML seeds
+        if: matrix.task == 'ruby_xml'
+        run: script/fetch_xmlconf
       - name: Fuzz for ${{ env.FUZZ_SECONDS }}s
         run: |
           fork=""
           if [ "$FUZZ_WORKERS" -gt 1 ]; then
             fork="-fork=$FUZZ_WORKERS"
           fi
-          FUZZOPTS="-max_total_time=$FUZZ_SECONDS $fork" bundle exec rake fuzz:ruby
+          FUZZOPTS="-max_total_time=$FUZZ_SECONDS $fork" bundle exec rake "fuzz:${{ matrix.task }}"
       - name: Upload crashing inputs
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: fuzz-ruby-artifacts
-          path: fuzz/artifacts/ruby_api/
+          name: fuzz-${{ matrix.task }}-artifacts
+          path: fuzz/artifacts/${{ matrix.corpus }}/

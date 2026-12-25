@@ -251,8 +251,8 @@ closed.
 - **Ported suites.** Nokogiri's XML tests that only use in-scope API, run on
   both roots as the existing behavior tests are.
 - **Fuzzing.** Targets for the tree builder, `Reader`, SAX and
-  `canonicalize`, and the XML APIs in `fuzz/ruby/api.rb` with Nokogiri as
-  the oracle.
+  `canonicalize`, and the Ruby XML API in `fuzz/ruby/xml.rb`, with Nokogiri as
+  the oracle for exceptions.
 
 ## Out of scope
 

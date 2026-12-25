@@ -52,6 +52,13 @@ arg "[libfuzzer_args]..." help="Passed to libFuzzer, e.g. -max_total_time=60" va
 '''
 run = "FUZZOPTS='{{usage.libfuzzer_args | default(value=[]) | join(sep=' ')}}' bundle exec rake fuzz:ruby"
 
+[tasks."fuzz:ruby-xml"]
+description = "Fuzz the Ruby XML API under ASan with Ruzzy (Linux; leaves an instrumented build, run compile afterwards)"
+usage = '''
+arg "[libfuzzer_args]..." help="Passed to libFuzzer, e.g. -max_total_time=60" var=#true
+'''
+run = "FUZZOPTS='{{usage.libfuzzer_args | default(value=[]) | join(sep=' ')}}' bundle exec rake fuzz:ruby_xml"
+
 [tasks.differential]
 description = "Compare lobzique with Nokogiri::HTML5 on the fixtures corpus"
 usage = '''
