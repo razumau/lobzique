@@ -16,9 +16,13 @@ pub struct ParseOptions {
     pub no_blanks: bool,
     /// `HUGE`: allows deeper trees.
     pub huge: bool,
+    /// `RECOVER`: goes on after the fatal errors that libxml2 recovers from
+    /// without losing what follows. Only the tree builder reads it.
+    pub recover: bool,
 }
 
-/// The tree up to the first fatal error, which is then the last of `errors`.
+/// The tree up to the fatal error that ended the parse, if one did. That error
+/// is then the last of `errors`.
 #[derive(Clone, Debug)]
 pub struct Parsed {
     pub document: Document,
@@ -44,7 +48,8 @@ pub struct DocumentParser {
 
 impl DocumentParser {
     pub fn new(input: Input, options: ParseOptions) -> DocumentParser {
-        let tokenizer = Tokenizer::new(input, options.huge);
+        let mut tokenizer = Tokenizer::new(input, options.huge);
+        tokenizer.set_recover(options.recover);
         let mut builder = Builder::new();
         builder.document.set_version(Some(b"1.0".to_vec()));
         DocumentParser {
@@ -80,7 +85,8 @@ impl FragmentParser {
         namespaces: Vec<NamespaceDefinition>,
         options: ParseOptions,
     ) -> FragmentParser {
-        let tokenizer = Tokenizer::for_fragment(input, options.huge, namespaces);
+        let mut tokenizer = Tokenizer::for_fragment(input, options.huge, namespaces);
+        tokenizer.set_recover(options.recover);
         FragmentParser {
             events: Events::new(tokenizer, options),
             builder: Builder::new(),

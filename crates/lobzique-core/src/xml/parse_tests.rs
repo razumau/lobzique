@@ -458,3 +458,75 @@ fn elements_move_with_their_namespaces() {
     );
     assert!(matches!(target.node_kind(copy), NodeKind::Element(_)));
 }
+
+fn recovered(input: &[u8]) -> Parsed {
+    let options = ParseOptions {
+        recover: true,
+        ..ParseOptions::default()
+    };
+    let input = Decoder::utf8().recovering().decode(input.to_vec(), true);
+    let parsed = parse_document(input, options);
+    parsed.document.check_invariants().unwrap();
+    parsed
+}
+
+#[test]
+fn recovery_goes_on_after_errors() {
+    let parsed = recovered(b"<a>1 & 2 &x; <b c=1>3</a>\n<d>\xFF\x01\r\n</d></b>");
+    assert!(!parsed.is_well_formed());
+    let positions: Vec<_> = parsed
+        .errors
+        .iter()
+        .map(|error| (error.code, error.line, error.column))
+        .collect();
+    assert_eq!(
+        positions,
+        [
+            (Code::NameRequired, 1, 7),
+            (Code::UndeclaredEntity, 1, 10),
+            (Code::AttributeWithoutValue, 1, 19),
+            (Code::SpaceRequired, 1, 19),
+            (Code::DocumentEnd, 2, 1),
+        ]
+    );
+}
+
+#[test]
+fn repairs_are_located_in_the_repaired_text() {
+    let parsed = recovered(b"\xEF\xBB\xBF<a>\r\n\xFF\x01\r\n\x02</a>");
+    let positions: Vec<_> = parsed
+        .errors
+        .iter()
+        .map(|error| (error.code, error.line, error.column))
+        .collect();
+    assert_eq!(xml(&parsed.document), "<a>\n\u{FFFD}\n</a>");
+    assert_eq!(
+        positions,
+        [
+            (Code::InvalidEncoding, 2, 1),
+            (Code::InvalidCharacter, 2, 2),
+            (Code::InvalidCharacter, 3, 1),
+        ]
+    );
+}
+
+#[test]
+fn recovery_stops_at_limits() {
+    let deep = "<a>".repeat(300) + "1 & 2";
+    let codes = |parsed: Parsed| parsed.errors.last().unwrap().code;
+    assert_eq!(codes(recovered(deep.as_bytes())), Code::ResourceLimit);
+    let input = b"<!DOCTYPE a [<!ENTITY e '&e;'>]><a>&e;<b/></a>";
+    assert_eq!(codes(recovered(input)), Code::EntityLoop);
+}
+
+#[test]
+fn a_declaration_without_an_end_is_no_document() {
+    for input in [
+        "<?xml version=\"1 \u{e9}",
+        "<?xml",
+        "<?xml ",
+        "<?xml version='1.0\u{e9}",
+    ] {
+        assert!(!recovered(input.as_bytes()).is_well_formed(), "{input}");
+    }
+}

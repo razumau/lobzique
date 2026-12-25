@@ -17,8 +17,9 @@ const MAX_AMPLIFICATION: usize = 5;
 const REFERENCE_COST: usize = 20;
 
 /// Errors that do not end the parse are kept up to this number, as libxml2 keeps
-/// them.
-pub(super) const MAX_NOTES: usize = 100;
+/// them. Fatal ones have a limit of their own, so that others can't crowd them out
+/// and make the document look well-formed.
+const MAX_NOTES: usize = 100;
 
 #[derive(Clone)]
 pub(super) enum Entity {
@@ -64,8 +65,12 @@ pub(super) struct Dtd {
     /// The length of the input read so far.
     read: usize,
     pub expanded: usize,
+    /// Goes on after fatal errors, where that is possible.
+    pub recovers: bool,
     /// What went wrong without ending the parse.
     pub notes: Vec<(Level, Failure)>,
+    noted: usize,
+    noted_fatal: usize,
 }
 
 impl Dtd {
@@ -127,7 +132,8 @@ impl Dtd {
             } else if cursor.take("<!--") {
                 cursor.comment()?;
             } else if cursor.take("<?") {
-                let (target, _) = cursor.processing_instruction()?;
+                let target = cursor.target()?;
+                cursor.instruction_data()?;
                 self.check_no_colon(target, cursor);
             } else if cursor.take("<!ELEMENT") {
                 element_declaration(cursor)?;
@@ -258,7 +264,14 @@ impl Dtd {
             }
         } else {
             let literal = cursor.quoted(Code::EntityValue)?;
-            Entity::Internal(entity_value(literal, cursor.position)?.into())
+            let value = match entity_value(literal, cursor.position) {
+                Ok(value) => value,
+                Err(failure) => {
+                    self.tolerate(failure)?;
+                    String::new()
+                }
+            };
+            Entity::Internal(value.into())
         };
         cursor.skip_space();
         cursor.expect(">", Code::EntityValue)?;
@@ -301,7 +314,7 @@ impl Dtd {
     pub fn undeclared(&mut self, name: &str, position: usize) -> Read<()> {
         if self.standalone || !self.is_partial {
             let message = format!("Entity '{name}' is not declared");
-            return Err(Failure::new(Code::UndeclaredEntity, position, message));
+            return self.tolerate(Failure::new(Code::UndeclaredEntity, position, message));
         }
         self.note_unloaded(name, position);
         Ok(())
@@ -314,9 +327,32 @@ impl Dtd {
     }
 
     pub fn note(&mut self, level: Level, failure: Failure) {
-        if self.notes.len() < MAX_NOTES {
+        if self.admits(level) {
             self.notes.push((level, failure));
         }
+    }
+
+    /// Counts an error, and says whether it is one of those that are kept.
+    pub fn admits(&mut self, level: Level) -> bool {
+        let count = match level {
+            Level::Fatal => &mut self.noted_fatal,
+            _ => &mut self.noted,
+        };
+        *count += 1;
+        *count <= MAX_NOTES
+    }
+
+    pub fn has_fatal_notes(&self) -> bool {
+        self.noted_fatal > 0
+    }
+
+    /// Notes a fatal error that the parse can go on after, if it recovers.
+    pub fn tolerate(&mut self, failure: Failure) -> Read<()> {
+        if !self.recovers {
+            return Err(failure);
+        }
+        self.note(Level::Fatal, failure);
+        Ok(())
     }
 
     pub fn check_no_colon(&mut self, name: &str, cursor: &Cursor<'_>) {
@@ -364,12 +400,22 @@ impl Dtd {
                 None => return Ok(()),
                 Some(b'<') => {
                     let message = "'<' is not allowed in attribute values";
-                    return Err(Failure::new(Code::LessThanInAttribute, position, message));
+                    self.tolerate(Failure::new(Code::LessThanInAttribute, position, message))?;
+                    value.push('<');
+                    cursor.position += 1;
                 }
                 Some(b'&') => {
-                    self.append_reference(&mut cursor, position, value, active)
+                    if let Err(failure) =
+                        self.append_reference(&mut cursor, position, value, active)
+                    {
                         // The end of the literal is not the end of the input.
-                        .map_err(|failure| Failure::new(failure.code, position, failure.message))?;
+                        let failure = Failure::new(failure.code, position, failure.message);
+                        if matches!(failure.code, Code::ResourceLimit | Code::EntityLoop) {
+                            return Err(failure);
+                        }
+                        // What was read of the reference is dropped.
+                        self.tolerate(failure)?;
+                    }
                 }
                 Some(_) => {
                     value.push(' ');

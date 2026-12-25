@@ -20,6 +20,7 @@ fuzz_target!(|data: &[u8]| {
     let options = ParseOptions {
         no_blanks: flags & 1 != 0,
         huge: flags & 2 != 0,
+        recover: false,
     };
     let stride = usize::from(*stride) + 1;
     let url = (flags & 4 != 0).then(|| "http://example.com/a/b?c".to_owned());

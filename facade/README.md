@@ -71,9 +71,10 @@ config.dom_testing_default_html_version = :html5
 
 Loofah's `text`/`to_text` and its other entry points work as on Nokogiri.
 
-`Nokogiri::XML` gives Nokogiri's tree for well-formed input. A fatal error
-ends the parse, and `document.root` has what came before it; libxml2 goes on
-and guesses. Entities declared in the document are always expanded, and the
+`Nokogiri::XML` gives Nokogiri's tree for well-formed input, and for the
+malformed input that is common, such as a bare `&` or tags that don't match
+(docs/xml.md has the list). Another fatal error ends the parse, and
+`document.root` has what came before it. Entities declared in the document are always expanded, and the
 parse options other than `RECOVER`, `NOBLANKS` and `HUGE` are ignored.
 `XML::Reader` reads its whole input into memory first. It builds no tree, but it
 doesn't stream from an IO as Nokogiri's does.

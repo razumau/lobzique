@@ -106,16 +106,21 @@ pub fn decode_input(
     ruby: &Ruby,
     bytes: &[u8],
     label: Option<&[u8]>,
+    recover: bool,
     url: Value,
     errors: RArray,
 ) -> Result<(Input, bool), Error> {
+    let recovering = |decoder: Decoder| match recover {
+        true => decoder.recovering(),
+        false => decoder,
+    };
     let detected = detect_encoding(bytes);
     let (opened, is_labelled) = open_first(ruby, label, detected, bytes, url, errors)?;
     let input = match opened {
-        Opened::Core(mut decoder) => decoder.decode(bytes.to_vec(), true),
+        Opened::Core(decoder) => recovering(decoder).decode(bytes.to_vec(), true),
         Opened::Ruby(decoder) => {
             let text = call(ruby, decoder, bytes, true)?;
-            decoded(&mut Decoder::utf8(), text, true)
+            decoded(&mut recovering(Decoder::utf8()), text, true)
         }
         Opened::Failed(input) => input,
     };

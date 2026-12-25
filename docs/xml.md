@@ -128,11 +128,10 @@ own behavior matters only at the edges, and there lobzique follows the
 spec, or a choice listed in ARCHITECTURE.md's departures where the spec has
 none:
 
-- **Errors.** A fatal error ends the parse. Nokogiri's default `RECOVER`
-  returns the tree built so far with the error in `document.errors`.
-  `STRICT` raises `XML::SyntaxError`. libxml2's guesses at broken markup
-  aren't copied; a recovery is added only for a case that real input
-  needs (malformed feeds are the likely first one).
+- **Errors.** `STRICT` raises `XML::SyntaxError` at the first fatal error.
+  Nokogiri's default `RECOVER` has each error in `document.errors`, and goes on
+  after those below. After any other the tree built so far is returned.
+  `Reader`, SAX and the documents of schemas never go on.
 - **Entities.** Character references and the five predefined entities are
   expanded, as in libxml2. Entities declared in the internal subset are
   expanded too, as the Infoset has it, with a limit on expansion. libxml2
@@ -150,6 +149,32 @@ none:
 - **Parse options.** Each option's constant exists. `RECOVER`, `STRICT`,
   `NOBLANKS` and `HUGE` are read. `NONET` and `NOENT` describe what always
   happens. The rest are ignored.
+
+## Decision: recovery
+
+At first every fatal error ended the parse. But the default is `RECOVER`, and few
+callers look at `errors`, so one bare `&` in a feed silently dropped every item after
+it. Now the tree builder goes on after the errors that real documents have:
+
+- a bare `&` or `<`, a reference without its `;`, to an invalid character or to an
+  undeclared entity;
+- an end tag that doesn't match, or without its `>`;
+- attributes without quotes, a value or space between them, `<` in one, and the
+  same one twice;
+- characters that aren't allowed, and invalid UTF-8;
+- an XML declaration that is malformed or not at the start;
+- `]]>` in text and `--` in a comment.
+
+The tree is libxml2's, however odd: an end tag ends the innermost element whatever its
+name, and after an attribute without quotes the rest of the tag is text. A better
+guess would be one more difference from Nokogiri, for documents that have no right
+answer. ARCHITECTURE.md lists where libxml2 loses text and lobzique doesn't.
+
+It doesn't go on after limits and entity loops, errors in the DTD, markup that never
+ends, bytes invalid in an encoding other than UTF-8, or a second root.
+
+Fatal errors have a limit of their own among the 100 that are kept, so that namespace
+errors can't hide them: `Schema.from_document` refuses a document by them.
 
 ## Parser
 

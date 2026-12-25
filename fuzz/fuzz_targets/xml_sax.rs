@@ -42,6 +42,7 @@ fuzz_target!(|data: &[u8]| {
     let options = ParseOptions {
         no_blanks: false,
         huge,
+        recover: false,
     };
     assert_eq!(parse_document(decoded, options).errors, errors);
 });

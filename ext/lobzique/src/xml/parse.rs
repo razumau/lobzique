@@ -9,7 +9,7 @@ use super::syntax_error::{self, XmlError};
 use crate::support::{call_initialize, check_interrupts, string_bytes};
 use crate::XML;
 use lobzique_core::xml::{
-    namespaces_in_scope, DocumentParser, FragmentParser, Input, ParseError, ParseOptions, Parsed,
+    namespaces_in_scope, Decoder, DocumentParser, FragmentParser, ParseError, ParseOptions, Parsed,
 };
 use magnus::{
     method, prelude::*, typed_data::Obj, Error, Exception, RArray, RClass, RString, Ruby, Value,
@@ -23,6 +23,7 @@ pub fn parse_options(options: i32) -> ParseOptions {
     ParseOptions {
         no_blanks: options & NOBLANKS != 0,
         huge: options & HUGE != 0,
+        recover: options & RECOVER != 0,
     }
 }
 
@@ -64,8 +65,9 @@ pub fn parse_bytes(
     options: i32,
     errors: RArray,
 ) -> Result<(Parsed, bool), Error> {
-    let (input, is_labelled) = decode_input(ruby, bytes, label, url, errors)?;
-    let mut parser = DocumentParser::new(input, parse_options(options));
+    let options = parse_options(options);
+    let (input, is_labelled) = decode_input(ruby, bytes, label, options.recover, url, errors)?;
+    let mut parser = DocumentParser::new(input, options);
     while parser.step() {
         check_interrupts()?;
     }
@@ -80,7 +82,11 @@ pub fn in_context(ruby: &Ruby, node: &Node, input: Value, options: i32) -> Resul
     let bytes = string_bytes(RString::try_convert(input)?);
     let options = parse_options(options);
     let namespaces = node.with_arena(ruby, namespaces_in_scope)?;
-    let mut parser = FragmentParser::new(Input::utf8(bytes), namespaces, options);
+    let mut decoder = Decoder::utf8();
+    if options.recover {
+        decoder = decoder.recovering();
+    }
+    let mut parser = FragmentParser::new(decoder.decode(bytes, true), namespaces, options);
     while parser.step() {
         check_interrupts()?;
     }

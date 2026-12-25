@@ -39,11 +39,15 @@ impl<'a> Cursor<'a> {
         found
     }
 
-    pub fn fail<T>(&self, code: Code, message: impl Into<String>) -> Read<T> {
-        Err(Failure {
+    pub fn failure(&self, code: Code, message: impl Into<String>) -> Failure {
+        Failure {
             at_end: self.is_at_end(),
             ..Failure::new(code, self.position, message)
-        })
+        }
+    }
+
+    pub fn fail<T>(&self, code: Code, message: impl Into<String>) -> Read<T> {
+        Err(self.failure(code, message))
     }
 
     pub fn expect(&mut self, string: &str, code: Code) -> Read<()> {
@@ -123,9 +127,22 @@ impl<'a> Cursor<'a> {
         self.fail(code, "Expected a quoted value")
     }
 
-    /// `CharRef`, after its `&#`.
+    /// `CharRef`, after its `&#`. An invalid one is read up to its last digit, or
+    /// its `;` if that is next.
     pub fn character_reference(&mut self) -> Read<char> {
         let radix = if self.take("x") { 16 } else { 10 };
+        let start = self.position;
+        let result = self.character_number(radix);
+        if result.is_err() {
+            let rest = &self.text[start..];
+            let digits = rest.find(|c: char| !c.is_digit(radix));
+            self.position = start + digits.unwrap_or(rest.len());
+            self.take(";");
+        }
+        result
+    }
+
+    fn character_number(&mut self, radix: u32) -> Read<char> {
         let start = self.position;
         let rest = self.rest();
         let length = rest
@@ -158,20 +175,24 @@ impl<'a> Cursor<'a> {
         self.fail(Code::Comment, "'--' is not allowed in a comment")
     }
 
-    /// `PI`, after its `<?`: the target and the data.
-    pub fn processing_instruction(&mut self) -> Read<(&'a str, &'a str)> {
+    /// `PITarget`
+    pub fn target(&mut self) -> Read<&'a str> {
         let start = self.position;
         let target = self.name()?;
         if target.eq_ignore_ascii_case("xml") {
             let message = "An XML declaration is allowed only at the start of the document";
             return Err(Failure::new(Code::ReservedTarget, start, message));
         }
+        Ok(target)
+    }
+
+    /// The rest of a `PI` after its target: the data.
+    pub fn instruction_data(&mut self) -> Read<&'a str> {
         if self.take("?>") {
-            return Ok((target, ""));
+            return Ok("");
         }
         self.space()?;
-        let data = self.until("?>", Code::ProcessingInstruction)?;
-        Ok((target, data))
+        self.until("?>", Code::ProcessingInstruction)
     }
 }
 

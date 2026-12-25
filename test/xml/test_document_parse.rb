@@ -152,6 +152,62 @@ module XMLParseContract
     assert_empty root.XML("<a/>", &:strict).errors
   end
 
+  # The tree of each is libxml2's.
+  RECOVERED = {
+    "<a>1 & 2<b/></a>" => "<a>1  2<b/></a>",
+    "<a>?x=1&y=2<b/></a>" => "<a>?x=1=2<b/></a>",
+    %(<a b="?x=1&y=2 & 3"/>) => %(<a b="?x=1=2  3"/>),
+    "<a>1&#0;2&#x;3&#;4&#5</a>" => "<a>1234</a>",
+    "<a>1 < 2 <3 <!x> <? y ?><b/></a>" => "<a>1  2 3 !x&gt;  y ?&gt;<b/></a>",
+    "<a><b><c>1</b>2</a>" => "<a><b><c>1</c>2</b></a>",
+    "<a><b>1<br>2</b><c/></a>" => "<a><b>1<br>2</br><c/></b></a>",
+    "<a><b>1</></a>" => "<a><b>1</b></a>",
+    "<a><b>1</b x><c/></a>" => "<a><b>1</b>x&gt;<c/></a>",
+    "<a>1\x01<b/>\x02\u{FFFE}</a>" => "<a>1<b/></a>",
+    "<a b='1\xFF'>2\xE9 3<b/></a>" => "<a b=\"1&#xFFFD;\">2\uFFFD 3<b/></a>",
+    "<a xmlns='u' xmlns='v'><b/></a>" => %(<a xmlns="u"><b/></a>),
+    "<a><b c=1 d='2'/><e/></a>" => %(<a><b/>1 d='2'/&gt;<e/></a>),
+    "<a><b c>1</b><b c d/><e/></a>" => %(<a><b>1</b><b/>d/&gt;<e/></a>),
+    "<a><b c='1'd='2'/><e/></a>" => %(<a><b c="1"/>d='2'/&gt;<e/></a>),
+    "<a><b <c/></a>" => "<a><b/><c/></a>",
+    "<a b=1><c/></a>" => "<a/>",
+    "<a b='<c>'/>" => %(<a b="&lt;c&gt;"/>),
+    "\n<?xml version='1.0'?>\n<a/>" => "<?xml version='1.0'?><a/>",
+    "<a><?xml version='1.0'?><b/></a>" => "<a><?xml version='1.0'?><b/></a>",
+    "<?xml version='2.0'?><a/>" => "<a/>",
+    "<?xml encoding='UTF-8'?><a/>" => "<a/>",
+    "<?xml version=1.0?><a/>" => "<a/>",
+    "<?xml version='1.0' standalone='maybe'?><a/>" => "<a/>",
+    "<?xml version='1.0'><a/>" => "<a/>",
+    "<a><!-- 1 -- 2 --><b/></a>" => "<a><!-- 1 -- 2 --><b/></a>",
+    "<a/><b/>" => "<a/>",
+    "<a><b>1" => "<a><b>1</b></a>",
+    "1<a/>" => ""
+  }.freeze
+
+  def test_malformed_markup_is_recovered_from
+    RECOVERED.each do |input, expected|
+      doc = root.XML(input)
+      assert_equal expected, doc.children.map { _1.to_xml(save_with: 0, encoding: "UTF-8") }.join, input
+      assert doc.errors.any?(&:fatal?), input
+      assert_raises(root::XML::SyntaxError, input) { root.XML(input, &:strict) }
+    end
+  end
+
+  def test_one_error_in_a_feed_loses_nothing
+    items = (1..10).map { "<item><title>#{(_1 == 3) ? "a & b" : _1}</title></item>" }
+    doc = root.XML("<?xml version='1.0'?><rss><channel>#{items.join("\n")}</channel></rss>")
+    assert_equal 10, doc.css("item").size
+    assert_equal [3, 3, 68], doc.errors.fetch(0).then { [_1.line, _1.level, _1.code] }
+  end
+
+  def test_fragments_are_recovered_from
+    assert_equal "<a>1  2</a><b/>", root::XML.fragment("<a>1 & 2</a><b/>").to_xml(save_with: 0)
+    doc = root.XML("<r/>")
+    assert_equal %w[a b], doc.root.parse("<a>1 & \xFF</a><b/>").map(&:name)
+    assert_predicate doc.errors.first, :fatal?
+  end
+
   def test_undefined_prefixes_are_not_fatal
     doc = root.XML(%(<a><x:b y:c="1"/></a>), &:strict)
     assert_equal ["x:b", nil], doc.root.child.then { [_1.name, _1.namespace] }
@@ -241,11 +297,25 @@ class TestXMLParseLobzique < Minitest::Test
 
   # Departures (ARCHITECTURE.md)
 
-  def test_a_fatal_error_ends_the_parse
-    doc = Lobzique.XML("<a>x &nbsp; <b/></a>")
-    assert_equal "<a>x </a>", doc.root.to_xml
-    assert_equal [1, 5, 26], doc.errors.fetch(0).then { [_1.line, _1.column - 1, _1.code] }
-    assert_equal "<a>x</a>", Lobzique.XML("<a>x\xFFy</a>").root.to_xml
+  def test_recovery_loses_less
+    {
+      "<a>1 ]]> 2</a>" => "<a>1 ]]&gt; 2</a>",
+      "<a b='1&#0;2'/>" => %(<a b="12"/>),
+      "<a b='1\x012'/>" => %(<a b="12"/>),
+      "<a><![CDATA[1\x012]]><!--1\x012--></a>" => "<a><![CDATA[12]]><!--12--></a>",
+      "<a b='1' b='2'/>" => %(<a b="1"/>),
+      "<!DOCTYPE a [<!ENTITY e '<b><c>1</b>'>]><a>&e;<d/></a>" => "<a><b><c>1</c></b><d/></a>"
+    }.each do |input, expected|
+      doc = Lobzique.XML(input)
+      assert_equal expected, doc.root.to_xml(save_with: 0), input
+      assert doc.errors.any?(&:fatal?), input
+    end
+  end
+
+  def test_other_errors_do_not_hide_fatal_ones
+    doc = Lobzique.XML("<a>#{"<p:b/>" * 200} & </a>")
+    assert_equal 101, doc.errors.size
+    assert_predicate doc.errors.last, :fatal?
   end
 
   def test_entities_are_expanded_without_noent

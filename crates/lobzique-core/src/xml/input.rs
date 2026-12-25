@@ -101,7 +101,10 @@ impl Detector {
     }
 }
 
-type InputError = (Code, String);
+pub(super) type InputError = (Code, String);
+
+/// The most repairs that are reported.
+const MAX_REPAIRS: usize = 100;
 
 /// Decoded text with line breaks normalized. It ends before the first thing
 /// that no document can have. The parse reports that when it gets there.
@@ -109,9 +112,19 @@ type InputError = (Code, String);
 pub struct Input {
     pub(super) text: String,
     pub(super) error: Option<InputError>,
+    /// The errors that a recovering decoder corrected, each with its position
+    pub(super) repairs: Vec<(usize, InputError)>,
 }
 
 impl Input {
+    fn new(text: String, error: Option<InputError>) -> Input {
+        Input {
+            text,
+            error,
+            repairs: Vec::new(),
+        }
+    }
+
     pub fn utf8(bytes: Vec<u8>) -> Input {
         Decoder::utf8().decode(bytes, true)
     }
@@ -128,18 +141,12 @@ impl Input {
     /// Nothing is read of a document in an unsupported encoding.
     pub fn unsupported(encoding: &str) -> Input {
         let message = format!("Unsupported encoding: {encoding}");
-        Input {
-            text: String::new(),
-            error: Some((Code::UnsupportedEncoding, message)),
-        }
+        Input::new(String::new(), Some((Code::UnsupportedEncoding, message)))
     }
 
     pub fn contradicted(encoding: &str) -> Input {
         let message = format!("Input is not in the encoding it declares: {encoding}");
-        Input {
-            text: String::new(),
-            error: Some((Code::InvalidEncoding, message)),
-        }
+        Input::new(String::new(), Some((Code::InvalidEncoding, message)))
     }
 }
 
@@ -166,6 +173,7 @@ pub struct Decoder {
     /// The start of a character
     held: Vec<u8>,
     ends_with_return: bool,
+    recovers: bool,
 }
 
 impl Decoder {
@@ -174,6 +182,7 @@ impl Decoder {
             utf16_unit: None,
             held: Vec::new(),
             ends_with_return: false,
+            recovers: false,
         }
     }
 
@@ -188,7 +197,26 @@ impl Decoder {
         }
     }
 
+    /// Goes on after what no document can have: invalid UTF-8 becomes U+FFFD, and
+    /// characters that aren't allowed are dropped. Only for whole input.
+    pub fn recovering(self) -> Decoder {
+        Decoder {
+            recovers: true,
+            ..self
+        }
+    }
+
     pub fn decode(&mut self, bytes: Vec<u8>, is_last: bool) -> Input {
+        if self.recovers && self.utf16_unit.is_none() {
+            return match String::from_utf8(bytes) {
+                Ok(text) => self.normalize(text, None),
+                Err(error) => {
+                    let invalid = error.utf8_error().valid_up_to();
+                    let text = String::from_utf8_lossy(error.as_bytes());
+                    repair(&text, Some(invalid), None)
+                }
+            };
+        }
         let bytes = if self.held.is_empty() {
             bytes
         } else {
@@ -244,18 +272,19 @@ impl Decoder {
 
     /// As [`Input::undecodable_after`], for the next piece.
     pub fn undecodable_after(&mut self, text: String) -> Input {
-        let message = "Invalid bytes in character encoding".to_owned();
-        self.normalize(text, Some((Code::InvalidEncoding, message)))
+        self.normalize(text, Some(invalid_bytes()))
     }
 
     fn normalize(&mut self, mut text: String, mut error: Option<InputError>) -> Input {
         if let Some((position, character)) = first_invalid(&text) {
+            if self.recovers {
+                return repair(&text, None, error);
+            }
             text.truncate(position);
-            let message = format!("Character U+{:04X} is not allowed", u32::from(character));
-            error = Some((Code::InvalidCharacter, message));
+            error = Some(invalid_character(character));
         }
         if text.is_empty() {
-            return Input { text, error };
+            return Input::new(text, error);
         }
         // The line break is already in the text before.
         if self.ends_with_return && text.starts_with('\n') {
@@ -265,6 +294,42 @@ impl Decoder {
         if text.contains('\r') {
             text = text.replace("\r\n", "\n").replace('\r', "\n");
         }
-        Input { text, error }
+        Input::new(text, error)
+    }
+}
+
+fn invalid_bytes() -> InputError {
+    let message = "Invalid bytes in character encoding".to_owned();
+    (Code::InvalidEncoding, message)
+}
+
+fn invalid_character(character: char) -> InputError {
+    let message = format!("Character U+{:04X} is not allowed", u32::from(character));
+    (Code::InvalidCharacter, message)
+}
+
+/// Normalizes line breaks and drops the characters that aren't allowed. `replaced`
+/// is where the first invalid bytes were. Only they are reported, as in libxml2.
+fn repair(text: &str, replaced: Option<usize>, error: Option<InputError>) -> Input {
+    let mut repaired = String::with_capacity(text.len());
+    let mut repairs = Vec::new();
+    let mut characters = text.char_indices().peekable();
+    while let Some((position, character)) = characters.next() {
+        if replaced == Some(position) {
+            repairs.push((repaired.len(), invalid_bytes()));
+        }
+        if character == '\r' {
+            characters.next_if(|&(_, next)| next == '\n');
+            repaired.push('\n');
+        } else if is_xml_char(character) {
+            repaired.push(character);
+        } else if repairs.len() < MAX_REPAIRS {
+            repairs.push((repaired.len(), invalid_character(character)));
+        }
+    }
+    Input {
+        text: repaired,
+        error,
+        repairs,
     }
 }

@@ -4,14 +4,14 @@
 //! pieces, and how it is cut changes no event except, for SAX, where text is
 //! split.
 
-use super::cursor::{split_qualified_name, Cursor, Read};
-use super::dtd::{check_nesting, predefined_entity, Dtd, Entity, MAX_NOTES};
+use super::cursor::{is_name_start, split_qualified_name, Cursor, Read};
+use super::dtd::{check_nesting, predefined_entity, Dtd, Entity};
 use super::error::{Code, Failure, Level, ParseError};
-use super::input::Input;
+use super::input::{Input, InputError};
 use super::lookup::Lookup;
 use crate::dom::{LocalName, Namespace, NamespaceDefinition, Prefix, QualName};
 use html5ever::ns;
-use memchr::{memchr2, memchr_iter, memrchr};
+use memchr::{memchr, memchr2, memchr_iter, memrchr};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 
@@ -116,7 +116,9 @@ pub struct Tokenizer {
     /// yet.
     lookup: Option<Lookup>,
     /// Why the input stops where its text ends, if it was cut there.
-    input_error: Option<(Code, String)>,
+    input_error: Option<InputError>,
+    /// What was corrected in the input that is not read yet
+    repairs: VecDeque<(usize, InputError)>,
     dtd: Dtd,
     names: String,
     open: Vec<OpenElement>,
@@ -130,7 +132,6 @@ pub struct Tokenizer {
     /// The error that ended the parse, while the text before it is delivered.
     failed: Option<ParseError>,
     errors: VecDeque<ParseError>,
-    error_count: usize,
     location: Location,
 }
 
@@ -189,6 +190,7 @@ impl Tokenizer {
             needs_input: false,
             lookup: None,
             input_error: None,
+            repairs: VecDeque::new(),
             dtd: Dtd::default(),
             names: String::new(),
             open: Vec::new(),
@@ -199,13 +201,18 @@ impl Tokenizer {
             has_references: false,
             failed: None,
             errors: VecDeque::new(),
-            error_count: 0,
             location: Location::default(),
         }
     }
 
     pub fn set_huge(&mut self, huge: bool) {
         self.max_depth = if huge { MAX_DEPTH_HUGE } else { MAX_DEPTH };
+    }
+
+    /// Goes on after the fatal errors that are listed in docs/xml.md, with what
+    /// libxml2 makes of them. Only for input that is whole.
+    pub fn set_recover(&mut self, recover: bool) {
+        self.dtd.recovers = recover;
     }
 
     /// Adds the next piece of the input. After an error in it nothing more
@@ -223,13 +230,21 @@ impl Tokenizer {
             Arc::make_mut(&mut source.text).drain(..source.position);
             source.position = 0;
         }
-        let Input { mut text, error } = input;
+        let Input {
+            mut text,
+            error,
+            mut repairs,
+        } = input;
         if !self.has_started && !text.is_empty() {
             self.has_started = true;
             if text.starts_with('\u{FEFF}') && !self.is_fragment {
-                text.remove(0);
+                let mark = text.remove(0).len_utf8();
+                for (position, _) in &mut repairs {
+                    *position = position.saturating_sub(mark);
+                }
             }
         }
+        self.repairs.extend(repairs);
         if source.text.is_empty() {
             source.text = Arc::new(text);
         } else {
@@ -292,13 +307,27 @@ impl Tokenizer {
     /// Locates what went wrong, while the source it was found in is the current
     /// one.
     fn collect_notes(&mut self) {
-        for (level, failure) in std::mem::take(&mut self.dtd.notes) {
-            if self.error_count < MAX_NOTES {
-                self.error_count += 1;
-                let error = self.locate(level, failure);
+        let read = self.sources[0].position;
+        while self.repairs.front().is_some_and(|repair| repair.0 <= read) {
+            let Some((position, (code, message))) = self.repairs.pop_front() else {
+                break;
+            };
+            if self.dtd.admits(Level::Fatal) {
+                let error = self.error_at(position, code, Level::Fatal, message);
                 self.errors.push_back(error);
             }
         }
+        for (level, failure) in std::mem::take(&mut self.dtd.notes) {
+            let error = self.locate(level, failure);
+            self.errors.push_back(error);
+        }
+    }
+
+    /// Notes a fatal error that the parse can go on after, if it recovers.
+    fn tolerate(&mut self, failure: Failure) -> Read<()> {
+        self.dtd.tolerate(failure)?;
+        self.collect_notes();
+        Ok(())
     }
 
     /// The oldest error that did not end the parse and was not taken yet.
@@ -366,30 +395,47 @@ impl Tokenizer {
         // An open quote must not make what follows part of it.
         let end = text.find("?>").map(|start| start + "?>".len());
         let mut cursor = Cursor::new(&text[..end.unwrap_or(text.len())], 0);
-        self.read_declaration(&mut cursor)
-            .map_err(|failure| Failure {
-                at_end: failure.at_end && end.is_none(),
-                ..failure
-            })
-    }
-
-    fn read_declaration(&mut self, cursor: &mut Cursor<'_>) -> Read<Option<Event>> {
-        let code = Code::XmlDeclaration;
         if !cursor.take("<?xml") || !cursor.skip_space() {
             return Ok(None);
         }
-        cursor.expect("version", code)?;
-        cursor.equals(code)?;
-        let version = cursor.quoted(code)?;
-        let minor = version.strip_prefix("1.").unwrap_or_default();
-        if minor.is_empty() || !minor.bytes().all(|byte| byte.is_ascii_digit()) {
-            return cursor.fail(
-                Code::UnknownVersion,
-                format!("Unsupported version '{version}'"),
-            );
+        let mut declaration = Declaration::default();
+        if let Err(failure) = self.read_declaration(&mut cursor, &mut declaration) {
+            // An open quote can have read past the end.
+            let failed_at = cursor.position.min(end.unwrap_or(text.len()) - 1);
+            let Some(length) = memchr(b'>', &text.as_bytes()[failed_at..]) else {
+                return Err(failure);
+            };
+            self.tolerate(Failure {
+                at_end: failure.at_end && end.is_none(),
+                ..failure
+            })?;
+            cursor = Cursor::new(&text, failed_at + length + 1);
         }
-        let mut spaced = cursor.skip_space();
-        let mut encoding = None;
+        self.dtd.standalone = declaration.standalone == Some(true);
+        self.sources[0].position = cursor.position;
+        Ok(Some(Event::Declaration {
+            version: declaration.version.unwrap_or("1.0").to_owned(),
+            encoding: declaration.encoding.map(str::to_owned),
+            standalone: declaration.standalone,
+        }))
+    }
+
+    /// `XMLDecl` from its version on. After an error `declaration` has what comes
+    /// before it.
+    fn read_declaration<'a>(
+        &mut self,
+        cursor: &mut Cursor<'a>,
+        declaration: &mut Declaration<'a>,
+    ) -> Read<()> {
+        let code = Code::XmlDeclaration;
+        let mut spaced = true;
+        match read_version(cursor, &mut declaration.version) {
+            Ok(()) => spaced = cursor.skip_space(),
+            Err(failure) => {
+                self.tolerate(failure)?;
+                cursor.skip_space();
+            }
+        }
         if spaced && cursor.take("encoding") {
             cursor.equals(code)?;
             let name = cursor.quoted(code)?;
@@ -400,28 +446,19 @@ impl Tokenizer {
             if !is_name {
                 return cursor.fail(code, "Invalid encoding name");
             }
-            encoding = Some(name.to_owned());
+            declaration.encoding = Some(name);
             spaced = cursor.skip_space();
         }
-        let mut standalone = None;
         if spaced && cursor.take("standalone") {
             cursor.equals(code)?;
-            standalone = match cursor.quoted(code)? {
+            declaration.standalone = match cursor.quoted(code)? {
                 "yes" => Some(true),
                 "no" => Some(false),
                 _ => return cursor.fail(code, "standalone must be 'yes' or 'no'"),
             };
             cursor.skip_space();
         }
-        cursor.expect("?>", code)?;
-        self.dtd.standalone = standalone == Some(true);
-        let event = Event::Declaration {
-            version: version.to_owned(),
-            encoding,
-            standalone,
-        };
-        self.sources[0].position = cursor.position;
-        Ok(Some(event))
+        cursor.expect("?>", code)
     }
 
     /// The prolog after its declaration, up to the root element, or what follows
@@ -482,12 +519,31 @@ impl Tokenizer {
     /// A comment or processing instruction, if one is next.
     fn miscellaneous(&mut self, cursor: &mut Cursor<'_>) -> Read<Option<Event>> {
         if cursor.take("<!--") {
-            return Ok(Some(Event::Comment(cursor.comment()?.to_owned())));
+            let start = cursor.position;
+            let comment = match cursor.comment() {
+                Ok(comment) => comment,
+                Err(failure) if cursor.text[start..].contains("-->") => {
+                    self.tolerate(failure)?;
+                    cursor.position = start;
+                    cursor.until("-->", Code::Comment)?
+                }
+                Err(failure) => return Err(failure),
+            };
+            return Ok(Some(Event::Comment(comment.to_owned())));
         }
         if !cursor.take("<?") {
             return Ok(None);
         }
-        let (target, data) = cursor.processing_instruction()?;
+        let start = cursor.position;
+        let target = match cursor.target() {
+            Err(failure) if failure.code == Code::ReservedTarget => {
+                self.tolerate(failure)?;
+                cursor.position = start;
+                cursor.name()?
+            }
+            target => target?,
+        };
+        let data = cursor.instruction_data()?;
         self.dtd.check_no_colon(target, cursor);
         Ok(Some(Event::ProcessingInstruction {
             target: target.to_owned(),
@@ -503,12 +559,17 @@ impl Tokenizer {
             let mut cursor = Cursor::new(&text, source.position);
             match cursor.peek() {
                 None if is_in_entity => {
-                    if self.open.len() != source.depth {
-                        return Err(Failure::new(
+                    let is_balanced = self.open.len() == source.depth;
+                    if !is_balanced {
+                        self.tolerate(Failure::new(
                             Code::EntityBoundary,
                             cursor.position,
                             "An element that starts in an entity must end in it",
-                        ));
+                        ))?;
+                        return Ok(Some(match self.text.is_empty() {
+                            true => self.end_element(),
+                            false => self.take_text(),
+                        }));
                     }
                     if self.is_for_sax && !self.text.is_empty() {
                         return Ok(Some(self.take_text()));
@@ -523,6 +584,12 @@ impl Tokenizer {
                 }
                 None if self.is_complete => return self.end_of_input(&cursor),
                 None => return Ok(self.wait_for_text()),
+                Some(b'<') if self.dtd.recovers && !starts_markup(cursor.rest()) => {
+                    _ = cursor.take("<?") || cursor.take("<");
+                    let message = "'<' starts no markup";
+                    self.tolerate(Failure::new(Code::NameRequired, cursor.position, message))?;
+                    self.set_position(cursor.position);
+                }
                 Some(b'<') if !self.text.is_empty() => return Ok(Some(self.take_text())),
                 Some(b'<') if !self.has_markup() => return Ok(None),
                 Some(b'<') => return self.markup(&mut cursor).map(Some),
@@ -545,7 +612,10 @@ impl Tokenizer {
                         self.text.push_str(&run[..end]);
                         let message = "']]>' is not allowed in text";
                         let position = cursor.position + end;
-                        return Err(Failure::new(Code::CDataEndInText, position, message));
+                        self.tolerate(Failure::new(Code::CDataEndInText, position, message))?;
+                        self.text.push_str("]]>");
+                        self.set_position(position + "]]>".len());
+                        continue;
                     }
                     if run.len() == rest.len() && !is_in_entity && !self.is_complete {
                         // The rest of a "]]>" can follow.
@@ -576,6 +646,14 @@ impl Tokenizer {
 
     fn end_of_input(&mut self, cursor: &Cursor<'_>) -> Read<Option<Event>> {
         if let Some(open) = self.open.last() {
+            // The first error can be why they are open, so libxml2 reports no other.
+            if self.dtd.has_fatal_notes() && self.input_error.is_none() {
+                if !self.text.is_empty() {
+                    return Ok(Some(self.take_text()));
+                }
+                self.state = State::Done;
+                return Ok(None);
+            }
             let name = &self.names[open.name..];
             return cursor.fail(Code::TagNotFinished, format!("Element '{name}' has no end"));
         }
@@ -610,7 +688,13 @@ impl Tokenizer {
 
     fn end_tag(&mut self, cursor: &mut Cursor<'_>) -> Read<Event> {
         let start = cursor.position;
-        let name = cursor.name()?;
+        let name = match cursor.name() {
+            Ok(name) => name,
+            Err(failure) => {
+                self.tolerate(failure)?;
+                ""
+            }
+        };
         let depth = self.sources.last().map_or(0, |source| source.depth);
         if self.open.len() == depth {
             let message = format!("End tag '{name}' has no start tag");
@@ -619,13 +703,16 @@ impl Tokenizer {
         let expected = &self.names[self.open.last().map_or(0, |open| open.name)..];
         if name != expected {
             let message = format!("Expected end tag '{expected}', got '{name}'");
-            return Err(Failure {
+            // The innermost element ends, whatever the name.
+            self.tolerate(Failure {
                 at_end: cursor.is_at_end(),
                 ..Failure::new(Code::TagMismatch, start, message)
-            });
+            })?;
         }
         cursor.skip_space();
-        cursor.expect(">", Code::GreaterThanRequired)?;
+        if let Err(failure) = cursor.expect(">", Code::GreaterThanRequired) {
+            self.tolerate(failure)?;
+        }
         Ok(self.end_element())
     }
 
@@ -651,6 +738,8 @@ impl Tokenizer {
         }
         let mut attributes = Vec::new();
         let is_in_entity = self.sources.len() > 1;
+        // After an error the element is empty, and the rest of its tag is text.
+        const BROKEN: (bool, usize) = (true, 0);
         (self.ends_element, self.tag_end) = loop {
             let spaced = cursor.skip_space();
             if cursor.take(">") {
@@ -660,14 +749,30 @@ impl Tokenizer {
                 break (true, 2);
             }
             if cursor.is_at_end() {
-                return cursor.fail(Code::GreaterThanRequired, "Expected '>'");
+                let failure = cursor.failure(Code::GreaterThanRequired, "Expected '>'");
+                self.tolerate(failure)?;
+                break BROKEN;
             }
             if !spaced {
-                return cursor.fail(Code::SpaceRequired, "Expected white space or '>'");
+                let message = "Expected white space or '>'";
+                self.tolerate(cursor.failure(Code::SpaceRequired, message))?;
+                break BROKEN;
             }
-            let attribute = cursor.name()?;
-            cursor.equals(Code::AttributeWithoutValue)?;
-            let literal = cursor.quoted(Code::AttributeWithoutValue)?;
+            let attribute = match cursor.name() {
+                Ok(name) => name,
+                Err(failure) => {
+                    self.tolerate(failure)?;
+                    break BROKEN;
+                }
+            };
+            let code = Code::AttributeWithoutValue;
+            let literal = match cursor.equals(code).and_then(|()| cursor.quoted(code)) {
+                Ok(literal) => literal,
+                Err(failure) => {
+                    self.tolerate(failure)?;
+                    continue;
+                }
+            };
             if !is_in_entity {
                 self.dtd.read_to(cursor.position);
             }
@@ -682,7 +787,9 @@ impl Tokenizer {
         if let Some(duplicate) = find_duplicate(&attributes) {
             let message = format!("Attribute '{duplicate}' is given twice");
             let failure = Failure::new(Code::DuplicateAttribute, cursor.position, message);
-            return Err(failure);
+            self.tolerate(failure)?;
+            let mut seen = HashSet::new();
+            attributes.retain(|(name, _)| seen.insert(*name));
         }
         let mut defaults: Vec<(String, String)> = self
             .dtd
@@ -809,13 +916,26 @@ impl Tokenizer {
         let start = cursor.position;
         if cursor.take("&#") {
             self.has_references = true;
-            self.text.push(cursor.character_reference()?);
+            match cursor.character_reference() {
+                Ok(character) => self.text.push(character),
+                Err(failure) => self.tolerate(failure)?,
+            }
             self.set_position(cursor.position);
             return Ok(None);
         }
         cursor.take("&");
-        let name = cursor.name()?;
-        cursor.expect(";", Code::UndeclaredEntity)?;
+        let name = cursor.name().and_then(|name| {
+            cursor.expect(";", Code::UndeclaredEntity)?;
+            Ok(name)
+        });
+        let name = match name {
+            Ok(name) => name,
+            Err(failure) => {
+                self.tolerate(failure)?;
+                self.set_position(cursor.position);
+                return Ok(None);
+            }
+        };
         let predefined = predefined_entity(name);
         if self.is_for_sax && predefined.is_none() && !self.text.is_empty() {
             return Ok(Some(self.take_text()));
@@ -847,7 +967,7 @@ impl Tokenizer {
             }
             Some(Entity::Unparsed) => {
                 let message = format!("Entity '{name}' is not text");
-                return Err(Failure::new(Code::UnparsedEntity, start, message));
+                self.tolerate(Failure::new(Code::UnparsedEntity, start, message))?;
             }
             Some(Entity::External) => self.dtd.note_unloaded(name, start),
             None => self.dtd.undeclared(name, start)?,
@@ -881,15 +1001,59 @@ impl Tokenizer {
                 failure.position = self.sources[0].text.len();
             }
         }
-        let (line, column) = self.location.at(&self.sources[0].text, failure.position);
+        self.error_at(failure.position, failure.code, level, failure.message)
+    }
+
+    fn error_at(
+        &mut self,
+        position: usize,
+        code: Code,
+        level: Level,
+        message: String,
+    ) -> ParseError {
+        let (line, column) = self.location.at(&self.sources[0].text, position);
         ParseError {
-            code: failure.code,
+            code,
             level,
-            message: failure.message,
+            message,
             line,
             column,
         }
     }
+}
+
+#[derive(Default)]
+struct Declaration<'a> {
+    version: Option<&'a str>,
+    encoding: Option<&'a str>,
+    standalone: Option<bool>,
+}
+
+/// `VersionInfo`, after its white space.
+fn read_version<'a>(cursor: &mut Cursor<'a>, version: &mut Option<&'a str>) -> Read<()> {
+    let code = Code::XmlDeclaration;
+    cursor.expect("version", code)?;
+    cursor.equals(code)?;
+    let given = cursor.quoted(code)?;
+    *version = Some(given);
+    let minor = given.strip_prefix("1.").unwrap_or_default();
+    if minor.is_empty() || !minor.bytes().all(|byte| byte.is_ascii_digit()) {
+        let message = format!("Unsupported version '{given}'");
+        return cursor.fail(Code::UnknownVersion, message);
+    }
+    Ok(())
+}
+
+/// Whether what starts with a `<` can be markup. libxml2 drops any other `<`
+/// or `<?`.
+fn starts_markup(text: &str) -> bool {
+    let rest = &text[1..];
+    rest.strip_prefix('?')
+        .unwrap_or(rest)
+        .starts_with(is_name_start)
+        || rest.starts_with('/')
+        || rest.starts_with("!--")
+        || rest.starts_with("![CDATA[")
 }
 
 fn find_duplicate<'a>(attributes: &[(&'a str, String)]) -> Option<&'a str> {
