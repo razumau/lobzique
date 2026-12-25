@@ -2,22 +2,26 @@
 
 //! Random sequences of tree operations must leave every link consistent,
 //! whether each operation succeeds or is refused. The operations run
-//! across an HTML document parsed from the input and an XML document. Node
+//! across an HTML document and an XML document, both parsed from the input. Node
 //! comparisons must be consistent, and the documents must serialize as XML
 //! and XHTML.
 //!
 //! The input is markup, a zero byte, and operations of four bytes
-//! each. The markup is parsed into the HTML document, so namespaces
-//! and their definitions come from it and from the operations that add them.
-//! Slices of it give the names, text
-//! and fragments for the operations.
+//! each. Namespaces and their definitions come from the markup
+//! and from the operations that add them. Slices of the markup give the names,
+//! text and fragments for the operations.
 
 use libfuzzer_sys::fuzz_target;
 use lobzique_core::dom::{
     CopyDepth, Doctype, Document, DocumentKind, LocalName, NamespaceRef, NodeId, Position, QualName,
 };
 use lobzique_core::html5::{parse_document, parse_fragment, Context, ContextNamespace, Options};
-use lobzique_core::xml::{self, save_options::*};
+use lobzique_core::xml::{
+    self, namespaces_in_scope, save_options::*, FragmentParser, Input, ParseOptions,
+};
+
+/// Each copy of a copy can double a document.
+const MAX_NODES: usize = 1 << 16;
 
 const POSITIONS: [Position; 4] = [
     Position::LastChild,
@@ -50,9 +54,13 @@ fuzz_target!(|data: &[u8]| {
         keep_bom: false,
     };
     let parsed = parse_document(markup, &options).map(|(document, _)| document);
+    let xml_options = ParseOptions {
+        recover: true,
+        ..ParseOptions::default()
+    };
     let mut docs = [
         parsed.unwrap_or_else(|_| Document::new(DocumentKind::Html)),
-        Document::new(DocumentKind::Xml),
+        xml::parse_document(Input::utf8(markup.to_vec()), xml_options).document,
     ];
     let bytes = |at: u8, length: u8| {
         let start = markup.len() * usize::from(at) / 256;
@@ -69,6 +77,9 @@ fuzz_target!(|data: &[u8]| {
     let href = |at: u8, flags: u8| HREFS[usize::from(at ^ (flags >> 1)) % HREFS.len()];
 
     for &[kind, x, y, flags] in ops.as_chunks::<4>().0 {
+        if docs.iter().any(|doc| doc.node_ids().len() > MAX_NODES) {
+            break;
+        }
         let [this, other] = &mut docs;
         let (doc, other) = if flags & 1 == 0 {
             (this, other)
@@ -122,6 +133,14 @@ fuzz_target!(|data: &[u8]| {
                         order.map(|order| order.reverse()),
                         doc.document_order(id, a)
                     );
+                }
+            }
+            19 if flags & 0x10 != 0 => {
+                let input = Input::utf8(bytes(x, y).to_vec());
+                let namespaces = namespaces_in_scope(doc, a);
+                let (parsed, _) = FragmentParser::new(input, namespaces, xml_options).finish();
+                for node in parsed.import(doc) {
+                    _ = doc.append_child(a, node);
                 }
             }
             19 => {

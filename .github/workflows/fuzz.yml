@@ -76,8 +76,8 @@ jobs:
             fuzz-corpus-${{ matrix.target }}-
             fuzz-corpus-
       - name: Fuzz for ${{ env.FUZZ_SECONDS }}s
-        # The parser and DOM targets start from the html5lib and WPT inputs (dom
-        # reads each as markup with no operations), read-only after the own
+        # The parser and DOM targets start from the html5lib, WPT and xmlconf inputs
+        # (dom reads each as markup with no operations), read-only after the own
         # corpus of the target. Seed files are long, so inputs have a size cap.
         # A slow input fails and does not stall the run. So does a single
         # allocation of more than 512 MB, well under the 2 GB RSS limit.
@@ -91,7 +91,10 @@ jobs:
           if [ "$TARGET" = html5 ] || [ "$TARGET" = html5_in_context ] || [ "$TARGET" = html5_round_trip ] || [ "$TARGET" = dom ]; then
             seeds=(test/fixtures/wpt-parsing/tree-construction test/fixtures/html5lib-tests/tokenizer)
           fi
-          if [ "$TARGET" = xml ] || [ "$TARGET" = xml_reader ] || [ "$TARGET" = xml_sax ] || [ "$TARGET" = xml_c14n ]; then
+          if [ "$TARGET" = dom ]; then
+            script/fetch_xmlconf
+            seeds+=(tmp/xmlconf/xmltest tmp/xmlconf/eduni tmp/xmlconf/sun)
+          elif [ "$TARGET" = xml ] || [ "$TARGET" = xml_reader ] || [ "$TARGET" = xml_sax ] || [ "$TARGET" = xml_c14n ]; then
             script/fetch_xmlconf
             seeds=(tmp/xmlconf/xmltest tmp/xmlconf/eduni tmp/xmlconf/sun)
           elif [ "$TARGET" = xml_schema ]; then
