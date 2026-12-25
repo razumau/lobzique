@@ -113,6 +113,9 @@ namespace :fuzz do
     ENV["CARGO_BUILD_TARGET"] = `rustc -vV`[/^host: (.+)$/, 1]
     ENV["RB_SYS_EXTRA_CARGO_ARGS"] = "-Zbuild-std"
     ENV["RUSTFLAGS"] = RUBY_FUZZ_RUSTFLAGS.join(" ")
+    # With the fat LTO of the release profile, the instrumented extension doesn't
+    # link: ASan's module destructor refers to undefined __sancov_gen_ symbols.
+    ENV["CARGO_PROFILE_RELEASE_LTO"] = "off"
     Rake::Task["compile"].invoke
 
     corpus, artifacts = "fuzz/corpus/ruby_api", "fuzz/artifacts/ruby_api/"
