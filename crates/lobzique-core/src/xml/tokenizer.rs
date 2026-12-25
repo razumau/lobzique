@@ -1053,11 +1053,17 @@ fn read_version<'a>(cursor: &mut Cursor<'a>, version: &mut Option<&'a str>) -> R
 /// Whether what starts with a `<` can be markup. libxml2 drops any other `<`
 /// or `<?`.
 fn starts_markup(text: &str) -> bool {
+    // Nearly every `<` starts a tag, so tags get by without decoding.
+    if matches!(
+        text.as_bytes().get(1),
+        Some(b'/' | b'a'..=b'z' | b'A'..=b'Z')
+    ) {
+        return true;
+    }
     let rest = &text[1..];
     rest.strip_prefix('?')
         .unwrap_or(rest)
         .starts_with(is_name_start)
-        || rest.starts_with('/')
         || rest.starts_with("!--")
         || rest.starts_with("![CDATA[")
 }
@@ -1135,23 +1141,25 @@ impl Scope {
     }
 }
 
-/// The lines up to a position that only grows. [`Location`] also goes back, for
-/// errors, and then counts from the start.
+/// The line of a position that only grows, in text that is whole. [`Location`]
+/// also goes back, for errors, and then counts from the start.
 #[derive(Default)]
 struct LineCount {
-    position: usize,
-    breaks: u32,
+    line: u32,
+    /// Where the line after `line` starts
+    next: usize,
 }
 
 impl LineCount {
+    /// Most positions are on the line of the last one, which costs no search.
+    #[inline]
     fn at(&mut self, text: &str, position: usize) -> u32 {
-        let passed = &text.as_bytes()[self.position..position];
-        let breaks = memchr_iter(b'\n', passed).count();
-        self.position = position;
-        self.breaks = self
-            .breaks
-            .saturating_add(u32::try_from(breaks).unwrap_or(u32::MAX));
-        self.breaks.saturating_add(1)
+        while position >= self.next {
+            self.line = self.line.saturating_add(1);
+            self.next = memchr(b'\n', &text.as_bytes()[self.next..])
+                .map_or(usize::MAX, |length| self.next + length + 1);
+        }
+        self.line
     }
 }
 

@@ -9,28 +9,35 @@ pub(super) struct Cursor<'a> {
 
 pub(super) type Read<T> = Result<T, Failure>;
 
+// Without the hints, whether these are inlined changes with unrelated code in the
+// tokenizer, at up to 10% of a parse.
 impl<'a> Cursor<'a> {
     pub fn new(text: &'a str, position: usize) -> Cursor<'a> {
         Cursor { text, position }
     }
 
+    #[inline]
     pub fn rest(&self) -> &'a str {
         &self.text[self.position..]
     }
 
+    #[inline]
     pub fn peek(&self) -> Option<u8> {
         self.text.as_bytes().get(self.position).copied()
     }
 
+    #[inline]
     pub fn is_at_end(&self) -> bool {
         self.position == self.text.len()
     }
 
+    #[inline]
     pub fn looking_at(&self, string: &str) -> bool {
         self.rest().starts_with(string)
     }
 
     /// Whether `string` was next. It is then read.
+    #[inline]
     pub fn take(&mut self, string: &str) -> bool {
         let found = self.looking_at(string);
         if found {
@@ -50,6 +57,7 @@ impl<'a> Cursor<'a> {
         Err(self.failure(code, message))
     }
 
+    #[inline]
     pub fn expect(&mut self, string: &str, code: Code) -> Read<()> {
         if self.take(string) {
             return Ok(());
