@@ -119,6 +119,34 @@ class TestFacade < Minitest::Test
     end
   end
 
+  def test_unsupported_instance_methods
+    xml = Nokogiri::XML(%(<!DOCTYPE a [<!ELEMENT a ANY><!ENTITY e "x">]><a/>))
+    html = Nokogiri::HTML5("<!DOCTYPE html><p>")
+    dtd = xml.internal_subset
+    [
+      ["Nokogiri::XML::Document#validate", -> { xml.validate }],
+      ["Nokogiri::HTML5::Document#validate", -> { html.validate }],
+      ["Nokogiri::XML::Document#create_entity", -> { xml.create_entity("e", 1, nil, nil, "x") }],
+      ["Nokogiri::XML::Document#slop!", -> { xml.slop! }],
+      ["Nokogiri::XML::Document#do_xinclude", -> { xml.do_xinclude }],
+      ["Nokogiri::XML::Element#do_xinclude", -> { xml.root.do_xinclude(0, safe_copy: false) { |options| options.nonet } }],
+      ["Nokogiri::XML::Document#create_external_subset", -> { xml.create_external_subset("a", nil, "a.dtd") }],
+      ["Nokogiri::XML::Element#description", -> { html.at_css("p").description }],
+      ["Nokogiri::XML::DTD#validate", -> { dtd.validate(xml) }],
+      ["Nokogiri::XML::DTD#each", -> { dtd.map { |name, _| name } }],
+      *%i[attributes elements entities keys notations].map { |name| ["Nokogiri::XML::DTD##{name}", -> { dtd.public_send(name) }] }
+    ].each do |name, call|
+      error = assert_raises(NotImplementedError, name, &call)
+      assert_match(/\A#{Regexp.escape(name)} isn't supported: the nokogiri facade is lobzique/, error.message)
+    end
+  end
+
+  def test_nil_where_nokogiri_needs_no_dtd
+    doc = Nokogiri::XML("<a/>")
+    assert_nil doc.validate
+    assert_nil doc.root.description
+  end
+
   def test_html_parsing_is_not_stubbed
     assert_kind_of Nokogiri::HTML4::Document, Nokogiri::HTML4::Document.parse("<p>")
     assert_kind_of Nokogiri::HTML5::Document, Nokogiri::HTML5::Document.read_memory("<p>")

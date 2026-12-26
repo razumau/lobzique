@@ -208,6 +208,11 @@ module Lobzique
 
       # lobzique: do_xinclude is left out with XInclude.
 
+      # lobzique: native in Nokogiri. Nothing external is ever loaded.
+      def external_subset
+        nil
+      end
+
       alias_method :next, :next_sibling
       alias_method :previous, :previous_sibling
       alias_method :next=, :add_next_sibling
