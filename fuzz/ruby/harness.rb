@@ -110,14 +110,17 @@ module RubyFuzz
 
     # Parses, runs the operations and serializes everything. Returns, for
     # each of these steps, the exception it raised or nil, and with
-    # `states:` what the trees and the pool were before it.
+    # `states:` what the trees and the pool were before it and whether it was
+    # skipped: Nokogiri links a cycle before it raises for it, lobzique does not.
     def call
       outcomes = []
       states = []
       steps.each do |step, operation|
-        states << state if @states
+        before = state if @states
+        @skipped = false
         @log << operation
         outcomes << attempt { step.call }
+        states << [before, @skipped] if @states
         break if outcomes.length == 1 && outcomes[0]
       end
       [outcomes, states]
@@ -185,7 +188,8 @@ module RubyFuzz
       # A node or markup, for the methods that take either
       arg = (flags & 1 == 0) ? b : text(y, flags)
       @log[-1] = [kind % 34, a&.class&.name, b&.class&.name, arg.is_a?(String) ? arg : nil]
-      return if [a, b].any? { |node| own_ancestor?(node) }
+      @skipped = [a, b].any? { |node| own_ancestor?(node) }
+      return if @skipped
 
       case kind % 34
       when 0 then keep(a.add_child(arg))
