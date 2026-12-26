@@ -44,7 +44,7 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
 
   test:
-    name: Ruby ${{ matrix.ruby }}
+    name: Ruby ${{ matrix.ruby }}${{ matrix.jit && format(' with {0}', matrix.jit) }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -54,6 +54,16 @@ jobs:
           - '3.4'
           - '4.0'
           - '4.1'
+        jit: ['']
+        # Low thresholds compile most of the code that the tests run.
+        # ZJIT needs a call to profile before it compiles.
+        include:
+          - ruby: '4.1'
+            jit: YJIT
+            rubyopt: --yjit --yjit-call-threshold=1
+          - ruby: '4.1'
+            jit: ZJIT
+            rubyopt: --zjit --zjit-call-threshold=2
     steps:
       - uses: actions/checkout@v7
         with:
@@ -64,6 +74,15 @@ jobs:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
           cargo-cache: true
+      # A Ruby built without the JIT only warns about the option.
+      - name: Enable ${{ matrix.jit }}
+        if: matrix.jit
+        env:
+          JIT: ${{ matrix.jit }}
+          RUBYOPT: ${{ matrix.rubyopt }}
+        run: |
+          ruby -e 'abort "#{ENV["JIT"]} is off" unless RubyVM.const_get(ENV["JIT"]).enabled?'
+          echo "RUBYOPT=$RUBYOPT" >> "$GITHUB_ENV"
       - name: Run the tests
         run: bundle exec rake compile test
       - name: Run the nokogiri facade's tests
@@ -86,7 +105,7 @@ jobs:
         # The oldest and newest Ruby in CI: GC internals differ between them.
         ruby:
           - '3.3'
-          - '4.0'
+          - '4.1'
     steps:
       - uses: actions/checkout@v7
         with:
