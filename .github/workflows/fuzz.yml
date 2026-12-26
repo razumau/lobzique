@@ -111,13 +111,18 @@ jobs:
           elif [ "$TARGET" = xml_reader ] || [ "$TARGET" = xml_sax ] || [ "$TARGET" = xml_c14n ] || [ "$TARGET" = xml_scaling ]; then
             dict=(-dict="$PWD/fuzz/xml.dict")
           fi
+          # Up to 54 parses a unit: 64 KB takes more than the timeout under ASan.
+          max_len=65536
+          if [ "$TARGET" = html5_round_trip ]; then
+            max_len=16384
+          fi
           fork=()
           if [ "$FUZZ_WORKERS" -gt 1 ]; then
             # -fork ignores both by default.
             fork=(-fork="$FUZZ_WORKERS" -ignore_ooms=0 -ignore_timeouts=0)
           fi
           cargo fuzz run --target "$FUZZ_TARGET_TRIPLE" "$TARGET" "fuzz/corpus/$TARGET" "${seeds[@]}" -- \
-            -max_total_time="$FUZZ_SECONDS" -max_len=65536 -timeout=10 -malloc_limit_mb=512 "${dict[@]}" "${fork[@]}"
+            -max_total_time="$FUZZ_SECONDS" -max_len="$max_len" -timeout=10 -malloc_limit_mb=512 "${dict[@]}" "${fork[@]}"
       - name: Minimize the corpus
         run: cargo fuzz cmin --target "$FUZZ_TARGET_TRIPLE" "$TARGET"
       - name: Upload crashing inputs
