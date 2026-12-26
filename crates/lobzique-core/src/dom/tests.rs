@@ -534,6 +534,33 @@ fn an_ancestors_own_namespace_is_in_scope() {
 }
 
 #[test]
+fn an_index_finds_what_a_search_does() {
+    let mut doc = html();
+    let svg = doc.create_element(QualName::new(None, ns!(svg), local_name!("svg")));
+    let g = doc.create_element(QualName::new(None, ns!(svg), local_name!("g")));
+    let text = doc.create_text("t".into());
+    doc.append_child(svg, g).unwrap();
+    doc.append_child(g, text).unwrap();
+    doc.define_namespace(svg, Some(Prefix::from("a")), Namespace::from("urn:outer"));
+    doc.define_namespace(svg, None, Namespace::from("urn:default"));
+    doc.define_namespace(g, Some(Prefix::from("a")), Namespace::from("urn:inner"));
+    let index = NamespaceIndex::new(&doc);
+    for id in [text, g, svg, text] {
+        for prefix in [
+            None,
+            Some("a"),
+            Some("svg"),
+            Some("xml"),
+            Some("c"),
+            Some(""),
+        ] {
+            let prefix = prefix.map(str::as_bytes);
+            assert_eq!(index.search(id, prefix), doc.search_namespace(id, prefix));
+        }
+    }
+}
+
+#[test]
 fn blank_nodes_are_whitespace_text() {
     let mut doc = html();
     let blank = doc.create_text(" \t\r\n".into());

@@ -22,6 +22,7 @@ mod tree;
 
 pub use copy::CopyDepth;
 pub use html5ever::{LocalName, Namespace, Prefix, QualName};
+pub(crate) use namespace::NamespaceIndex;
 pub use namespace::{NamespaceDefinition, NamespaceRef};
 pub use node::{Attribute, Doctype, Element, NodeKind, NodeType, ProcessingInstruction};
 pub use reparent::{Position, ReparentError};

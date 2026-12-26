@@ -15,7 +15,7 @@ use super::source::{attribute, local_name, raw_attribute, Source, Sources};
 use super::syntax::{self, FACETS};
 use super::value::{Primitive, Value};
 use super::SchemaError;
-use crate::dom::NodeId;
+use crate::dom::{NamespaceIndex, NodeId};
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -73,6 +73,8 @@ impl Space {
 
 struct Compiler<'a> {
     sources: &'a [Source],
+    /// Of each source
+    namespaces: Vec<NamespaceIndex<'a>>,
     symbols: Symbols,
     globals: HashMap<(Space, Name), Place>,
     /// What a definition in a `redefine` replaced
@@ -105,6 +107,11 @@ pub(super) fn compile(sources: &Sources) -> Result<Components> {
     }
     let mut compiler = Compiler {
         sources: &sources.list,
+        namespaces: sources
+            .list
+            .iter()
+            .map(|source| NamespaceIndex::new(&source.document))
+            .collect(),
         symbols: Symbols::new(),
         globals: HashMap::new(),
         originals: HashMap::new(),
@@ -579,7 +586,9 @@ impl<'a> Compiler<'a> {
 
     /// The namespace of a prefix at an element. None if it has no definition.
     fn namespace(&self, place: Place, prefix: Option<&str>) -> Option<String> {
-        namespace(self.source(place), place.node, prefix)
+        let index = &self.namespaces[place.source];
+        let found = index.search(place.node, prefix.map(str::as_bytes))?;
+        Some(found.href.to_owned())
     }
 
     /// The name that a QName in a schema document refers to
@@ -948,9 +957,8 @@ impl<'a> Compiler<'a> {
                     facets.white_space = new;
                 }
                 "enumeration" => {
-                    let source = self.source(child);
                     let namespaces = |prefix: Option<&str>| {
-                        prefix_namespace(namespace(source, child.node, prefix), prefix)
+                        prefix_namespace(self.namespace(child, prefix), prefix)
                     };
                     let valid = simple::check(self, base, &text, &namespaces)
                         .map_err(|fault| bad(&format!("is not valid: {}", fault.message)))?;
@@ -1431,9 +1439,8 @@ impl<'a> Compiler<'a> {
                 "A value of type ID can't be given. [a-props-correct.3]",
             );
         }
-        let source = self.source(place);
         let namespaces =
-            |prefix: Option<&str>| prefix_namespace(namespace(source, place.node, prefix), prefix);
+            |prefix: Option<&str>| prefix_namespace(self.namespace(place, prefix), prefix);
         match simple::check(self, of_type, &text, &namespaces) {
             Ok(valid) => Ok(Some(ValueConstraint {
                 is_fixed,
@@ -1864,8 +1871,11 @@ impl<'a> Compiler<'a> {
             let text = self
                 .attribute(child, "xpath")
                 .expect("syntax::check found one");
-            let source = self.source(child);
-            let resolve = |prefix: &str| namespace(source, child.node, Some(prefix));
+            let index = &self.namespaces[child.source];
+            let resolve = |prefix: &str| {
+                let found = index.search(child.node, Some(prefix.as_bytes()))?;
+                Some(found.href.to_owned())
+            };
             let is_field = kind == "field";
             let Some(paths) = identity::parse(&text, is_field, &mut self.symbols, resolve) else {
                 let message =
@@ -1915,13 +1925,6 @@ impl<'a> Compiler<'a> {
         }
         Ok(())
     }
-}
-
-fn namespace(source: &Source, node: NodeId, prefix: Option<&str>) -> Option<String> {
-    let found = source
-        .document
-        .search_namespace(node, prefix.map(str::as_bytes))?;
-    Some(found.href.to_owned())
 }
 
 /// For [`simple::check`], to which no namespace for no prefix isn't an error

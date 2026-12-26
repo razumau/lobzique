@@ -12,7 +12,7 @@ use super::identity::Values;
 use super::simple::{self, normalize, Reference, Valid, WhiteSpace};
 use super::value::{Primitive, Value};
 use super::{code, shown, Fault, Violation, MAX_VIOLATIONS};
-use crate::dom::{Document, NodeId, NodeKind};
+use crate::dom::{Document, NamespaceIndex, NodeId, NodeKind};
 use crate::xml::cursor::{is_space, Cursor};
 use crate::xml::dtd::{Dtd, Entity};
 use std::borrow::Cow;
@@ -24,6 +24,7 @@ pub(super) fn validate(components: &Components, document: &Document) -> Vec<Viol
     let mut walk = Walk {
         components,
         document,
+        namespaces: NamespaceIndex::new(document),
         violations: Vec::new(),
         ids: HashSet::new(),
         id_references: Vec::new(),
@@ -44,6 +45,7 @@ pub(super) fn validate(components: &Components, document: &Document) -> Vec<Viol
 struct Walk<'a> {
     components: &'a Components,
     document: &'a Document,
+    namespaces: NamespaceIndex<'a>,
     violations: Vec<Violation>,
     ids: HashSet<String>,
     /// Each with the element and attribute that has it
@@ -175,9 +177,7 @@ impl<'a> Walk<'a> {
 
     /// The namespace of a prefix in a value
     fn namespace(&self, node: NodeId, prefix: Option<&str>) -> Result<Option<String>, ()> {
-        let found = self
-            .document
-            .search_namespace(node, prefix.map(str::as_bytes));
+        let found = self.namespaces.search(node, prefix.map(str::as_bytes));
         prefix_namespace(found.map(|namespace| namespace.href.to_owned()), prefix)
     }
 

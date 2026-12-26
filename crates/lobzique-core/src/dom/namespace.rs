@@ -4,7 +4,8 @@
 
 use super::{Document, DocumentKind, NodeId, NodeKind, QualName};
 use html5ever::{ns, LocalName, Namespace, Prefix};
-use std::collections::HashSet;
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
 use std::iter;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -266,26 +267,73 @@ impl Document {
     /// libxml2's `xmlSearchNs`. It also accepts the namespace of an ancestor element
     /// that has no definition in scope.
     pub fn search_namespace(&self, id: NodeId, prefix: Option<&[u8]>) -> Option<NamespaceRef<'_>> {
+        self.search_definitions(id, prefix, |node| {
+            self.namespace_definitions(node)
+                .iter()
+                .map(NamespaceRef::from)
+                .find(|namespace| namespace.prefix.map(str::as_bytes) == prefix)
+        })
+    }
+
+    /// `defined` finds the definition of the prefix on one node.
+    fn search_definitions<'a>(
+        &'a self,
+        id: NodeId,
+        prefix: Option<&[u8]>,
+        mut defined: impl FnMut(NodeId) -> Option<NamespaceRef<'a>>,
+    ) -> Option<NamespaceRef<'a>> {
         if prefix == Some(b"xml") {
             return Some(XML);
         }
-        let has_prefix =
-            |namespace: &NamespaceRef<'_>| namespace.prefix.map(str::as_bytes) == prefix;
         for node in iter::once(id).chain(self.ancestors(id)) {
-            let defined = self
-                .namespace_definitions(node)
-                .iter()
-                .map(NamespaceRef::from)
-                .find(has_prefix);
-            if defined.is_some() {
-                return defined;
+            let found = defined(node);
+            if found.is_some() {
+                return found;
             }
             if node != id && matches!(self.node_kind(node), NodeKind::Element(_)) {
-                if let Some(namespace) = self.namespace(node).filter(has_prefix) {
-                    return Some(namespace);
+                let own = self
+                    .namespace(node)
+                    .filter(|namespace| namespace.prefix.map(str::as_bytes) == prefix);
+                if own.is_some() {
+                    return own;
                 }
             }
         }
         None
+    }
+}
+
+type Definitions<'a> = HashMap<Option<&'a [u8]>, NamespaceRef<'a>>;
+
+/// `Document::search_namespace` for many searches in one document. A search does not
+/// depend on how many definitions an element has.
+pub(crate) struct NamespaceIndex<'a> {
+    document: &'a Document,
+    elements: RefCell<HashMap<NodeId, Definitions<'a>>>,
+}
+
+impl<'a> NamespaceIndex<'a> {
+    pub fn new(document: &'a Document) -> NamespaceIndex<'a> {
+        NamespaceIndex {
+            document,
+            elements: RefCell::default(),
+        }
+    }
+
+    pub fn search(&self, id: NodeId, prefix: Option<&[u8]>) -> Option<NamespaceRef<'a>> {
+        let mut elements = self.elements.borrow_mut();
+        self.document.search_definitions(id, prefix, |node| {
+            let definitions = elements.entry(node).or_insert_with(|| {
+                let mut definitions = HashMap::new();
+                for definition in self.document.namespace_definitions(node) {
+                    let namespace = NamespaceRef::from(definition);
+                    definitions
+                        .entry(namespace.prefix.map(str::as_bytes))
+                        .or_insert(namespace);
+                }
+                definitions
+            });
+            definitions.get(&prefix).copied()
+        })
     }
 }
