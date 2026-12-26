@@ -22,6 +22,7 @@ module Differential
     CASES = File.join(__dir__, "cases.yml")
     CRAWL_PIN = File.join(__dir__, "crawl.yml")
     CRAWL_DIR = File.join(ROOT, "tmp", "crawl")
+    XMLCONF_DIR = File.join(ROOT, "tmp", "xmlconf")
 
     # Section headers of the html5lib .dat format and WPT's extensions to it
     DAT_HEADERS = %w[#data #errors #new-errors #document-fragment #script-off
@@ -58,6 +59,22 @@ module Differential
         fixture_glob(glob).each do |path|
           yield Case.new(id: relative(path), source: glob[%r{\A[^/]+}], kind: :document, input: File.binread(path))
         end
+      end
+    end
+
+    # Documents for the xml mode. The cases for XML and Namespaces 1.1 are left
+    # out: the parser reads 1.0, as libxml2 does.
+    def each_xml
+      return enum_for(:each_xml) unless block_given?
+      raise ArgumentError, "no #{XMLCONF_DIR}; run script/fetch_xmlconf first" unless File.exist?(XMLCONF_DIR)
+
+      paths = Dir[File.join(XMLCONF_DIR, "**", "*.xml")].grep_v(%r{/(xml-1\.1|namespaces/1\.1)/})
+      paths.sort.each do |path|
+        id = path.delete_prefix("#{File.dirname(XMLCONF_DIR)}/")
+        yield Case.new(id: id, source: id[%r{\A[^/]+/[^/]+}], kind: :document, input: File.binread(path))
+      end
+      fixture_glob("**/*.xml").each do |path|
+        yield Case.new(id: relative(path), source: "fixtures", kind: :document, input: File.binread(path))
       end
     end
 

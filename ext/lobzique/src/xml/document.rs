@@ -1,5 +1,5 @@
 use super::node::{utf8_string, wrap, Node, NODE};
-use super::ELEMENT;
+use super::{c14n, ELEMENT};
 use crate::support::{c_string, call_initialize, displayed_class, obj_class, optional_arg};
 use crate::XML;
 use lobzique_core::dom::{self, CopyDepth, DocumentKind, NodeId, NodeType};
@@ -183,6 +183,11 @@ fn version(ruby: &Ruby, rb_self: Obj<Node>) -> Result<Option<RString>, Error> {
     Ok(version.map(|version| utf8_string(ruby, version)))
 }
 
+fn remove_namespaces(ruby: &Ruby, rb_self: Obj<Node>) -> Result<Obj<Node>, Error> {
+    with_arena_mut(ruby, rb_self, dom::Document::remove_namespaces)?;
+    Ok(rb_self)
+}
+
 pub fn init(ruby: &Ruby) -> Result<(), Error> {
     let class = ruby.get_inner(&DOCUMENT);
     class.define_singleton_method("new", method!(new, -1))?;
@@ -190,6 +195,8 @@ pub fn init(ruby: &Ruby) -> Result<(), Error> {
     class.define_method("root=", method!(set_root, 1))?;
     class.define_method("encoding", method!(encoding, 0))?;
     class.define_method("encoding=", method!(set_encoding, 1))?;
+    class.define_method("canonicalize", method!(c14n::canonicalize, -1))?;
+    class.define_method("remove_namespaces!", method!(remove_namespaces, 0))?;
     class.define_method("version", method!(version, 0))?;
     class.define_protected_method(
         "initialize_copy_with_args",

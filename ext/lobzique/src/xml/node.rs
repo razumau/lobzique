@@ -2,14 +2,15 @@
 
 use super::ELEMENT;
 use super::{
-    attr::ATTR, cdata::CDATA, comment::COMMENT, document, document_fragment::DOCUMENT_FRAGMENT,
-    dtd::DTD, namespace, node_set, text::TEXT,
+    attr::ATTR, c14n, cdata::CDATA, comment::COMMENT, document,
+    document_fragment::DOCUMENT_FRAGMENT, dtd::DTD, entity_reference::ENTITY_REFERENCE, namespace,
+    node_set, parse, processing_instruction::PROCESSING_INSTRUCTION, text::TEXT,
 };
 use crate::html5ever;
 use crate::support::{c_string, call_initialize, obj_class, warn_deprecated, yield_to_block};
 use crate::XML;
 use lobzique_core::dom::{
-    self, CopyDepth, Doctype, NamespaceRef, NodeId, NodeType, Position, ReparentError,
+    self, CopyDepth, Doctype, DocumentKind, NamespaceRef, NodeId, NodeType, Position, ReparentError,
 };
 use lobzique_core::{html5, xml};
 use magnus::{
@@ -20,7 +21,7 @@ use magnus::{
     rb_sys::AsRawValue,
     typed_data::{Obj, Writebarrier},
     value::{Lazy, Opaque},
-    DataTypeFunctions, Error, KwArgs, RArray, RClass, RString, Ruby, TypedData, Value,
+    DataTypeFunctions, Error, KwArgs, RArray, RClass, RHash, RString, Ruby, TypedData, Value,
 };
 use std::cell::{Cell, OnceCell, RefCell};
 use std::mem::size_of;
@@ -62,6 +63,8 @@ struct Owned {
     /// Node objects by node id: the `@node_cache` of Nokogiri. `None`
     /// until the own object of the document exists.
     cache: Cell<Option<Opaque<RArray>>>,
+    /// `Namespace` objects by prefix and URI, set along with `cache`.
+    namespaces: Cell<Option<Opaque<RHash>>>,
 }
 
 impl Owned {
@@ -69,6 +72,7 @@ impl Owned {
         Box::new(Owned {
             arena: RefCell::new(arena),
             cache: Cell::new(None),
+            namespaces: Cell::new(None),
         })
     }
 }
@@ -78,8 +82,13 @@ impl DataTypeFunctions for Node {
         if let Some(document) = self.document.get() {
             marker.mark_movable(document);
         }
-        if let Some(cache) = self.owned.get().and_then(|owned| owned.cache.get()) {
-            marker.mark(cache);
+        if let Some(owned) = self.owned.get() {
+            if let Some(cache) = owned.cache.get() {
+                marker.mark(cache);
+            }
+            if let Some(namespaces) = owned.namespaces.get() {
+                marker.mark(namespaces);
+            }
         }
     }
 
@@ -138,6 +147,9 @@ impl Node {
             let cache = ruby.ary_new();
             owned.cache.set(Some(cache.into()));
             document.writebarrier(cache);
+            let namespaces = ruby.hash_new();
+            owned.namespaces.set(Some(namespaces.into()));
+            document.writebarrier(namespaces);
         }
     }
 
@@ -165,6 +177,11 @@ impl Node {
     fn cache(&self, ruby: &Ruby) -> Result<RArray, Error> {
         let cache = self.owned(ruby)?.cache.get();
         Ok(ruby.get_inner(cache.expect("a document object has a node cache")))
+    }
+
+    pub fn namespaces(&self, ruby: &Ruby) -> Result<RHash, Error> {
+        let namespaces = self.owned(ruby)?.namespaces.get();
+        Ok(ruby.get_inner(namespaces.expect("a document object has a namespace table")))
     }
 
     pub fn document(&self, ruby: &Ruby) -> Result<Obj<Node>, Error> {
@@ -319,6 +336,16 @@ impl Node {
         rb_self.with_arena(ruby, |arena, id| arena.is_blank(id))
     }
 
+    fn line(ruby: &Ruby, rb_self: &Self) -> Result<u32, Error> {
+        rb_self.with_arena(ruby, |arena, id| arena.line(id))
+    }
+
+    fn set_line(ruby: &Ruby, rb_self: &Self, line: i32) -> Result<i32, Error> {
+        let known = u32::try_from(line).unwrap_or(0);
+        rb_self.with_arena_mut(ruby, move |arena, id| arena.set_line(id, known))?;
+        Ok(line)
+    }
+
     fn path(ruby: &Ruby, rb_self: &Self) -> Result<RString, Error> {
         let path = rb_self.with_arena(ruby, |arena, id| arena.path(id))?;
         Ok(utf8_string(ruby, path.as_deref().unwrap_or(b"?")))
@@ -350,14 +377,14 @@ impl Node {
         let definitions = rb_self.with_arena(ruby, |arena, id| {
             owned_namespaces(arena.namespace_definitions(id).iter().map(Into::into))
         })?;
-        wrap_namespaces(ruby, rb_self.document(ruby)?.as_value(), definitions)
+        wrap_namespaces(ruby, rb_self.document(ruby)?, definitions)
     }
 
     fn namespace_scopes(ruby: &Ruby, rb_self: &Self) -> Result<RArray, Error> {
         let scopes = rb_self.with_arena(ruby, |arena, id| {
             owned_namespaces(arena.namespace_scopes(id).into_iter())
         })?;
-        wrap_namespaces(ruby, rb_self.document(ruby)?.as_value(), scopes)
+        wrap_namespaces(ruby, rb_self.document(ruby)?, scopes)
     }
 
     fn encode_special_chars(ruby: &Ruby, _rb_self: &Self, string: Value) -> Result<RString, Error> {
@@ -383,10 +410,65 @@ impl Node {
                 .namespace(id)
                 .map(|ns| (ns.prefix.map(str::to_owned), ns.href.to_owned()))
         })?;
-        let document = rb_self.document(ruby)?.as_value();
+        let document = rb_self.document(ruby)?;
         namespace
             .map(|(prefix, href)| namespace::wrap(ruby, document, prefix, href))
             .transpose()
+    }
+
+    fn add_namespace_definition(
+        ruby: &Ruby,
+        rb_self: &Self,
+        prefix: Value,
+        href: Value,
+    ) -> Result<Option<Value>, Error> {
+        let prefix = optional_c_string(prefix)?
+            .map(|prefix| utf8_name(ruby, prefix))
+            .transpose()?;
+        // The href isn't looked at when the prefix is in scope. Then even `nil` is
+        // allowed.
+        let in_scope = rb_self.with_arena(ruby, |arena, id| {
+            let prefix = prefix.as_deref().map(str::as_bytes);
+            arena.search_namespace(id, prefix).is_some()
+        })?;
+        let href = if in_scope {
+            String::new()
+        } else {
+            utf8_name(ruby, c_string(href)?)?
+        };
+        let namespace = rb_self.with_arena_mut(ruby, move |arena, id| {
+            arena
+                .add_namespace_definition(id, prefix.as_deref(), &href)
+                .map(|ns| (ns.prefix.as_deref().map(str::to_owned), ns.href.to_string()))
+        })?;
+        let document = rb_self.document(ruby)?;
+        namespace
+            .map(|(prefix, href)| namespace::wrap(ruby, document, prefix, href))
+            .transpose()
+    }
+
+    /// `Node#namespace=`, native half. The Ruby half checks the argument.
+    fn set_namespace(
+        ruby: &Ruby,
+        rb_self: Obj<Self>,
+        namespace: Value,
+    ) -> Result<Obj<Self>, Error> {
+        let namespace = if namespace.is_nil() {
+            None
+        } else {
+            Some(namespace::unwrap(namespace)?)
+        };
+        rb_self.with_arena_mut(ruby, move |arena, id| {
+            let namespace = namespace.as_ref().map(|(prefix, href)| {
+                NamespaceRef {
+                    prefix: prefix.as_deref(),
+                    href,
+                }
+                .into()
+            });
+            arena.set_namespace(id, namespace);
+        })?;
+        Ok(rb_self)
     }
 
     fn html_standard_serialize(
@@ -403,7 +485,7 @@ impl Node {
         Ok(utf8_string(ruby, html))
     }
 
-    /// The XML and XHTML output of libxml2 for the node, transcoded and written
+    /// The XML, XHTML and HTML output of libxml2 for the node, transcoded and written
     /// to `io`.
     fn native_write_to(
         ruby: &Ruby,
@@ -422,7 +504,7 @@ impl Node {
             .map_err(|xml::HtmlUnsupported| {
                 Error::new(
                     ruby.exception_not_imp_error(),
-                    "libxml2's HTML serializer isn't supported; HTML documents use the HTML5 one",
+                    "HTML documents have no libxml2 HTML output, only the HTML5 one",
                 )
             })?;
         if let Some(string) = transcode(ruby, output)? {
@@ -431,19 +513,33 @@ impl Node {
         Ok(io)
     }
 
+    /// `Node#canonicalize`, without a call into Ruby for each node.
+    fn native_canonicalize(
+        ruby: &Ruby,
+        rb_self: &Self,
+        mode: Value,
+        inclusive_namespaces: Value,
+        with_comments: Value,
+    ) -> Result<RString, Error> {
+        let options = c14n::options(ruby, mode, inclusive_namespaces, with_comments)?;
+        let canonical = rb_self.with_arena(ruby, move |arena, id| {
+            xml::canonicalize(arena, xml::C14nSubset::Tree(id), &options)
+        })?;
+        c14n::result(ruby, canonical)
+    }
+
     fn prepend_newline_p(ruby: &Ruby, rb_self: &Self) -> Result<bool, Error> {
         rb_self.with_arena(ruby, html5::prepend_newline)
     }
 
-    /// The options are the parser options of libxml2. The HTML5 parser does
-    /// not use them, but they are still converted as Nokogiri converts them.
-    fn in_context(
-        ruby: &Ruby,
-        rb_self: &Self,
-        input: Value,
-        _options: i32,
-    ) -> Result<Value, Error> {
-        html5ever::in_context(ruby, rb_self, input)
+    /// The options are the parser options of libxml2. Only the XML parser uses
+    /// them.
+    fn in_context(ruby: &Ruby, rb_self: &Self, input: Value, options: i32) -> Result<Value, Error> {
+        let kind = rb_self.with_arena(ruby, |arena, _| arena.kind())?;
+        match kind {
+            DocumentKind::Html => html5ever::in_context(ruby, rb_self, input),
+            DocumentKind::Xml => parse::in_context(ruby, rb_self, input, options),
+        }
     }
 
     fn add_child_node(ruby: &Ruby, rb_self: &Self, node: Value) -> Result<Value, Error> {
@@ -474,7 +570,7 @@ impl Node {
         if !is_element {
             return Ok(ruby.qnil().as_value());
         }
-        let name = element_name(ruby, c_string(name)?)?;
+        let name = utf8_name(ruby, c_string(name)?)?;
         let bytes = c_string(value)?;
         rb_self.with_arena_mut(ruby, move |arena, id| {
             arena.set_attribute(id, &name, bytes);
@@ -489,7 +585,7 @@ impl Node {
     }
 
     fn set_name(ruby: &Ruby, rb_self: &Self, new_name: Value) -> Result<Value, Error> {
-        let name = element_name(ruby, c_string(new_name)?)?;
+        let name = utf8_name(ruby, c_string(new_name)?)?;
         rb_self.with_arena_mut(ruby, move |arena, id| arena.set_name(id, &name))?;
         Ok(new_name)
     }
@@ -510,6 +606,7 @@ impl Node {
             name: optional_c_string(name)?.unwrap_or_default(),
             public_id: optional_c_string(external_id)?,
             system_id: optional_c_string(system_id)?,
+            internal_subset: None,
         };
         let document = rb_self.document(ruby)?;
         let dtd = document::with_arena_mut(ruby, document, |arena| {
@@ -641,11 +738,16 @@ fn reparent(ruby: &Ruby, pivot: &Node, node: Value, position: Position) -> Resul
 /// for characters that the encoding lacks, as the encoder of libxml2 writes
 /// them. `None` for an encoding that Ruby does not know. libxml2 writes nothing
 /// for it.
-fn transcode(ruby: &Ruby, output: xml::Output) -> Result<Option<RString>, Error> {
-    let string = utf8_string(ruby, output.bytes);
-    let Some(label) = output.encoding else {
-        return Ok(Some(string));
+fn transcode(ruby: &Ruby, mut output: xml::Output) -> Result<Option<RString>, Error> {
+    let Some(mut label) = output.encoding else {
+        return Ok(Some(utf8_string(ruby, output.bytes)));
     };
+    if label.eq_ignore_ascii_case(b"UTF-16") {
+        // Little-endian with a byte order mark. Ruby writes big-endian.
+        label = b"UTF-16LE".to_vec();
+        output.bytes.splice(..0, "\u{FEFF}".bytes());
+    }
+    let string = utf8_string(ruby, output.bytes);
     let Some(encoding) = std::str::from_utf8(&label)
         .ok()
         .and_then(|label| ruby.find_encindex(label).ok())
@@ -672,7 +774,10 @@ fn character_reference(
     args: &[Value],
     _block: Option<Proc>,
 ) -> Result<String, Error> {
-    let character: u32 = args[0].funcall("ord", ())?;
+    // Ruby passes it in the encoding of the last conversion step: EUC-JP
+    // on the way to ISO-2022-JP.
+    let character: Value = args[0].funcall("encode", ("UTF-8",))?;
+    let character: u32 = character.funcall("ord", ())?;
     Ok(format!("&#{character};"))
 }
 
@@ -696,7 +801,7 @@ fn write_to_io(ruby: &Ruby, io: Value, string: RString) -> Result<(), Error> {
     }
 }
 
-fn optional_c_string(value: Value) -> Result<Option<Vec<u8>>, Error> {
+pub fn optional_c_string(value: Value) -> Result<Option<Vec<u8>>, Error> {
     if value.is_nil() {
         Ok(None)
     } else {
@@ -719,7 +824,7 @@ fn owned_namespaces<'a>(namespaces: impl Iterator<Item = NamespaceRef<'a>>) -> V
 
 fn wrap_namespaces(
     ruby: &Ruby,
-    document: Value,
+    document: Obj<Node>,
     namespaces: Vec<OwnedNamespace>,
 ) -> Result<RArray, Error> {
     let array = ruby.ary_new_capa(namespaces.len());
@@ -791,20 +896,19 @@ fn cache_index(id: NodeId) -> isize {
     isize::try_from(id.index()).expect("node ids fit in an isize")
 }
 
-/// The table of Nokogiri from node type to class, for the types of an HTML
-/// tree.
+/// The table of Nokogiri from node type to class, for the types of a tree here.
 fn class_for(ruby: &Ruby, node_type: NodeType) -> RClass {
     match node_type {
         NodeType::Element => ruby.get_inner(&ELEMENT),
         NodeType::Text => ruby.get_inner(&TEXT),
         NodeType::CDataSection => ruby.get_inner(&CDATA),
+        NodeType::EntityReference => ruby.get_inner(&ENTITY_REFERENCE),
         NodeType::Comment => ruby.get_inner(&COMMENT),
         NodeType::DocumentFragment => ruby.get_inner(&DOCUMENT_FRAGMENT),
         NodeType::Dtd => ruby.get_inner(&DTD),
         NodeType::Attribute => ruby.get_inner(&ATTR),
-        NodeType::ProcessingInstruction | NodeType::Document | NodeType::HtmlDocument => {
-            ruby.get_inner(&NODE)
-        }
+        NodeType::ProcessingInstruction => ruby.get_inner(&PROCESSING_INSTRUCTION),
+        NodeType::Document | NodeType::HtmlDocument => ruby.get_inner(&NODE),
     }
 }
 
@@ -851,7 +955,7 @@ fn new(ruby: &Ruby, class: RClass, args: &[Value]) -> Result<Value, Error> {
         "Passing a Node as the second parameter to Node.new is deprecated. Please pass a Document instead, \
          or prefer an alternative constructor like Node#add_child.",
     )?;
-    let name = element_name(ruby, c_string(args[0])?)?;
+    let name = utf8_name(ruby, c_string(args[0])?)?;
     let id = document::with_arena_mut(ruby, document, |arena| arena.create_element_named(&name))?;
     // `Node.new` gives an Element, as the node type of libxml2 decides.
     let class = if class.equal(node_class)? {
@@ -862,9 +966,9 @@ fn new(ruby: &Ruby, class: RClass, args: &[Value]) -> Result<Value, Error> {
     finish_new(ruby, document, id, class, args)
 }
 
-/// Names are atoms that the parser and the selector engine share, so they must
+/// Names and namespaces are atoms that the parser and the selector engine share, so they must
 /// be UTF-8, unlike in Nokogiri (ARCHITECTURE.md, departures).
-fn element_name(ruby: &Ruby, name: Vec<u8>) -> Result<String, Error> {
+fn utf8_name(ruby: &Ruby, name: Vec<u8>) -> Result<String, Error> {
     String::from_utf8(name)
         .map_err(|_| Error::new(ruby.exception_arg_error(), "invalid byte sequence in UTF-8"))
 }
@@ -895,6 +999,8 @@ pub fn init(ruby: &Ruby) -> Result<(), Error> {
     class.define_method("blank?", method!(Node::blank_p, 0))?;
     class.define_method("lang", method!(Node::lang, 0))?;
     class.define_method("path", method!(Node::path, 0))?;
+    class.define_method("line", method!(Node::line, 0))?;
+    class.define_method("line=", method!(Node::set_line, 1))?;
     class.define_method("pointer_id", method!(Node::pointer_id, 0))?;
     class.define_method(
         "encode_special_chars",
@@ -908,6 +1014,10 @@ pub fn init(ruby: &Ruby) -> Result<(), Error> {
         method!(Node::namespace_definitions, 0),
     )?;
     class.define_method("namespace_scopes", method!(Node::namespace_scopes, 0))?;
+    class.define_method(
+        "add_namespace_definition",
+        method!(Node::add_namespace_definition, 2),
+    )?;
     class.define_method("unlink", method!(Node::unlink, 0))?;
     class.define_method("native_content=", method!(Node::set_native_content, 1))?;
     class.define_method("node_name=", method!(Node::set_name, 1))?;
@@ -931,10 +1041,12 @@ pub fn init(ruby: &Ruby) -> Result<(), Error> {
     )?;
     class.define_private_method("replace_node", method!(Node::replace_node, 1))?;
     class.define_private_method("set", method!(Node::set, 2))?;
+    class.define_private_method("set_namespace", method!(Node::set_namespace, 1))?;
     class.define_private_method("compare", method!(Node::compare, 1))?;
     class.define_private_method("get", method!(Node::get, 1))?;
     class.define_private_method("in_context", method!(Node::in_context, 2))?;
     class.define_private_method("native_write_to", method!(Node::native_write_to, 4))?;
+    class.define_private_method("native_canonicalize", method!(Node::native_canonicalize, 3))?;
     class.define_private_method("prepend_newline?", method!(Node::prepend_newline_p, 0))?;
     class.define_private_method(
         "html_standard_serialize",

@@ -1,0 +1,26 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Writes seeds for the xml_schema fuzz target: a schema, its files and a document,
+# separated by NULs (fuzz/fuzz_targets/xml_schema.rs).
+#
+#   script/schema_seeds [directory]   default tmp/schema-seeds
+
+require "fileutils"
+require_relative "../test/differential/schema_generator"
+
+COUNT = 300
+FILES = %w[main.xsd a.xsd b.xsd].freeze
+
+target = ARGV.fetch(0, File.expand_path("../tmp/schema-seeds", __dir__))
+FileUtils.mkdir_p(target)
+
+fixtures = File.expand_path("../test/fixtures/nokogiri/files", __dir__)
+File.binwrite(File.join(target, "po"), %w[po.xsd po.xml].map { |name| File.binread(File.join(fixtures, name)) }.join("\0"))
+
+COUNT.times do |seed|
+  generator = Differential::SchemaGenerator.new(seed)
+  # A file that is missing is empty.
+  texts = FILES.map { |name| generator.files.fetch(name, "") }
+  File.binwrite(File.join(target, "generated-#{seed}"), [*texts, generator.documents(2).last].join("\0"))
+end

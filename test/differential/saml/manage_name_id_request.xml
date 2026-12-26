@@ -1,0 +1,1 @@
+<samlp:ManageNameIDRequest xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion" ID="_q" Version="2.0" IssueInstant="2024-01-01T00:00:00Z"><saml:NameID>n</saml:NameID><samlp:Terminate/></samlp:ManageNameIDRequest>

@@ -138,13 +138,6 @@ class TestNodeParseLobzique < Minitest::Test
     assert_same doc, set.document
   end
 
-  def test_xml_documents_are_not_supported
-    doc = Lobzique::XML::Document.new
-    doc.root = Lobzique::XML::Node.new("r", doc)
-    assert_raises(NotImplementedError) { doc.root.parse("<a/>") }
-    assert_raises(NotImplementedError) { Lobzique::XML::DocumentFragment.new(doc, "<a/>", doc.root) }
-  end
-
   def test_limits
     div = Lobzique::HTML5(HTML).at_css("div")
     assert_raises(ArgumentError) { div.parse("<div>" * 401) }

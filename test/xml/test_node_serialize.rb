@@ -4,7 +4,7 @@ require "test_helper"
 require "nokogiri"
 require "stringio"
 
-# XML and XHTML output, libxml2's serializer behind native_write_to. Adapted
+# XML, XHTML and HTML output, libxml2's serializers behind native_write_to. Adapted
 # from test/fixtures/nokogiri/xml/test_node.rb, test_cdata.rb and
 # test_text.rb onto documents built with XML::Document.new, from
 # html5/test_encoding.rb and test_nokogumbo.rb, and from premailer's calls
@@ -31,7 +31,7 @@ module SerializeContract
     assert_includes io.string, "<e></e>"
   end
 
-  ["xml", "xhtml"].each do |type|
+  ["xml", "xhtml", "html"].each do |type|
     define_method(:"test_write_#{type}_to") do
       io = StringIO.new
       assert xml.send(:"write_#{type}_to", io)
@@ -138,6 +138,58 @@ module SerializeContract
     XML
   end
 
+  # What inline_svg does with every image
+  def test_svg_as_html
+    svg = <<~SVG
+      <?xml version="1.0" encoding="UTF-8"?>
+      <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "svg11.dtd">
+      <!-- icon --><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><title/><style>a &gt; b {}</style><use xlink:href="#a b"/><text>é &amp;</text></svg>
+    SVG
+    doc = root.XML(svg)
+    assert_equal <<~HTML, doc.to_html
+      <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "svg11.dtd">
+      <!-- icon --><svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><title></title><style>a > b {}</style><use xlink:href="#a b"></use><text>é &amp;</text></svg>
+    HTML
+    assert_equal "<title></title>", doc.root.children.first.to_html[/<title.*/].sub(/ xmlns.*?>/, ">")
+    assert_equal "é &amp;", doc.at_css("text").inner_html
+  end
+
+  def test_elements_with_html_names_as_html
+    doc = root.XML(%(<div><br/><a href=" é b" name="x y" title="&quot;" disabled="no">x</a><ul><li/><li>y</li></ul><p/><pre><b/><i/></pre></div>))
+    assert_equal <<~HTML.chomp, doc.root.to_html(encoding: "UTF-8")
+      <div>
+      <br><a href="%C3%A9%20b" name="x%20y" title='"' disabled>x</a><ul>
+      <li>
+      <li>y</li>
+      </ul>
+      <p></p>
+      <pre><b></b><i></i></pre>
+      </div>
+    HTML
+  end
+
+  def test_html_without_an_encoding
+    doc = root.XML("<r>é<!--é€ \u{1F600}--></r>")
+    assert_equal "<r>&#xE9;<!--&eacute;&euro; &#128512;--></r>", doc.root.to_html
+  end
+
+  def test_html_declares_its_encoding
+    meta = %(<meta http-equiv="Content-Type" content="text/html; charset=%s">)
+    doc = -> { root.XML("<html><head><b/></head></html>") }
+    assert_equal "<html><head>\n#{meta % "UTF-8"}\n<b></b>\n</head></html>\n", doc.call.to_html(encoding: "UTF-8")
+    assert_equal "<html><head><b></b></head></html>\n", doc.call.to_html
+    latin = root.XML(%(<html><head><meta content="text/html; charset=latin1" http-equiv="content-type"/></head></html>))
+    assert_includes latin.to_html(encoding: "UTF-8"), %(content="text/html; charset=UTF-8")
+  end
+
+  def test_characters_that_a_multibyte_encoding_lacks
+    assert_equal "<a>&#223;</a>".b, root.XML("<a>ß</a>").root.to_xml(encoding: "ISO-2022-JP").b
+  end
+
+  def test_utf_16_is_little_endian
+    assert_equal "\uFEFF<a/>".encode("UTF-16LE").b, root.XML("<a/>").root.to_xml(encoding: "UTF-16").b
+  end
+
   def test_a_write_that_raises_ends_the_output_quietly
     io = Object.new
     def io.write(_) = raise(IOError, "closed stream")
@@ -165,8 +217,10 @@ class TestNodeSerializeLobzique < Minitest::Test
 
   def root = Lobzique
 
-  # A departure: libxml2's HTML serializer isn't ported (ARCHITECTURE.md)
-  def test_xml_documents_have_no_html_output
-    assert_raises(NotImplementedError) { xml.root.to_html }
+  # A departure: libxml2 adds the meta to the document too (ARCHITECTURE.md).
+  def test_html_output_does_not_change_the_document
+    doc = root.XML("<html><head/></html>")
+    doc.to_html(encoding: "UTF-8")
+    assert_nil doc.at_css("meta")
   end
 end

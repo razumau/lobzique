@@ -22,6 +22,7 @@ mod tree;
 
 pub use copy::CopyDepth;
 pub use html5ever::{LocalName, Namespace, Prefix, QualName};
+pub(crate) use namespace::NamespaceIndex;
 pub use namespace::{NamespaceDefinition, NamespaceRef};
 pub use node::{Attribute, Doctype, Element, NodeKind, NodeType, ProcessingInstruction};
 pub use reparent::{Position, ReparentError};
@@ -68,6 +69,9 @@ pub struct Document {
     encoding: Option<Vec<u8>>,
     /// libxml2's `doc->version`. Only XML documents have it.
     version: Option<Vec<u8>>,
+    /// The standalone declaration, if there is one. `htmlNewDocNoDtD` makes HTML
+    /// documents standalone.
+    standalone: Option<bool>,
     /// The tree root and position in that tree of each node. Built
     /// when comparisons have walked as many links as there are nodes. Dropped
     /// when the tree changes (`tree::document_order`).
@@ -82,6 +86,7 @@ impl Document {
             nodes: vec![Node::new(NodeKind::Document)],
             encoding: None,
             version: None,
+            standalone: (kind == DocumentKind::Html).then_some(true),
             order: OnceCell::new(),
             order_walked: Cell::new(0),
         }
@@ -96,12 +101,14 @@ impl Document {
                 name: "html".into(),
                 public_id: Some("-//W3C//DTD HTML 4.0 Transitional//EN".into()),
                 system_id: Some("http://www.w3.org/TR/REC-html40/loose.dtd".into()),
+                internal_subset: None,
             }
         } else {
             Doctype {
                 name: "html".into(),
                 public_id,
                 system_id,
+                internal_subset: None,
             }
         };
         let doctype = document.create_doctype(doctype);
@@ -131,6 +138,14 @@ impl Document {
         self.version = version;
     }
 
+    pub fn standalone(&self) -> Option<bool> {
+        self.standalone
+    }
+
+    pub fn set_standalone(&mut self, standalone: Option<bool>) {
+        self.standalone = standalone;
+    }
+
     pub fn node_ids(&self) -> impl ExactSizeIterator<Item = NodeId> {
         (0..self.nodes.len()).map(NodeId::from_index)
     }
@@ -156,14 +171,15 @@ impl Document {
             NodeKind::Text(_) => Some(b"text"),
             NodeKind::Comment(_) => Some(b"comment"),
             NodeKind::Doctype(doctype) => Some(&doctype.name),
+            NodeKind::EntityReference(name) => Some(name),
             NodeKind::ProcessingInstruction(pi) => Some(&pi.target),
             NodeKind::Document | NodeKind::DocumentFragment | NodeKind::CData(_) => None,
         }
     }
 
     /// libxml2's `xmlNodeSetName`: renames an element or attribute and keeps
-    /// its namespace, or renames a doctype or processing instruction. Other
-    /// nodes keep their fixed names.
+    /// its namespace, or renames a doctype, processing instruction or entity
+    /// reference. Other nodes keep their fixed names.
     pub fn set_name(&mut self, id: NodeId, name: &str) {
         match &mut self.node_mut(id).kind {
             NodeKind::Element(Element {
@@ -173,16 +189,26 @@ impl Document {
                 name: qual_name, ..
             }) => qual_name.local = LocalName::from(name),
             NodeKind::Doctype(doctype) => doctype.name = name.into(),
+            NodeKind::EntityReference(entity) => *entity = name.into(),
             NodeKind::ProcessingInstruction(pi) => pi.target = name.into(),
             _ => {}
         }
     }
 
     pub fn create_element(&mut self, name: QualName) -> NodeId {
+        self.create_element_defining(name, Vec::new())
+    }
+
+    /// An element with namespace definitions. Their prefixes must differ.
+    pub(crate) fn create_element_defining(
+        &mut self,
+        name: QualName,
+        namespace_definitions: Vec<NamespaceDefinition>,
+    ) -> NodeId {
         self.create(NodeKind::Element(Element {
             name,
             attributes: Vec::new(),
-            namespace_definitions: Vec::new(),
+            namespace_definitions,
         }))
     }
 
@@ -244,6 +270,10 @@ impl Document {
         self.create(NodeKind::CData(text))
     }
 
+    pub fn create_entity_reference(&mut self, name: Vec<u8>) -> NodeId {
+        self.create(NodeKind::EntityReference(name))
+    }
+
     pub fn create_comment(&mut self, text: Vec<u8>) -> NodeId {
         self.create(NodeKind::Comment(text))
     }
@@ -261,6 +291,20 @@ impl Document {
             target,
             data,
         }))
+    }
+
+    /// The line of the input where the markup of a node ended, for elements that of
+    /// the start tag. Counted from 1. 0 for a node that the XML parser didn't make.
+    /// That of an attribute is its element's, as in libxml2.
+    pub fn line(&self, id: NodeId) -> u32 {
+        match (self.node_kind(id), self.parent(id)) {
+            (NodeKind::Attribute(_), Some(element)) => self.node(element).line,
+            _ => self.node(id).line,
+        }
+    }
+
+    pub fn set_line(&mut self, id: NodeId, line: u32) {
+        self.node_mut(id).line = line;
     }
 
     /// Bytes that the arena holds on the heap, for `ObjectSpace.memsize_of`.

@@ -380,17 +380,11 @@ class TestCSSLobzique < Minitest::Test
   def doctypes = [Lobzique::HTML5::Document]
 
   def test_contexts_survive_compaction
-    skip "needs GC.verify_compaction_references" unless GC.respond_to?(:verify_compaction_references)
-
     doc = Lobzique::HTML5::Document.parse("<p class=a></p>")
     contexts = Array.new(50) { Lobzique::XML::XPathContext.new(doc.at_css("p")) }
     selector = Lobzique::CSS::Selector.new(".a", prefixes: ["self::"], doctype: :html5)
     doc = nil # rubocop:disable Lint/UselessAssignment
-    begin
-      GC.verify_compaction_references(expand_heap: true, toward: :empty)
-    rescue NotImplementedError
-      skip "this platform can't compact"
-    end
+    verify_compaction
     contexts.each { |context| assert_equal ["p"], context.evaluate(selector).map(&:name) }
   end
 

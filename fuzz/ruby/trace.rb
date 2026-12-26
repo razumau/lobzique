@@ -1,7 +1,7 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# Runs api.rb with coverage of the Ruby code that it loads after this point.
+# Runs the target that RUBY_FUZZ_TARGET names (api or xml) with coverage of the Ruby code that it loads after this point.
 # The coverage feeds libFuzzer, next to the coverage of the extension.
 # The dependencies load first, so their branches do not crowd the counters
 # of Ruzzy. The file is executable, because the -fork of libFuzzer runs
@@ -16,4 +16,4 @@ require "loofah"
 require "rails-html-sanitizer"
 require "yaml"
 
-Ruzzy.trace("api.rb")
+Ruzzy.trace("#{ENV.fetch("RUBY_FUZZ_TARGET", "api")}.rb")

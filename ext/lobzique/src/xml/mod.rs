@@ -1,12 +1,20 @@
 pub mod attr;
+mod c14n;
 pub mod cdata;
 pub mod comment;
 pub mod document;
 pub mod document_fragment;
 pub mod dtd;
+pub mod entity_reference;
+pub mod input;
 pub mod namespace;
 pub mod node;
 pub mod node_set;
+pub mod parse;
+pub mod processing_instruction;
+pub mod reader;
+pub mod sax;
+mod schema;
 pub mod syntax_error;
 pub mod text;
 pub mod xpath_context;
@@ -32,6 +40,7 @@ pub fn init(ruby: &Ruby) -> Result<(), Error> {
     node::init(ruby)?;
     attr::init(ruby)?;
     dtd::init(ruby)?;
+    entity_reference::init(ruby)?;
     ruby.get_inner(&ELEMENT);
     ruby.get_inner(&CHARACTER_DATA);
     comment::init(ruby)?;
@@ -39,6 +48,11 @@ pub fn init(ruby: &Ruby) -> Result<(), Error> {
     cdata::init(ruby)?;
     document_fragment::init(ruby)?;
     document::init(ruby)?;
+    parse::init(ruby)?;
+    processing_instruction::init(ruby)?;
+    reader::init(ruby)?;
+    sax::init(ruby)?;
+    schema::init(ruby)?;
     xpath_context::init(ruby)?;
     Ok(())
 }

@@ -131,6 +131,13 @@ sources:
           - "test/xml/test_unparented_node.rb"
           - "test/xml/test_document.rb"
           - "test/xml/test_document_fragment.rb"
+          - "test/xml/test_reader.rb"
+          - "test/xml/test_builder.rb"
+          - "test/xml/test_c14n.rb"
+          - "test/xml/test_schema.rb"
+          - "test/xml/sax/test_*.rb"
+          - "test/xml/test_namespace.rb"
+          - "test/namespaces/*.rb"
           - "test/xml/test_text.rb"
           - "test/xml/test_comment.rb"
           - "test/xml/test_cdata.rb"
@@ -142,11 +149,36 @@ sources:
           - "test/html4/test_document.rb"
           - "test/html4/test_document_fragment.rb"
           - "test/html4/test_node.rb"
+          - "test/html4/test_builder.rb"
           - "test/html4/test_attributes.rb"
           - "test/html4/test_comments.rb"
+          - "test/files/snuggles.xml"
           - "test/files/staff.xml"
+          - "test/files/po.xml"
+          - "test/files/po.xsd"
+          - "test/files/valid_bar.xml"
+          - "test/files/foo/foo.xsd"
+          - "test/files/bar/bar.xsd"
+          - "test/files/saml/*.xsd"
           - "test/files/tlm.html"
           - "test/files/huge-xpath-query.txt"
+        strip: test
+        to: .
+
+  ruby-saml:
+    repo: SAML-Toolkits/ruby-saml
+    ref: 8c395b5d75a2c4cd5516a705171b16a80cf19c35 # v1.18.1
+    license: MIT
+    license_files: [LICENSE]
+    purpose: >-
+      The SAML 2.0 schemas of OASIS and the W3C, as SAML gems bundle them, and
+      messages and metadata to validate, attacks among them. The differential
+      harness mutates them (--mode schema).
+    files:
+      - include: ["lib/schemas/*.xsd"]
+        strip: lib
+        to: .
+      - include: ["test/responses/**", "test/logout_requests/*", "test/metadata/*"]
         strip: test
         to: .
 
@@ -160,11 +192,20 @@ sources:
     purpose: >-
       libxml2's XPath regression expressions, one per line: the expr ones
       need no document. The differential harness evaluates them with
-      Nokogiri and lobzique on an HTML page.
+      Nokogiri and lobzique on an HTML page. Its canonicalization cases:
+      documents, XPath node sets, inclusive prefixes (.ns) and output. They
+      include the examples of the W3C specifications, the interop cases for
+      Canonical XML 1.1 and Merlin Hughes's.
     files:
       - include: ["test/XPath/expr/*", "test/XPath/tests/*"]
         strip: test/XPath
         to: xpath
+      - include: ["test/c14n/**"]
+        strip: test/c14n
+        to: c14n/test
+      - include: ["result/c14n/**"]
+        strip: result/c14n
+        to: c14n/result
 
   loofah:
     repo: flavorjones/loofah

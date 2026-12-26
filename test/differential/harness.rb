@@ -85,7 +85,7 @@ module Differential
       cases.each do |kase|
         expected = observe(@oracle, kase)
         actual = @implementation ? observe(@implementation, kase) : expected
-        known = @known.find { |k| k[:pattern].match?(kase.id) }
+        known = find_known(kase, expected, actual)
         tally = @counts[kase.source]
         if expected == actual
           tally[:pass] += 1
@@ -99,6 +99,8 @@ module Differential
       end
       self
     end
+
+    def find_known(kase, _expected, _actual) = @known.find { |k| k[:pattern].match?(kase.id) }
 
     def ok? = @failures.empty?
 
@@ -145,7 +147,7 @@ module Differential
             lines << "#{indent}  #{name}=#{attr.value.inspect}"
           end
         end
-        node.children.to_a.reverse_each { |child| stack << [child, depth + 1] }
+        children(node).reverse_each { |child| stack << [child, depth + 1] }
       end
       lines
     end
@@ -160,7 +162,7 @@ module Differential
         line = node.path
         line += " #{node.namespaces.keys.join(",")} lang=#{node.lang.inspect}" if node.element?
         lines << line
-        node.children.to_a.reverse_each { |child| stack << child }
+        children(node).reverse_each { |child| stack << child }
       end
       lines
     end
@@ -196,6 +198,8 @@ module Differential
         end
       end
     end
+
+    def children(node) = node.children.to_a
 
     def describe(root, node)
       if node.element?

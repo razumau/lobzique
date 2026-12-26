@@ -12,7 +12,9 @@ pub struct XmlError<'a> {
     pub level: i32,
     pub file: Value,
     pub line: u64,
+    pub column: u64,
     pub str1: Option<&'a [u8]>,
+    pub path: Option<&'a [u8]>,
 }
 
 /// An instance of `class`, with every instance variable Nokogiri sets.
@@ -24,10 +26,11 @@ pub fn wrap(ruby: &Ruby, class: RClass, error: &XmlError) -> Result<Exception, E
     object.ivar_set("@level", error.level)?;
     object.ivar_set("@file", error.file)?;
     object.ivar_set("@line", error.line)?;
+    object.ivar_set("@path", error.path.map(|path| utf8_string(ruby, path)))?;
     object.ivar_set("@str1", error.str1.map(|str1| utf8_string(ruby, str1)))?;
     object.ivar_set("@str2", ruby.qnil())?;
     object.ivar_set("@str3", ruby.qnil())?;
     object.ivar_set("@int1", 0)?;
-    object.ivar_set("@column", 0)?;
+    object.ivar_set("@column", error.column)?;
     Ok(Exception::from_value(exception).expect("an instance of an exception class"))
 }

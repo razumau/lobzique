@@ -1,8 +1,8 @@
-use super::node::utf8_string;
+use super::node::{utf8_string, Node};
 use crate::XML;
 use magnus::{
-    method, prelude::*, value::Lazy, DataTypeFunctions, Error, RClass, RString, Ruby, TypedData,
-    Value,
+    method, prelude::*, typed_data::Obj, value::Lazy, DataTypeFunctions, Error, RClass, RString,
+    Ruby, TypedData, Value,
 };
 
 pub static NAMESPACE: Lazy<RClass> = Lazy::new(|ruby| {
@@ -11,8 +11,7 @@ pub static NAMESPACE: Lazy<RClass> = Lazy::new(|ruby| {
         .unwrap()
 });
 
-/// A copy of the prefix and URI. libxml2 shares one `xmlNs` among the nodes
-/// that use it, and Nokogiri one object. Here each call makes a new one
+/// A copy of the prefix and URI. A document has one object for each pair
 /// (ARCHITECTURE.md, departures).
 #[derive(TypedData)]
 #[magnus(class = "Lobzique::XML::Namespace", free_immediately)]
@@ -38,13 +37,30 @@ impl Namespace {
 
 pub fn wrap(
     ruby: &Ruby,
-    document: Value,
+    document: Obj<Node>,
     prefix: Option<String>,
     href: String,
 ) -> Result<Value, Error> {
+    let objects = document.namespaces(ruby)?;
+    // Neither part has a zero byte.
+    let key = match &prefix {
+        Some(prefix) => format!("{prefix}\0{href}"),
+        None => href.clone(),
+    };
+    let key = utf8_string(ruby, key);
+    if let Some(namespace) = objects.get(key) {
+        return Ok(namespace);
+    }
     let namespace = ruby.obj_wrap_as(Namespace { prefix, href }, ruby.get_inner(&NAMESPACE));
     namespace.ivar_set("@document", document)?;
+    objects.aset(key, namespace)?;
     Ok(namespace.as_value())
+}
+
+/// The prefix and URI of a `Namespace` that Ruby code gave.
+pub fn unwrap(namespace: Value) -> Result<(Option<String>, String), Error> {
+    let namespace = <&Namespace>::try_convert(namespace)?;
+    Ok((namespace.prefix.clone(), namespace.href.clone()))
 }
 
 pub fn init(ruby: &Ruby) -> Result<(), Error> {

@@ -325,11 +325,11 @@ class TestParsingLobzique < Minitest::Test
     assert_equal "1:0: ERROR: Unexpected token", error.to_s
   end
 
-  # A departure: one Namespace object per call, not per libxml2 xmlNs
-  def test_namespaces_are_not_shared
-    svg = Lobzique::HTML5.fragment("<svg></svg>").children[0]
-    assert_equal svg.namespace.href, svg.namespace.href
-    refute_same svg.namespace, svg.namespace
+  # A departure: one Namespace object per prefix and URI, not per libxml2 xmlNs
+  def test_equal_namespaces_are_one_object
+    first, second = Lobzique::HTML5.fragment("<svg></svg><svg></svg>").children.to_a
+    assert_same first.namespace, second.namespace
+    refute_same first.namespace, Lobzique::HTML5.fragment("<svg></svg>").children[0].namespace
   end
 
   # A departure: interrupts are handled between chunks of input, as between

@@ -18,8 +18,8 @@ rules:
     scope: noise
     note: name match only; mechanize's receivers are links
   - match: '\ANokogiri::XML::Node#to_xml\z'
-    scope: out:xml
-    note: no HTML-domain gem calls it (amazing_print's match is its own formatter)
+    scope: in
+    note: XML gems call it (docs/xml.md); amazing_print's match is its own formatter
 
   # ------------------------------------------------- confirmed by reading the call sites
   - match: '\ANokogiri::XML::Node#(traverse|add_child|attribute|child|first_element_child|next_element|previous_element|prepend_child|swap)\z'
@@ -62,14 +62,17 @@ rules:
     note: the xpath gem translates CSS to XPath for Capybara rack_test (test-time only); the core writes the strings Nokogiri's visitor does (plan.md decision 2)
 
   # ------------------------------------------------- out of scope (before the HTML4 rule)
-  - match: '\ANokogiri::(XML::SAX|HTML4::SAX)'
+  - match: '\ANokogiri::HTML4::SAX'
     scope: out:sax
-    note: truncato subclasses Nokogiri::XML::SAX::Document and drives the HTML4 SAX parser
-  - match: '\ANokogiri::HTML4::Builder\z'
-    scope: out:xml
-    note: only XML-domain gems use it
+    note: truncato drives the HTML4 SAX parser
 
   # ------------------------------------------------- decided in plan.md
+  - match: '\ANokogiri::(XML|HTML4|HTML5)::Builder\b'
+    scope: in
+    note: roo, activemerchant and fog write XML with it (docs/xml.md)
+  - match: '\ANokogiri::XML::Node#(add_namespace|add_namespace_definition|namespace_definitions|namespace=|default_namespace=)\z'
+    scope: in
+    note: representable and rubyXL define namespaces with them (docs/xml.md)
   - match: '\ANokogiri::XML::Searchable#(xpath|at_xpath)\z'
     scope: in
     note: location-path subset covering the fixed expressions HTML gems use; anything else raises (plan.md decision 2)
@@ -77,8 +80,38 @@ rules:
     scope: in
     note: HTML4 names and hierarchy kept, but they parse and serialize with the HTML5 parser (plan.md decision 3)
   - match: '\ANokogiri::XML::Document\.parse\z'
-    scope: later:xml
-    note: inline_svg parses SVG files with it at runtime; Loofah's XML document classes use it; XML comes after the HTML work (plan.md decision 4)
+    scope: in
+    note: inline_svg parses SVG files with it at runtime; Loofah's XML document classes use it (docs/xml.md)
   - match: '\ANokogiri\.XML\z'
-    scope: later:xml
-    note: only mechanize among HTML-domain gems (XML responses); XML comes after the HTML work (plan.md decision 4)
+    scope: in
+    note: only mechanize among HTML-domain gems (XML responses) (docs/xml.md)
+  - match: '\ANokogiri::XML::SAX\b'
+    scope: in
+    note: XmlMini's Nokogiri backends, nori, multi_xml, sax-machine, simple_xlsx_reader and fog-xml parse with it (docs/xml.md)
+  - match: '\ANokogiri::XML::(XML_C14N_|Node#canonicalize\z)'
+    scope: in
+    note: ruby-saml, saml_idp, akami and activemerchant sign and check signatures with it (docs/xml.md)
+  - match: '\ANokogiri::XML(::|\.)Schema\b'
+    scope: in
+    note: ruby-saml, samlr and caxlsx validate with it (docs/xml.md)
+  - match: '\ANokogiri::XML(::|\.)Reader\b'
+    scope: in
+    note: creek and roo read sheets with it (docs/xml.md)
+  - match: '\ANokogiri::XML(\z|\.(fragment|parse)\z|::(Comment|DTD|Element|ParseOptions|SyntaxError|XPath::SyntaxError|Node::SaveOptions)\b)'
+    scope: in
+    note: XML gems parse and build with it (docs/xml.md)
+  - match: '\ANokogiri::XML::Document#(collect_namespaces|errors|remove_namespaces!|root=|url|version)\z'
+    scope: in
+    note: XML gems call it (docs/xml.md)
+  - match: '\ANokogiri::XML::(DocumentFragment#parse_options|Node#(document\?|name=|node_type|serialize)|NodeSet#(document=|set))\z'
+    scope: in
+    note: XML gems call it (docs/xml.md)
+  - match: '\ANokogiri::XML::Document#validate\z'
+    scope: out:xml
+    note: DTD validation (docs/xml.md, out of scope)
+  - match: '\ANokogiri(\.Slop|::XML::Document#slop!)\z'
+    scope: out:xml
+    note: the Slop decorator
+  - match: '\ANokogiri\.parse\z'
+    scope: out:xml
+    note: the facade defines it

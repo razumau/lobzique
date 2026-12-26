@@ -214,11 +214,12 @@ impl Document {
                 NodeKind::Attribute(_) => false,
                 _ => continue,
             };
-            self.resolve_prefix(node, is_element);
+            let in_undeclared_default = self.resolve_prefix(node, is_element);
             let Some(parent) = self.parent(node).filter(|_| is_element) else {
                 continue;
             };
             if namespace_inheritance
+                && !in_undeclared_default
                 && self.namespace(node).is_none()
                 && self.namespace(parent).is_some()
             {
@@ -232,7 +233,7 @@ impl Document {
                 }
             }
             self.drop_definitions_in_scope(node, parent);
-            if self.namespace(node).is_some() {
+            if in_undeclared_default || self.namespace(node).is_some() {
                 pending.extend_from_slice(self.attributes(node));
                 pending.extend(self.children(node));
             }
@@ -240,35 +241,37 @@ impl Document {
     }
 
     /// A name written `prefix:local`, with no namespace or the default one,
-    /// takes the namespace that the prefix now refers to. Attributes
-    /// with `xmlns` stay as they are. libxml2 also gives an element
-    /// without a prefix the default namespace in scope. Nothing here defines
-    /// one.
-    fn resolve_prefix(&mut self, id: NodeId, is_element: bool) {
+    /// takes the namespace that the prefix now refers to. An element without
+    /// a prefix takes the default namespace in scope, if there is one.
+    /// Attributes with `xmlns` stay as they are. `true` for an element without
+    /// a prefix where `xmlns=""` applies. libxml2 has a namespace for that,
+    /// so the element doesn't inherit one.
+    fn resolve_prefix(&mut self, id: NodeId, is_element: bool) -> bool {
         if self
             .namespace(id)
             .is_some_and(|namespace| namespace.prefix.is_some())
         {
-            return;
+            return false;
         }
         let Some(name) = self.local_name(id) else {
-            return;
+            return false;
         };
-        let Some((prefix, local)) = split_qualified_name(name) else {
-            return;
+        let (prefix, local) = match split_qualified_name(name) {
+            Some((prefix, local)) => (Some(prefix), local),
+            None => (None, &**name),
         };
-        if !is_element && prefix == "xmlns" {
-            return;
+        if !is_element && matches!(prefix, None | Some("xmlns")) {
+            return false;
         }
-        let Some(namespace) = self.search_namespace(id, prefix.as_bytes()) else {
-            return;
+        let Some(namespace) = self.search_namespace(id, prefix.map(str::as_bytes)) else {
+            return false;
         };
-        let name = QualName::new(
-            Some(Prefix::from(prefix)),
-            Namespace::from(namespace.href),
-            LocalName::from(local),
-        );
+        if prefix.is_none() && namespace.href.is_empty() {
+            return true;
+        }
+        let name = self.qualified_name(is_element, namespace.into(), LocalName::from(local));
         self.rename(id, name);
+        false
     }
 
     /// Definitions that the new parent already has in scope with the same
@@ -299,7 +302,7 @@ fn may_contain(parent: NodeType, child: NodeType) -> bool {
     use NodeType::*;
     let content = matches!(
         child,
-        Element | ProcessingInstruction | Comment | Text | CDataSection
+        Element | ProcessingInstruction | Comment | Text | CDataSection | EntityReference
     );
     match parent {
         Document | HtmlDocument | DocumentFragment | Element => content,

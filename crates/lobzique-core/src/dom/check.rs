@@ -34,17 +34,15 @@ impl Document {
         self.check_order()
     }
 
-    /// An element in no namespace, in libxml2's terms, is in the namespace
-    /// that stands for none in this kind of document. A name with a prefix has
+    /// An element of an HTML document is always in a namespace: HTML stands
+    /// for none, in libxml2's terms. A name with a prefix has
     /// a local part.
     fn check_names(&self) -> Result<(), String> {
         let default_namespace = self.default_namespace();
         for id in self.node_ids() {
             let name = match self.node_kind(id) {
                 NodeKind::Element(element) => {
-                    let unqualified = element.name.prefix.is_none()
-                        && (element.name.ns == ns!() || element.name.ns == ns!(html));
-                    if unqualified && element.name.ns != default_namespace {
+                    if element.name.ns == ns!() && element.name.ns != default_namespace {
                         return Err(format!(
                             "element {id:?} is in {:?}, not this document's {default_namespace:?}",
                             element.name.ns

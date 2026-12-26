@@ -29,6 +29,25 @@ end
 
 Minitest::Test.include(GCStressExemption)
 
+module CompactionVerification
+  def verify_compaction
+    skip "needs GC.verify_compaction_references" unless GC.respond_to?(:verify_compaction_references)
+
+    # Before 3.4, compaction leaves a stale method entry in a `super` call cache
+    # whose class was collected, and the verifier can segfault on it. This
+    # compaction invalidates such caches and the next GC frees them.
+    if RUBY_VERSION < "3.4"
+      GC.compact
+      GC.start
+    end
+    GC.verify_compaction_references(expand_heap: true, toward: :empty)
+  rescue NotImplementedError
+    skip "this platform can't compact"
+  end
+end
+
+Minitest::Test.include(CompactionVerification)
+
 if ENV["LOBZIQUE_GC_STRESS"]
   # Collect garbage on every allocation while a test runs, so a Ruby object
   # that Rust holds without marking gets freed while it is still in use.

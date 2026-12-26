@@ -281,6 +281,13 @@ module NodeContract
     end
   end
 
+  def test_external_subset
+    doc = root::XML(%(<!DOCTYPE a SYSTEM "a.dtd"><a/>))
+    assert_nil doc.external_subset
+    assert_nil doc.root.external_subset
+    assert_nil document.external_subset
+  end
+
   def test_pattern_matching
     doc = document
     first, = paragraphs(doc)

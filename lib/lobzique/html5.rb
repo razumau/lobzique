@@ -5,6 +5,7 @@
 require_relative "html5/document"
 require_relative "html5/document_fragment"
 require_relative "html5/node"
+require_relative "html5/builder"
 
 module Lobzique
   def self.HTML5(...)

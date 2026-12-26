@@ -29,7 +29,8 @@ Tier 2 was picked by `script/inventory/rank.rb`, in this order:
 3. other runtime dependents released since 2023, by downloads (24).
 
 Each target has a `domain`: `html` (runtime HTML), `html-test`, `xml` or
-`debug`. Entries whose only users are `xml` gems are tagged `out:xml`.
+`debug`. Entries whose only users are `xml` gems are tagged `out:xml`, unless
+`scope.yml` has them in, as it does for what docs/xml.md covers.
 
 ## How the data was collected
 
