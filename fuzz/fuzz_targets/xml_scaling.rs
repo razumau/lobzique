@@ -6,7 +6,8 @@
 //!
 //! A few copies are cheap but show steps as curves: `p089` is defined only from the
 //! 90th copy on. So they only screen, and many copies confirm. Both curves there
-//! must be steep, since one step can't bend both upwards.
+//! must be steep. They share no interval, so one step or change of slope, such as
+//! where the depth reaches its limit, can't bend both.
 //!
 //! What is repeated is declarations, attributes of the root, and its content, all
 //! three at once, so that the work for each pair of them shows. A `$` in them is the
@@ -27,10 +28,11 @@ use lobzique_core::xml::{
 
 const SCREEN: [usize; 3] = [24, 48, 96];
 /// `repeat` numbers up to 1000 copies.
-const CONFIRM: [usize; 4] = [120, 240, 480, 960];
+const CONFIRM: [usize; 5] = [120, 240, 480, 720, 960];
 const MAX_UNIT: usize = 256;
 const SCREEN_CURVE: f64 = 0.02;
-const CONFIRM_CURVE: f64 = 0.1;
+/// The same quadratic work curves a third as much over the evenly spaced copies.
+const CONFIRM_CURVES: [f64; 2] = [0.1, 0.1 / 3.0];
 
 const SCHEMA: &str = include_str!("xml_scaling.xsd");
 
@@ -63,9 +65,12 @@ fuzz_target!(|data: &[u8]| {
         return;
     }
     let runs = CONFIRM.map(run_copies);
-    let curves = [curve(&runs[..3]), curve(&runs[1..])];
+    let curves = [curve(&runs[..3]), curve(&runs[2..])];
     assert!(
-        curves.iter().any(|&curve| curve <= CONFIRM_CURVE),
+        curves
+            .iter()
+            .zip(CONFIRM_CURVES)
+            .any(|(&curve, limit)| curve <= limit),
         "work for {CONFIRM:?} copies: {:?} (curves {curves:.2?}, depths {:?}, sizes {:?})",
         runs.each_ref().map(|run| run.work),
         runs.each_ref().map(|run| run.depth),
