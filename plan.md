@@ -296,10 +296,10 @@ html5lib tokenizer inputs.
       tests of which parser runs) and rails/rails-dom-testing#136, which
       fails on Nokogiri too.
    4. Apps and README. Done: `measure:apps` has a facade mode
-      (`docs/app-suites.md`). Lobsters and Fizzy give the same results as
-      on Nokogiri. Campfire has two new errors, from `assert_select` on an
-      SVG response, which Action Dispatch parses as XML (decision 4);
-      that is the first XML to weigh for the facade. DocuSeal doesn't run
+      (`docs/app-suites.md`). Lobsters, Fizzy and Campfire give the same
+      results as on Nokogiri. Campfire needed the XML parser (docs/xml.md),
+      for `assert_select` on an SVG response, which Action Dispatch parses
+      as XML. DocuSeal doesn't run
       outside its Linux image. `facade/README.md` says who the facade is
       for and what differs.
    `<select>`: decided, the facade patches Loofah. Its `scrub!` ends with

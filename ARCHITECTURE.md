@@ -30,7 +30,8 @@ and native halves of `XML::Node`. Every class follows the same path scheme.
   exist. That covers every such method, not just the inventory's contract
   entries, because gems reach Nokogiri methods through each other.
 - A method is left out only when it needs something out of scope: XInclude,
-  XSLT.
+  XSLT, the declarations of a DTD. On the facade it raises
+  `NotImplementedError` (`facade/lib/nokogiri/unsupported.rb`).
 - JRuby branches are dropped.
 
 **Departures are marked.** Every change to ported code has a comment starting

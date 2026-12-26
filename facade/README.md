@@ -23,6 +23,10 @@ that names the facade:
 
 - RELAX NG, XSLT, `HTML4::SAX` and `Slop`. XSD 1.0 schemas work, so ruby-saml and
   samlr do;
+- DTDs beyond their name and IDs: validation against one (`Document#validate`
+  is `nil` without a DTD, as in Nokogiri), its declarations (`DTD#entities`,
+  `#elements`, `#attributes`), `create_entity` and `create_external_subset`;
+- XInclude (`do_xinclude`), and `Node#description` in HTML documents;
 - `Nokogiri::CSS.parse`, `CSS::Node` and `CSS::Tokenizer`: CSS is parsed
   natively, so there is no syntax tree in Ruby. `CSS.xpath_for` works
   (Capybara's rack_test driver and the xpath gem use it), but an
@@ -76,5 +80,6 @@ malformed input that is common, such as a bare `&` or tags that don't match
 (docs/xml.md has the list). Another fatal error ends the parse, and
 `document.root` has what came before it. Entities declared in the document are always expanded, and the
 parse options other than `RECOVER`, `NOBLANKS` and `HUGE` are ignored.
-`XML::Reader` reads its whole input into memory first. It builds no tree, but it
-doesn't stream from an IO as Nokogiri's does.
+`XML::Reader` and `XML::SAX` read an IO in pieces and build no tree, as
+Nokogiri's do. External DTDs and entities are never loaded, so
+`external_subset` is always `nil`.

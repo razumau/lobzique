@@ -1,12 +1,11 @@
 # XML support
 
-A plan to replace plan.md decision 4 ("HTML first, XML users wait"). Today
-`XML::Document.parse`, `Nokogiri::XML()`, `Reader`, SAX and `Builder` are
-missing, and on the facade they raise `NotImplementedError`
-(`facade/lib/nokogiri/unsupported.rb`). So the facade works only for apps
-without XML gems, and Campfire's suite shows how thin that line is: Action
-Dispatch parses any `*xml` response with `XML::Document.parse`, so
-`assert_select` on an SVG avatar fails (`docs/app-suites.md`).
+A plan to replace plan.md decision 4 ("HTML first, XML users wait"). Before
+it, `XML::Document.parse`, `Nokogiri::XML()`, `Reader`, SAX and `Builder` were
+missing, so the facade worked only for apps without XML gems. Campfire's suite
+showed how thin that line is: Action Dispatch parses any `*xml` response with
+`XML::Document.parse`, so `assert_select` on an SVG avatar failed. It passes
+now (`docs/app-suites.md`).
 
 ## Status
 

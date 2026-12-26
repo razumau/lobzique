@@ -14,7 +14,7 @@ Gem::Specification.new do |spec|
   spec.authors = ["Jury Razumau"]
   spec.email = ["mail@razumau.net"]
 
-  spec.summary = "lobzique as Nokogiri, for apps that need Nokogiri only for HTML"
+  spec.summary = "lobzique as Nokogiri, for apps that need Nokogiri for HTML and XML"
   spec.homepage = "https://github.com/razumau/lobzique"
   spec.license = "MIT"
   spec.required_ruby_version = ">= 3.3"
