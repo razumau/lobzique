@@ -1,8 +1,12 @@
 #![no_main]
 
-//! Catches superlinear work in the XML code, as html5_scaling does for HTML,
-//! by the same rule: per byte of input and output, going from 2K to 4K copies can cost
-//! at most RATIO times what going from K to 2K does.
+//! Catches superlinear work in the XML code, as html5_scaling does for HTML, but by
+//! the share of the work that is superlinear (`curve`). A ratio of costs misses
+//! quadratic work that is small next to the linear work with few copies.
+//!
+//! A few copies are cheap but show steps as curves: `p089` is defined only from the
+//! 90th copy on. So they only screen, and many copies confirm. Both curves there
+//! must be steep, since one step can't bend both upwards.
 //!
 //! What is repeated is declarations, attributes of the root, and its content, all
 //! three at once, so that the work for each pair of them shows. A `$` in them is the
@@ -17,16 +21,16 @@ use lobzique_core::dom::{Document, NodeId};
 use lobzique_core::work;
 use lobzique_core::xml::{
     canonicalize, namespaces_in_scope, parse_document, save_options::*, write, C14nMode,
-    C14nOptions, C14nSubset, Decoder, FragmentParser, Input, ParseOptions, Reader, SaxEvent, SaxParser,
-    Schema,
+    C14nOptions, C14nSubset, Decoder, FragmentParser, Input, ParseOptions, Reader, SaxEvent,
+    SaxParser, Schema,
 };
 
-/// More than for HTML: most of this work is done per byte, and with few copies hides
-/// what is done per pair of them.
-const K: usize = 24;
+const SCREEN: [usize; 3] = [24, 48, 96];
+/// `repeat` numbers up to 1000 copies.
+const CONFIRM: [usize; 4] = [120, 240, 480, 960];
 const MAX_UNIT: usize = 256;
-const RATIO: (u128, u128) = (3, 2);
-const SLACK: u64 = 256;
+const SCREEN_CURVE: f64 = 0.02;
+const CONFIRM_CURVE: f64 = 0.1;
 
 const SCHEMA: &str = include_str!("xml_scaling.xsd");
 
@@ -54,35 +58,39 @@ fuzz_target!(|data: &[u8]| {
     let mut parts = unit.splitn(3, |&byte| byte == b'\n');
     let mut part = || parts.next().unwrap_or_default();
     let parts = [part(), part(), part()];
-    let runs =
-        [K, 2 * K, 4 * K].map(|copies| run(parts.map(|part| repeat(part, copies)), operation));
-    let [a, b, c] = &runs;
-    let delta = |from: &Run, to: &Run, field: fn(&Run) -> u64| {
-        u128::from(field(to).saturating_sub(field(from)))
-    };
-    let size = |from: &Run, to: &Run| delta(from, to, |r| r.size).max(1);
-    let (first, first_size) = (delta(a, b, |r| r.work), size(a, b));
-    let (second, second_size) = (delta(b, c, |r| r.work), size(b, c));
-    let (numerator, denominator) = RATIO;
-    let deeper = u128::from(c.depth.max(b.depth) + 1);
-    let allowed = (numerator * first + denominator * u128::from(SLACK)) * second_size * deeper;
-    let is_steep = denominator * second * first_size * u128::from(b.depth + 1) > allowed;
-    // Work that arrives in a step can miss from the first difference. It doesn't
-    // raise the cost of a byte.
-    let total = |run: &Run| (u128::from(run.work), u128::from(run.size));
-    let ((least, least_size), (most, most_size)) = (total(a), total(c));
-    let is_costlier = denominator * most * least_size * u128::from(a.depth + 1)
-        > numerator * least * most_size * deeper;
+    let run_copies = |copies| run(parts.map(|part| repeat(part, copies)), operation);
+    if curve(&SCREEN.map(run_copies)) <= SCREEN_CURVE {
+        return;
+    }
+    let runs = CONFIRM.map(run_copies);
+    let curves = [curve(&runs[..3]), curve(&runs[1..])];
     assert!(
-        !(is_steep && is_costlier),
-        "work for {K}, {} and {} copies: {:?} (depths {:?}, sizes {:?})",
-        2 * K,
-        4 * K,
+        curves.iter().any(|&curve| curve <= CONFIRM_CURVE),
+        "work for {CONFIRM:?} copies: {:?} (curves {curves:.2?}, depths {:?}, sizes {:?})",
         runs.each_ref().map(|run| run.work),
         runs.each_ref().map(|run| run.depth),
         runs.each_ref().map(|run| run.size),
     );
 });
+
+/// The share of the work of the last of three runs that is superlinear in the bytes
+/// of input and output. Work can grow with the depth of the tree, so it must be
+/// superlinear per level too. Per level alone, linear work curves where the depth
+/// reaches its limit.
+fn curve(runs: &[Run]) -> f64 {
+    let total = curve_of(runs, |run| run.work as f64);
+    let per_level = curve_of(runs, |run| run.work as f64 / (run.depth + 1) as f64);
+    total.min(per_level)
+}
+
+fn curve_of(runs: &[Run], work: fn(&Run) -> f64) -> f64 {
+    let [a, b, c] = runs else {
+        unreachable!("a curve takes three runs")
+    };
+    let bytes = |from: &Run, to: &Run| to.size.saturating_sub(from.size).max(1) as f64;
+    let slope = |from: &Run, to: &Run| (work(to) - work(from)) / bytes(from, to);
+    (slope(b, c) - slope(a, b)) * bytes(b, c) / work(c).max(1.0)
+}
 
 fn repeat(part: &[u8], copies: usize) -> Vec<u8> {
     let mut repeated = Vec::new();
