@@ -5,7 +5,7 @@ use super::{is_html, VOID_ELEMENTS};
 use crate::dom::{CopyDepth, Doctype, Document, DocumentKind, NodeId, NodeKind, QualName};
 use html5ever::tendril::StrTendril;
 use html5ever::tokenizer::{
-    self, BufferQueue, Token, TokenSink, TokenSinkResult, Tokenizer, TokenizerOpts,
+    self, BufferQueue, TagKind, Token, TokenSink, TokenSinkResult, Tokenizer, TokenizerOpts,
 };
 use html5ever::tree_builder::{
     create_element, ElemName, ElementFlags, NodeOrText, TreeBuilder, TreeBuilderOpts, TreeSink,
@@ -21,6 +21,7 @@ use std::fmt;
 pub struct Options {
     pub max_attributes: Option<usize>,
     pub max_errors: Option<usize>,
+    /// `None` also lifts the limit on cloned formatting elements, as in gumbo.
     pub max_tree_depth: Option<usize>,
     pub parse_noscript_content_as_text: bool,
     /// Keeps a U+FEFF at the start of the input. Gumbo drops it. libxml2 keeps
@@ -65,6 +66,7 @@ impl From<QuirksMode> for html5ever::tree_builder::QuirksMode {
 pub enum LimitError {
     TooManyAttributes,
     TreeTooDeep,
+    TooManyClones,
 }
 
 impl fmt::Display for LimitError {
@@ -72,6 +74,7 @@ impl fmt::Display for LimitError {
         f.write_str(match self {
             LimitError::TooManyAttributes => "Attributes per element limit exceeded",
             LimitError::TreeTooDeep => "Document tree depth limit exceeded",
+            LimitError::TooManyClones => "Cloned formatting elements limit exceeded",
         })
     }
 }
@@ -457,10 +460,16 @@ impl Run {
     ) -> Run {
         let input = String::from_utf8(input)
             .unwrap_or_else(|error| String::from_utf8_lossy(error.as_bytes()).into_owned());
+        let max_cloned_bytes = options.max_tree_depth.map(|_| {
+            CLONED_BYTES_PER_INPUT_BYTE
+                .saturating_mul(input.len())
+                .saturating_add(CLONED_BYTES_ALLOWANCE)
+        });
         let tokenizer = Tokenizer::new(
             Tokens {
                 builder,
                 max_attributes: options.max_attributes,
+                max_cloned_bytes,
                 exceeded: Cell::new(false),
             },
             TokenizerOpts {
@@ -509,12 +518,50 @@ impl Run {
     }
 }
 
+/// Gumbo's `kClonedBytesAllowance` and `kClonedBytesPerInputByte`
+const CLONED_BYTES_ALLOWANCE: usize = 32 * 1024 * 1024;
+const CLONED_BYTES_PER_INPUT_BYTE: usize = 128;
+/// `sizeof(GumboNode)` and `sizeof(GumboAttribute)` on 64-bit platforms, so that
+/// the limit is where Nokogiri has it
+const GUMBO_NODE_BYTES: usize = 160;
+const GUMBO_ATTRIBUTE_BYTES: usize = 152;
+
+/// What gumbo's `clone_node` counts for an element
+fn gumbo_bytes(attributes: &[Attribute]) -> usize {
+    let attributes = attributes.iter().map(|attribute| {
+        GUMBO_ATTRIBUTE_BYTES + attribute.name.local.len() + 1 + attribute.value.len() + 1
+    });
+    GUMBO_NODE_BYTES + attributes.sum::<usize>()
+}
+
+/// The elements that the parser clones
+fn is_formatting(name: &LocalName) -> bool {
+    matches!(
+        *name,
+        local_name!("a")
+            | local_name!("b")
+            | local_name!("big")
+            | local_name!("code")
+            | local_name!("em")
+            | local_name!("font")
+            | local_name!("i")
+            | local_name!("nobr")
+            | local_name!("s")
+            | local_name!("small")
+            | local_name!("strike")
+            | local_name!("strong")
+            | local_name!("tt")
+            | local_name!("u")
+    )
+}
+
 /// Passes tokens to the tree builder and counts the attributes. Gumbo's
 /// tokenizer refuses a tag with more distinct attributes than the limit.
 /// The tokenizer of html5ever has already dropped the duplicates.
 struct Tokens {
     builder: TreeBuilder<NodeId, Sink>,
     max_attributes: Option<usize>,
+    max_cloned_bytes: Option<usize>,
     exceeded: Cell<bool>,
 }
 
@@ -524,6 +571,11 @@ impl Tokens {
             Some(LimitError::TooManyAttributes)
         } else if self.builder.sink.too_deep.get() {
             Some(LimitError::TreeTooDeep)
+        } else if self
+            .max_cloned_bytes
+            .is_some_and(|max| self.builder.sink.cloned_bytes.get() > max)
+        {
+            Some(LimitError::TooManyClones)
         } else {
             None
         }
@@ -535,12 +587,26 @@ impl TokenSink for Tokens {
 
     fn process_token(&self, token: Token, line_number: u64) -> TokenSinkResult<NodeId> {
         crate::work::add(1);
+        // The rest of a chunk could still clone gigabytes.
+        if self.limit_error().is_some() {
+            return TokenSinkResult::Continue;
+        }
+        let mut is_formatting_tag = false;
         if let Token::TagToken(tag) = &token {
             if self.max_attributes.is_some_and(|max| tag.attrs.len() > max) {
                 self.exceeded.set(true);
             }
+            is_formatting_tag = tag.kind == TagKind::StartTag && is_formatting(&tag.name);
         }
-        self.builder.process_token(token, line_number)
+        let sink = &self.builder.sink;
+        sink.last_formatting_bytes.set(0);
+        let result = self.builder.process_token(token, line_number);
+        if is_formatting_tag {
+            // The element of the tag itself is made after any clones.
+            let own = sink.last_formatting_bytes.get();
+            sink.cloned_bytes.set(sink.cloned_bytes.get() - own);
+        }
+        result
     }
 
     fn end(&self) {
@@ -565,6 +631,10 @@ struct Sink {
     max_errors: Option<usize>,
     max_tree_depth: Option<usize>,
     too_deep: Cell<bool>,
+    /// Gumbo's size of the formatting elements that no tag of their own made
+    cloned_bytes: Cell<usize>,
+    /// The size of the last formatting element that the current token made
+    last_formatting_bytes: Cell<usize>,
     integration_points: RefCell<HashSet<NodeId>>,
 }
 
@@ -578,6 +648,8 @@ impl Sink {
             max_errors: options.max_errors,
             max_tree_depth,
             too_deep: Cell::new(false),
+            cloned_bytes: Cell::new(0),
+            last_formatting_bytes: Cell::new(0),
             integration_points: RefCell::default(),
         }
     }
@@ -715,6 +787,11 @@ impl TreeSink for Sink {
         attributes: Vec<Attribute>,
         flags: ElementFlags,
     ) -> NodeId {
+        if name.ns == ns!(html) && is_formatting(&name.local) {
+            let bytes = gumbo_bytes(&attributes);
+            self.last_formatting_bytes.set(bytes);
+            self.cloned_bytes.set(self.cloned_bytes.get() + bytes);
+        }
         let mut document = self.document.borrow_mut();
         let element = document.create_element(name);
         for attribute in attributes {

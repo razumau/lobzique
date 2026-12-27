@@ -100,7 +100,7 @@ sources:
   # ---------------------------------------------------- compatibility oracles
   nokogiri:
     repo: sparklemotion/nokogiri
-    ref: HEAD
+    ref: c8fae7ebab70e19c0a6db27de0033ae3efbf574b # v1.20.0
     license: MIT
     license_files: [LICENSE.md]
     purpose: >-
@@ -112,7 +112,7 @@ sources:
       tests, not to run.
     files:
       - include: ["test/html5/**", "test/css/**"]
-        exclude: ["test/css/bench_*"]
+        exclude: ["test/css/bench_*", "test/html5/bench_*"]
         strip: test
         to: .
       - include:

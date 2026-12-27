@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Adapted from Nokogiri 1.19.7, lib/nokogiri/gumbo.rb (MIT, see
+# Adapted from Nokogiri 1.20.0, lib/nokogiri/gumbo.rb (MIT, see
 # LICENSE-NOKOGIRI.md). lobzique: renamed from Gumbo after the engine
 # that it binds (ARCHITECTURE.md, departures).
 

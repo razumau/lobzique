@@ -351,7 +351,7 @@ are in `inventory/raw/src`.
      `self.class`/`rb_obj_classname`, never from a literal `"Lobzique::"`
      or `"Nokogiri::"`. Neither gemspec may define either module, since
      Bundler evaluates every gemspec in the repository at setup.
-   - **Version and `uses_gumbo?`.** Decided: the facade is version 1.19.7,
+   - **Version and `uses_gumbo?`.** Decided: the facade is version 1.20.0,
      the Nokogiri whose Ruby layer lobzique ports, and `Nokogiri::VERSION`
      says so; `Lobzique::VERSION` is defined only when absent. That
      satisfies Loofah 2.25's `>= 1.19.5` and the rest of Rails' gems. The

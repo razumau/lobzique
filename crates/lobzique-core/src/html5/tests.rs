@@ -531,6 +531,26 @@ fn parsers_go_a_chunk_at_a_time() {
 }
 
 #[test]
+#[cfg_attr(miri, ignore = "clones 32 MiB")]
+fn cloned_formatting_elements_are_limited() {
+    let options = |max_tree_depth| Options {
+        max_tree_depth,
+        ..Options::default()
+    };
+    let class = "y".repeat(100_000);
+    let input = |tags: &str, count| format!("<p>{tags}{}", "<p>x".repeat(count)).into_bytes();
+    let bold = format!("<b class={class}>");
+    let error = |input: &[u8]| parse_document(input, &options(Some(400))).err();
+    assert_eq!(error(&input(&bold, 400)), None);
+    assert_eq!(error(&input(&bold, 600)), Some(LimitError::TooManyClones));
+    assert!(parse_document(&input(&bold, 600), &options(None)).is_ok());
+
+    // The elements of tags are not clones.
+    let tags = format!("{bold}</b>").repeat(600);
+    assert_eq!(error(tags.as_bytes()), None);
+}
+
+#[test]
 fn parsers_stop_stepping_past_a_limit() {
     let options = Options {
         max_tree_depth: Some(10),

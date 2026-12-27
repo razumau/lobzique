@@ -26,10 +26,7 @@ module RubyFuzz
   ENCODINGS = %w[UTF-8 ISO-8859-1 US-ASCII UTF-16LE Shift_JIS].freeze
   HREFS = ["", "urn:x", "http://www.w3.org/2000/svg", "http://www.w3.org/1999/xhtml"].freeze
 
-  # Operations, by Run#operate's numbers
-  REPARENTING = [0, 1, 2, 3, 4, 5, 9, 10].freeze
-  REPARENTING_TO_B = 6
-  # What a target adds, in its Run#operate_specific
+  # The number in Run#operate of what a target adds, in its Run#operate_specific
   SPECIFIC = 24
 
   # Raised, with their subclasses, for bad arguments, as Nokogiri raises them,
@@ -365,19 +362,7 @@ module RubyFuzz
 
     # Where lobzique refuses on purpose what Nokogiri does (ARCHITECTURE.md,
     # "Departures from Nokogiri")
-    def departure?((kind, a, b, markup), error)
-      # "attribute values": an Attr has no children, and nothing is linked
-      # next to one or in its place, where its element may be a cycle away.
-      # The escape scrubber links text next to the node it scrubs.
-      nodes = case kind
-      when REPARENTING_TO_B then [a, b]
-      when *REPARENTING then markup ? [a] : [a, b]
-      when SPECIFIC then [a]
-      else []
-      end
-      nodes.any? { |name| name&.end_with?("::Attr") } && error.instance_of?(RuntimeError) &&
-        (error.message == "Could not reparent node" || error.message.start_with?("cycle detected"))
-    end
+    def departure?(_step, _error) = false # none at the moment
 
     def name(error) = error.class.name.sub(ROOT_NAME, "")
 

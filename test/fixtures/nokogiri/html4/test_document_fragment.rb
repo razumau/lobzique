@@ -58,9 +58,31 @@ module Nokogiri
           assert_match(/^<body>/, fragment.to_s)
         end
 
+        def test_body_fragment_should_contain_body_after_blank_lines
+          fragment = Nokogiri::HTML4::DocumentFragment.parse("\n \n\t<body><div>foo</div></body>")
+          assert_match(/^<body>/, fragment.to_s)
+        end
+
         def test_nonbody_fragment_should_not_contain_body
           fragment = Nokogiri::HTML4::DocumentFragment.parse("<div>foo</div>")
           assert_match(/^<div>/, fragment.to_s)
+        end
+
+        def test_fragment_keeps_content_of_every_body
+          fragment = Nokogiri::HTML4::DocumentFragment.parse("a</body> <body>b")
+          assert_equal("ab", fragment.text.delete(" "))
+        end
+
+        def test_body_fragment_keeps_every_body
+          input = "<body>a</body></html><body>b</body>"
+          bodies = Nokogiri::HTML4::Document.parse("<html><body>#{input}").xpath("/html/body")
+          fragment = Nokogiri::HTML4::DocumentFragment.parse(input)
+          assert_equal(bodies.map { |body| [body.name, body.text] }, fragment.children.map { |child| [child.name, child.text] })
+        end
+
+        def test_fragment_with_document_encoding_that_cannot_parse_the_wrapper
+          assert_kind_of(Nokogiri::HTML4::DocumentFragment, Nokogiri::HTML4::DocumentFragment.parse("x", "UTF-32"))
+          assert_kind_of(Nokogiri::HTML4::DocumentFragment, Nokogiri::HTML4::DocumentFragment.parse("<body>x", "UTF-32"))
         end
 
         def test_fragment_should_have_document
@@ -200,9 +222,9 @@ module Nokogiri
             assert_pattern do
               fragment => [
                 { name: "div", attributes: [
-                    { name: "<", value: "" },
-                    { name: "div", value: "" },
-                  ] }
+                    { name: "<", value: ""},
+                    { name: "div", value: ""},
+                  ]}
               ]
             end
           else

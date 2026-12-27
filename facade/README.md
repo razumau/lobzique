@@ -11,7 +11,7 @@ gem "nokogiri", git: "https://github.com/razumau/lobzique"
 
 Bundler finds both gems in the repository. The facade is never pushed to
 RubyGems, and building it needs a Rust toolchain. It reports version
-1.19.7, the Nokogiri whose Ruby layer lobzique ports, and `Nokogiri` and
+1.20.0, the Nokogiri whose Ruby layer lobzique ports, and `Nokogiri` and
 `Lobzique` are the same module: classes are named `Nokogiri::…`, and
 `rescue Nokogiri::CSS::SyntaxError` and `is_a?(Nokogiri::XML::Node)` work.
 

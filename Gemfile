@@ -11,7 +11,7 @@ gem "minitest"
 # Minitest 6 moved stub here; rails-dom-testing's suite uses it
 gem "minitest-mock"
 gem "standard"
-gem "nokogiri", "~> 1.19"
+gem "nokogiri", "~> 1.20"
 
 # The sanitizer vendor (plan.md phase 3) runs on these; apps bring their own.
 # They move with the oracle above.

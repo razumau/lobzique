@@ -214,7 +214,7 @@ DEPENDENCIES
   loofah (= 2.25.3)
   minitest
   minitest-mock
-  nokogiri (~> 1.19)
+  nokogiri (~> 1.20)
   rails-dom-testing
   rails-html-sanitizer (= 1.7.2)
   rake

@@ -243,6 +243,15 @@ class TestXMLSAXLobzique < Minitest::Test
     assert_equal(1, catch(:first) { root::XML::SAX::Parser.new(handler).parse(io) })
   end
 
+  def test_an_uninitialized_push_parser
+    parser = root::XML::SAX::PushParser.allocate
+    calls = {write: ["<a/>"], finish: [], options: [], "options=": [0], replace_entities: [], "replace_entities=": [true]}
+    calls.each do |method, arguments|
+      error = assert_raises(RuntimeError) { parser.public_send(method, *arguments) }
+      assert_equal "Uninitialized #{root}::XML::SAX::PushParser struct (null data pointer)", error.message
+    end
+  end
+
   # Each write to the parser from a handler comes after what was written before.
   def test_a_handler_can_write
     handler = new_handler

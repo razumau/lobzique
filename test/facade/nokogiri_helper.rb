@@ -12,8 +12,6 @@ class Nokogiri::TestCase < Minitest::Spec
   PO_SCHEMA_FILE = File.join(ASSETS_DIR, "po.xsd")
   PO_XML_FILE = File.join(ASSETS_DIR, "po.xml")
 
-  def refute_valgrind_errors = yield
-
   def refute_raises = yield
 
   # Counts the connections made to a local port.
@@ -35,6 +33,8 @@ Nokogiri::MockServer = Nokogiri::TestCase::MockServer
 # The spec-style suites are not in Nokogiri::TestCase.
 class Minitest::Test
   def skip_unless_libxml2(*) = nil
+
+  def refute_valgrind_errors = yield
 
   def truffleruby_system_libraries? = false
 end

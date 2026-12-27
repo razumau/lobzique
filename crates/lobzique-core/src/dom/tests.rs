@@ -708,7 +708,7 @@ fn refused_reparenting_follows_nokogiri() {
     );
     assert!(doc.parent(a).is_some());
     for position in [Position::Before, Position::After, Position::Replace] {
-        assert_eq!(error(&mut doc, id, position, b), ReparentError::Refused);
+        assert_eq!(error(&mut doc, id, position, b), ReparentError::NotAllowed);
         assert_eq!(error(&mut doc, b, position, b), ReparentError::Refused);
     }
     assert_eq!(snapshot(&doc), before, "nothing changed");

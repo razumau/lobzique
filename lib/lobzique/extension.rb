@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Adapted from Nokogiri 1.19.7, lib/nokogiri/extension.rb (MIT, see LICENSE-NOKOGIRI.md).
+# Adapted from Nokogiri 1.20.0, lib/nokogiri/extension.rb (MIT, see LICENSE-NOKOGIRI.md).
 
 begin
   # A native gem has a binary per Ruby ABI

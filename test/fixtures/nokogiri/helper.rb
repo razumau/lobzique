@@ -96,6 +96,26 @@ module Nokogiri
       skip(msg) unless Nokogiri.jruby?
     end
 
+    # Asserts that the block leaves libxml2's global error handler as it found it, so that a later
+    # libxml2 error does not reach an errors array belonging to a call in the block.
+    def assert_global_error_handler_untouched_by
+      skip_unless_libxml2("libxml2's global error handler is specific to CRuby")
+
+      doc = Nokogiri::XML("<a/>")
+      report_a_global_error = -> { doc.write_to(StringIO.new, encoding: "not-an-encoding") }
+      Nokogiri::Test.__foreign_error_handler { @fake_error_handler_called = true }
+
+      report_a_global_error.call
+      skip("this libxml2 does not report an unknown output encoding") unless @fake_error_handler_called
+      @fake_error_handler_called = false
+
+      yield
+
+      report_a_global_error.call
+      assert(@fake_error_handler_called, "the global error handler should still be installed")
+      @fake_error_handler_called = false
+    end
+
     def truffleruby_system_libraries?
       RUBY_ENGINE == "truffleruby" && !Nokogiri::PACKAGED_LIBRARIES
     end
@@ -156,6 +176,13 @@ module Nokogiri
 
       validation[range, times]
     end
+
+    # Asserts the exponent of a power fit, which is about 1 for linear work and about 2 for
+    # quadratic work. Use it where samples are short enough that GC noise makes a linear R**2
+    # threshold flaky.
+    def assert_subquadratic(&work)
+      assert_performance(->(range, times) { assert_operator(fit_power(range, times)[1], :<, 1.5) }, &work)
+    end
   end
 
   # rubocop:disable Style/ClassVars
@@ -174,8 +201,7 @@ module Nokogiri
           level
         elsif (level == :compact) && defined?(GC.compact)
           :compact
-        elsif (level == :verify) && defined?(GC.verify_compaction_references) &&
-            Gem::Requirement.new(">= 3.3.0").satisfied_by?(Gem::Version.new(RUBY_VERSION))
+        elsif (level == :verify) && defined?(GC.verify_compaction_references)
           :verify
         else
           :normal
@@ -258,11 +284,7 @@ module Nokogiri
 
     def gc_verify_compaction_references
       # https://alanwu.space/post/check-compaction/
-      if Gem::Requirement.new(">= 3.2.0").satisfied_by?(Gem::Version.new(RUBY_VERSION))
-        GC.verify_compaction_references(expand_heap: true, toward: :empty)
-      else
-        GC.verify_compaction_references(double_heap: true, toward: :empty)
-      end
+      GC.verify_compaction_references(expand_heap: true, toward: :empty)
     end
 
     def stress_memory_while(&block)
@@ -363,7 +385,7 @@ module Nokogiri
           t1 = Time.now
           loop do
             yield
-            break if Time.now - t1 > 1
+            break if Time.new - t1 > 1
           end
         end
 

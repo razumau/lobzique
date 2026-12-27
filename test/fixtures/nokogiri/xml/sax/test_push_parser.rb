@@ -92,7 +92,7 @@ describe Nokogiri::XML::SAX::PushParser do
   end
 
   it :test_end_document_called do
-    parser << <<~XML
+    parser << (<<~XML)
       <p id="asdfasdf">
         <!-- This is a comment -->
         Paragraph 1
@@ -104,14 +104,14 @@ describe Nokogiri::XML::SAX::PushParser do
   end
 
   it :test_start_element do
-    parser << <<~XML
+    parser << (<<~XML)
       <p id="asdfasdf">
     XML
 
     assert_equal [["p", [["id", "asdfasdf"]]]],
       parser.document.start_elements
 
-    parser << <<~XML
+    parser << (<<~XML)
         <!-- This is a comment -->
         Paragraph 1
       </p>
@@ -121,14 +121,14 @@ describe Nokogiri::XML::SAX::PushParser do
   end
 
   it :test_start_element_with_namespaces do
-    parser << <<~XML
+    parser << (<<~XML)
       <p xmlns:foo="http://foo.example.com/">
     XML
 
     assert_equal [["p", [["xmlns:foo", "http://foo.example.com/"]]]],
       parser.document.start_elements
 
-    parser << <<~XML
+    parser << (<<~XML)
         <!-- This is a comment -->
         Paragraph 1
       </p>
@@ -138,7 +138,7 @@ describe Nokogiri::XML::SAX::PushParser do
   end
 
   it :test_start_element_ns do
-    parser << <<~XML
+    parser << (<<~XML)
       <stream:stream xmlns='jabber:client' xmlns:stream='http://etherx.jabber.org/streams' version='1.0' size='large'></stream:stream>
     XML
 
@@ -156,7 +156,7 @@ describe Nokogiri::XML::SAX::PushParser do
   end
 
   it :test_end_element_ns do
-    parser << <<~XML
+    parser << (<<~XML)
       <stream:stream xmlns='jabber:client' xmlns:stream='http://etherx.jabber.org/streams' version='1.0'></stream:stream>
     XML
 
@@ -166,11 +166,11 @@ describe Nokogiri::XML::SAX::PushParser do
   end
 
   it :test_chevron_partial_xml do
-    parser << <<~XML
+    parser << (<<~XML)
       <p id="asdfasdf">
     XML
 
-    parser << <<~XML
+    parser << (<<~XML)
         <!-- This is a comment -->
         Paragraph 1
       </p>
@@ -180,7 +180,7 @@ describe Nokogiri::XML::SAX::PushParser do
   end
 
   it :test_chevron do
-    parser << <<~XML
+    parser << (<<~XML)
       <p id="asdfasdf">
         <!-- This is a comment -->
         Paragraph 1
@@ -196,7 +196,7 @@ describe Nokogiri::XML::SAX::PushParser do
 
   it :test_recover do
     parser.options |= Nokogiri::XML::ParseOptions::RECOVER
-    parser << <<~XML
+    parser << (<<~XML)
       <p>
         Foo
         <bar>
@@ -252,7 +252,7 @@ describe Nokogiri::XML::SAX::PushParser do
 
   it :test_untouched_entities do
     skip_unless_libxml2("entities are always replaced in pure Java version")
-    parser << <<~XML
+    parser << (<<~XML)
       <p id="asdf&amp;asdf">
         <!-- This is a comment -->
         Paragraph 1 &amp; 2
@@ -265,7 +265,7 @@ describe Nokogiri::XML::SAX::PushParser do
 
   it :test_replaced_entities do
     parser.replace_entities = true
-    parser << <<~XML
+    parser << (<<~XML)
       <p id="asdf&amp;asdf">
         <!-- This is a comment -->
         Paragraph 1 &amp; 2
@@ -274,5 +274,43 @@ describe Nokogiri::XML::SAX::PushParser do
     parser.finish
     assert_equal [["p", [["id", "asdf&asdf"]]]], parser.document.start_elements
     assert_equal "Paragraph 1 & 2", parser.document.data.join.strip
+  end
+
+  it "stops expanding nested entities" do
+    xml = <<~XML
+      <?xml version="1.0"?>
+      <!DOCTYPE root [
+        <!ENTITY e0 "#{"x" * 100}">
+        <!ENTITY e1 "#{"&e0;" * 10}">
+        <!ENTITY e2 "#{"&e1;" * 10}">
+        <!ENTITY e3 "#{"&e2;" * 10}">
+        <!ENTITY e4 "#{"&e3;" * 10}">
+        <!ENTITY e5 "#{"&e4;" * 10}">
+      ]>
+      <root>&e5;</root>
+    XML
+
+    parser = Nokogiri::XML::SAX::PushParser.new(Nokogiri::XML::SAX::Document.new)
+    assert_raises(Nokogiri::XML::SyntaxError) { parser.write(xml, true) }
+  end
+
+  it "raises instead of crashing when used uninitialized" do
+    skip_unless_libxml2("JRuby raises a NullPointerException instead of crashing")
+
+    uninitialized = Nokogiri::XML::SAX::PushParser.allocate
+
+    refute_valgrind_errors do
+      [
+        -> { uninitialized << "<foo/>" },
+        -> { uninitialized.finish },
+        -> { uninitialized.options },
+        -> { uninitialized.options = 0 },
+        -> { uninitialized.replace_entities },
+        -> { uninitialized.replace_entities = true },
+      ].each do |call|
+        error = assert_raises(RuntimeError) { call.call }
+        assert_match(/Uninitialized .* struct/, error.message)
+      end
+    end
   end
 end

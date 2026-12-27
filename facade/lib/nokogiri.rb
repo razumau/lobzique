@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Adapted from Nokogiri 1.19.7, lib/nokogiri.rb (MIT, see LICENSE-NOKOGIRI.md).
+# Adapted from Nokogiri 1.20.0, lib/nokogiri.rb (MIT, see LICENSE-NOKOGIRI.md).
 # lobzique: Nokogiri's classes are lobzique's classes (plan.md decision 1).
 # The module is named Nokogiri first, so every class reports Nokogiri::….
 # lobzique then reopens it through the Lobzique constant. What lobzique leaves

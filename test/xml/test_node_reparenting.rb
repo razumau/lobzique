@@ -218,6 +218,22 @@ module NodeReparentingContract
     assert_equal "Could not reparent node", error.message
   end
 
+  def test_nothing_goes_beside_an_attribute_or_in_its_place
+    doc = document
+    html = doc.to_html
+    attribute = at(doc, "div").attribute("id")
+    [:add_next_sibling, :add_previous_sibling, :replace, :swap].each do |method|
+      {"Element" => at(doc, "b"), "Text" => doc.create_text_node("x"), "Comment" => doc.create_comment("x")}.each do |name, node|
+        error = assert_raises(ArgumentError) { attribute.send(method, node) }
+        assert_equal "cannot reparent #{root}::XML::#{name} there", error.message
+      end
+      assert_raises(ArgumentError) { attribute.send(method, "<u></u>") }
+    end
+    assert_equal html, doc.to_html
+    attribute.replace("")
+    assert_nil at(doc, "div")["id"]
+  end
+
   def test_text_next_to_itself_is_unlinked
     [:add_previous_sibling, :add_next_sibling].each do |method|
       doc = root::HTML5("<p>a<b>x</b>c</p>")
@@ -638,16 +654,5 @@ class TestNodeReparentingLobzique < Minitest::Test
     attribute = at(doc, "div").attribute("id")
     error = assert_raises(ArgumentError) { attribute.send(:add_child_node, doc.create_text_node("x")) }
     assert_equal "cannot reparent Lobzique::XML::Text there", error.message
-  end
-
-  def test_attributes_have_no_siblings
-    doc = document
-    attribute = at(doc, "div").attribute("id")
-    html = doc.to_html
-    [:add_next_sibling_node, :add_previous_sibling_node, :replace_node].each do |method|
-      error = assert_raises(RuntimeError) { attribute.send(method, at(doc, "b")) }
-      assert_equal "Could not reparent node", error.message
-    end
-    assert_equal html, doc.to_html
   end
 end

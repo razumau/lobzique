@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Adapted from Nokogiri 1.19.7, lib/nokogiri/html4/encoding_reader.rb (MIT, see
+# Adapted from Nokogiri 1.20.0, lib/nokogiri/html4/encoding_reader.rb (MIT, see
 # LICENSE-NOKOGIRI.md). lobzique: adds EncodingReader.decode. It decodes input
 # as libxml2 2.13 does before the HTML5 parser reads it (plan.md decision 3).
 

@@ -8,6 +8,11 @@
   Slop and `Node#description` raises `NotImplementedError` with the reason
 - `DTD#elements`, `#attributes`, `#keys` and `#each`, inherited from `Node` by
   mistake, are gone
+- Follows Nokogiri 1.20.0, which is also the version of the facade: the HTML
+  parser raises `ArgumentError` when clones of unclosed formatting elements take
+  too much memory; `XML::DocumentFragment.parse` keeps top-level entity
+  references; adding a node beside an `Attr` or in its place raises
+  `ArgumentError` instead of `RuntimeError`
 
 ## [0.1.0] - 2026-10-25
 

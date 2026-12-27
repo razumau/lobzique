@@ -21,7 +21,7 @@ class TestFacade < Minitest::Test
   end
 
   def test_versions
-    assert_equal "1.19.7", Nokogiri::VERSION
+    assert_equal "1.20.0", Nokogiri::VERSION
     assert_equal Nokogiri::VERSION, Lobzique::VERSION
     assert_equal Nokogiri::VERSION, Nokogiri::VERSION_INFO.dig("nokogiri", "version")
     assert_equal Gem.loaded_specs.fetch("lobzique").version.to_s, Nokogiri::VERSION_INFO.dig("lobzique", "version")
@@ -40,7 +40,7 @@ class TestFacade < Minitest::Test
     refute Nokogiri.jruby?
     assert_equal [], Nokogiri.libxml2_patches
     assert_empty Nokogiri::VERSION_INFO["warnings"]
-    assert_match(/\A# Nokogiri \(1\.19\.7\)\n/, Nokogiri::VersionInfo.instance.to_markdown)
+    assert_match(/\A# Nokogiri \(1\.20\.0\)\n/, Nokogiri::VersionInfo.instance.to_markdown)
   end
 
   def test_loofah_and_rails_html5

@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Adapted from Nokogiri 1.19.7, lib/nokogiri/xml.rb (MIT, see
+# Adapted from Nokogiri 1.20.0, lib/nokogiri/xml.rb (MIT, see
 # LICENSE-NOKOGIRI.md). lobzique: RelaxNG is left out (docs/xml.md).
 
 module Lobzique

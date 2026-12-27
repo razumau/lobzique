@@ -30,6 +30,7 @@ struct PushParser {
     /// The error that ended the parse
     failure: RefCell<Option<ParseError>>,
     is_finished: Cell<bool>,
+    is_initialized: Cell<bool>,
 }
 
 impl magnus::DataTypeFunctions for PushParser {}
@@ -39,6 +40,17 @@ impl PushParser {
     fn with<T>(&self, f: impl FnOnce(&mut SaxParser) -> T + Send) -> T {
         f(&mut self.parser.borrow_mut())
     }
+}
+
+fn check_initialized(ruby: &Ruby, rb_self: Obj<PushParser>) -> Result<(), Error> {
+    if rb_self.is_initialized.get() {
+        return Ok(());
+    }
+    let message = format!(
+        "Uninitialized {} struct (null data pointer)",
+        rb_self.class().inspect()
+    );
+    Err(Error::new(ruby.exception_runtime_error(), message))
 }
 
 static SAX_PARSER: Lazy<StaticSymbol> = Lazy::new(|ruby| ruby.sym_new("@sax_parser"));
@@ -55,6 +67,7 @@ fn initialize_native(
     if !file_name.is_nil() {
         rb_self.ivar_set(FILE_NAME, utf8_string(ruby, c_string(file_name)?))?;
     }
+    rb_self.is_initialized.set(true);
     Ok(rb_self)
 }
 
@@ -66,6 +79,7 @@ fn native_write(
     chunk: Value,
     is_last: Value,
 ) -> Result<Obj<PushParser>, Error> {
+    check_initialized(ruby, rb_self)?;
     let bytes = if chunk.is_nil() {
         Vec::new()
     } else {
@@ -131,27 +145,34 @@ fn recovers(rb_self: Obj<PushParser>) -> bool {
     rb_self.options.get() & RECOVER != 0
 }
 
-fn options(rb_self: Obj<PushParser>) -> i32 {
-    rb_self.options.get()
+fn options(ruby: &Ruby, rb_self: Obj<PushParser>) -> Result<i32, Error> {
+    check_initialized(ruby, rb_self)?;
+    Ok(rb_self.options.get())
 }
 
-fn set_options(rb_self: Obj<PushParser>, options: i32) {
+fn set_options(ruby: &Ruby, rb_self: Obj<PushParser>, options: i32) -> Result<(), Error> {
+    check_initialized(ruby, rb_self)?;
     rb_self.options.set(options);
     rb_self.with(|parser| {
         parser.set_huge(options & HUGE != 0);
         parser.set_replaces_entities(options & NOENT != 0);
     });
+    Ok(())
 }
 
-fn replace_entities(rb_self: Obj<PushParser>) -> bool {
-    rb_self.options.get() & NOENT != 0
+fn replace_entities(ruby: &Ruby, rb_self: Obj<PushParser>) -> Result<bool, Error> {
+    Ok(options(ruby, rb_self)? & NOENT != 0)
 }
 
-fn set_replace_entities(rb_self: Obj<PushParser>, value: Value) -> Value {
+fn set_replace_entities(
+    ruby: &Ruby,
+    rb_self: Obj<PushParser>,
+    value: Value,
+) -> Result<Value, Error> {
     let others = rb_self.options.get() & !NOENT;
     let option = if value.to_bool() { NOENT } else { 0 };
-    set_options(rb_self, others | option);
-    value
+    set_options(ruby, rb_self, others | option)?;
+    Ok(value)
 }
 
 pub fn init(ruby: &Ruby) -> Result<(), Error> {

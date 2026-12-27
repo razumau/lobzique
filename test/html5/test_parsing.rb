@@ -134,6 +134,17 @@ module ParsingContract
     assert_raises(ArgumentError) { root::HTML5("<p a b>", max_attributes: 1) }
   end
 
+  def test_cloned_formatting_elements_are_limited
+    html = ->(clones) { "<p><b class=#{"y" * 10_000}>" + "<p>x" * clones }
+    [:parse, :fragment].each do |method|
+      root::HTML5.public_send(method, html.call(3552))
+      error = assert_raises(ArgumentError) { root::HTML5.public_send(method, html.call(3553)) }
+      assert_equal "Cloned formatting elements limit exceeded", error.message
+    end
+    unlimited = root::HTML5(html.call(4000), max_tree_depth: -1)
+    assert_equal 4001, unlimited.css("b").size
+  end
+
   # Many chunks of input. Compared as HTML, since a Ruby object per node is
   # slow under GC.stress
   def test_large_inputs

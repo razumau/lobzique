@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Adapted from Nokogiri 1.19.7, lib/nokogiri/extension.rb (MIT, see
+# Adapted from Nokogiri 1.20.0, lib/nokogiri/extension.rb (MIT, see
 # LICENSE-NOKOGIRI.md). lobzique: loads lobzique in place of the native
 # extension. Then it defines the constants that the extension of Nokogiri
 # defines and lobzique does not.

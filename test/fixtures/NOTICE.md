@@ -37,7 +37,7 @@ derived file is noted. Upstream license texts are copied into each directory.
 
 ## nokogiri/
 
-- Source: [sparklemotion/nokogiri](https://github.com/sparklemotion/nokogiri/tree/2e0d329599569095e69d155e3902dce1038682b4) at `2e0d329599569095e69d155e3902dce1038682b4`
+- Source: [sparklemotion/nokogiri](https://github.com/sparklemotion/nokogiri/tree/c8fae7ebab70e19c0a6db27de0033ae3efbf574b) at `c8fae7ebab70e19c0a6db27de0033ae3efbf574b`
 - License: MIT (`LICENSE.md`)
 - Purpose: HTML5 (gumbo) parse/serialize and CSS selector behavior to match, plus the DOM contract: Node, NodeSet, fragments, reparenting, attributes, XPath, subclassing and decorators. Most DOM tests parse staff.xml; port them to HTML. The HTML4 tests show the API shape; their libxml2 output doesn't apply (plan.md decision 3). helper.rb is there to read the tests, not to run.
 

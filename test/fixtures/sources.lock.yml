@@ -19,8 +19,8 @@ sources:
     commit: a3b25f61c1299f068526f9f52e04004390e20e9e
   nokogiri:
     repo: sparklemotion/nokogiri
-    ref: HEAD
-    commit: 2e0d329599569095e69d155e3902dce1038682b4
+    ref: c8fae7ebab70e19c0a6db27de0033ae3efbf574b
+    commit: c8fae7ebab70e19c0a6db27de0033ae3efbf574b
   rails:
     repo: rails/rails
     ref: HEAD

@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Adapted from Nokogiri 1.19.7, lib/nokogiri/html4/document.rb (MIT, see
+# Adapted from Nokogiri 1.20.0, lib/nokogiri/html4/document.rb (MIT, see
 # LICENSE-NOKOGIRI.md). lobzique: the HTML4 names parse with the HTML5 parser,
 # after the input is decoded as libxml2 decodes it (plan.md decision 3).
 

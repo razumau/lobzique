@@ -21,10 +21,11 @@ pub enum Position {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ReparentError {
-    /// The DOM check of Nokogiri refuses this kind of node under this parent.
+    /// The DOM check of Nokogiri refuses this kind of node under this parent,
+    /// or any node beside an attribute or in its place.
     NotAllowed,
     /// libxml2 refuses to put a node into or next to itself, or next to a node
-    /// with no parent or an attribute. Nokogiri raises after it unlinks
+    /// with no parent. Nokogiri raises after it unlinks
     /// the node. Here nothing has changed.
     Refused,
     /// The node would become its own ancestor. Nokogiri raises after libxml2
@@ -81,6 +82,9 @@ impl Document {
     ) -> Result<NodeId, ReparentError> {
         let parent = match position {
             Position::LastChild => Some(pivot),
+            _ if self.node_type(pivot) == NodeType::Attribute => {
+                return Err(ReparentError::NotAllowed);
+            }
             _ => self.parent(pivot),
         };
         let node_type = source.as_deref().unwrap_or(self).node_type(node);
@@ -94,9 +98,7 @@ impl Document {
         let is_text = node_type == NodeType::Text;
         let beside_itself =
             is_self && is_text && matches!(position, Position::Before | Position::After);
-        // An attribute has an element but no siblings.
-        let no_siblings = parent.is_none() || self.node_type(pivot) == NodeType::Attribute;
-        if (is_self || (position != Position::LastChild && no_siblings)) && !beside_itself {
+        if (is_self || parent.is_none()) && !beside_itself {
             return Err(ReparentError::Refused);
         }
         let inserted = if source.is_some() || is_text {

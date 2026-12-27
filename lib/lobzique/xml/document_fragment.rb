@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Adapted from Nokogiri 1.19.7, lib/nokogiri/xml/document_fragment.rb (MIT, see LICENSE-NOKOGIRI.md).
+# Adapted from Nokogiri 1.20.0, lib/nokogiri/xml/document_fragment.rb (MIT, see LICENSE-NOKOGIRI.md).
 
 module Lobzique
   module XML
@@ -38,7 +38,8 @@ module Lobzique
         else
           wrapper_doc = XML::Document.parse("<root>#{tags}</root>", nil, nil, options)
           self.errors = wrapper_doc.errors
-          wrapper_doc.xpath("/root/node()")
+          # lobzique: no XInclude nodes to skip
+          Array(wrapper_doc.root&.children)
         end
         children.each { |child| child.parent = self }
       end

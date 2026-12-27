@@ -357,6 +357,12 @@ module XMLParseContract
     assert_equal 1, root::XML.fragment("<a>").errors.size
   end
 
+  def test_fragments_keep_top_level_entity_references
+    fragment = root::XML.fragment("a&nbsp;b")
+    assert_equal %w[text nbsp text], fragment.children.map(&:name)
+    assert_equal "a&nbsp;b", fragment.to_xml
+  end
+
   def test_markup_is_parsed_in_the_context_of_its_node
     doc = root.XML(%(<a xmlns="u" xmlns:p="v"><b/></a>))
     b = doc.root.child
