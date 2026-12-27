@@ -16,6 +16,8 @@
 //! The first byte picks what is done with the document. The declarations are up to the
 //! first line feed, the attributes up to the second, and the content is the rest.
 //! Seeds are in fuzz/seeds/xml_scaling.
+//!
+//! With XML_SCALING_OPERATION set to 0 to 7, only inputs for that operation run.
 
 use libfuzzer_sys::fuzz_target;
 use lobzique_core::dom::{Document, NodeId, Position};
@@ -25,6 +27,7 @@ use lobzique_core::xml::{
     C14nOptions, C14nSubset, Decoder, FragmentParser, Input, ParseOptions, Reader, SaxEvent,
     SaxParser, Schema,
 };
+use std::sync::LazyLock;
 
 const SCREEN: [usize; 3] = [24, 48, 96];
 /// `repeat` numbers up to 1000 copies.
@@ -35,6 +38,11 @@ const SCREEN_CURVE: f64 = 0.02;
 const CONFIRM_CURVES: [f64; 2] = [0.1, 0.1 / 3.0];
 
 const SCHEMA: &str = include_str!("xml_scaling.xsd");
+
+static ONLY_OPERATION: LazyLock<Option<u8>> = LazyLock::new(|| {
+    let operation = std::env::var("XML_SCALING_OPERATION").ok()?;
+    Some(operation.parse().expect("an operation is a number"))
+});
 
 thread_local! {
     static COMPILED: Schema = {
@@ -54,6 +62,10 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
     if unit.is_empty() || unit.len() > MAX_UNIT {
+        return;
+    }
+    // Not mapped to the operation, so that an artifact fails without the variable too
+    if ONLY_OPERATION.is_some_and(|only| operation % 8 != only) {
         return;
     }
     COMPILED.with(|_| {});

@@ -1,0 +1,85 @@
+# Long runs of xml_scaling alone, one job per operation of the target. Other workflows
+# run on main and pull requests, so a push to this branch starts only this one,
+# as long as the branch has no pull request.
+name: XML scaling
+
+on:
+  push:
+    branches:
+      - xml-scaling-fuzz
+
+permissions:
+  contents: read
+
+concurrency:
+  group: xml-scaling
+  cancel-in-progress: true
+
+jobs:
+  fuzz:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { operation: 0, name: parse }
+          - { operation: 1, name: recover }
+          - { operation: 2, name: sax }
+          - { operation: 3, name: reader }
+          - { operation: 4, name: c14n }
+          - { operation: 5, name: c14n subtree }
+          - { operation: 6, name: schema }
+          - { operation: 7, name: fragment }
+    env:
+      FUZZ_SECONDS: 7200
+      XML_SCALING_OPERATION: ${{ matrix.operation }}
+      # The prebuilt cargo-fuzz is a musl binary and defaults to its own target.
+      FUZZ_TARGET_TRIPLE: x86_64-unknown-linux-gnu
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@nightly
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-fuzz
+      - uses: actions/cache/restore@v6
+        with:
+          path: fuzz/corpus/xml_scaling
+          key: xml-scaling-${{ matrix.operation }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: xml-scaling-${{ matrix.operation }}-
+      # No ASan: the core has no unsafe code, and the other targets run with it.
+      # Failures don't end the run, so that one bug doesn't hide the rest.
+      - name: Fuzz for ${{ env.FUZZ_SECONDS }}s
+        run: |
+          mkdir -p fuzz/corpus/xml_scaling fuzz/artifacts/xml_scaling
+          cargo fuzz run --sanitizer none --target "$FUZZ_TARGET_TRIPLE" xml_scaling \
+            fuzz/corpus/xml_scaling fuzz/seeds/xml_scaling -- \
+            -max_total_time="$FUZZ_SECONDS" -max_len=257 -timeout=10 -malloc_limit_mb=512 \
+            -dict="$PWD/fuzz/xml.dict" -fork=4 -ignore_crashes=1 -ignore_ooms=0 -ignore_timeouts=0
+      - name: Show the smallest failing inputs
+        if: ${{ !cancelled() }}
+        run: |
+          failed=$(find fuzz/artifacts/xml_scaling -type f -printf '%s %p\n' | sort -n | cut -d' ' -f2-)
+          [ -z "$failed" ] && exit 0
+          echo "$(wc -l <<< "$failed") failing inputs"
+          for input in $(head -n 5 <<< "$failed"); do
+            echo "== $input"
+            od -A x -t x1z "$input"
+            cargo fuzz run --sanitizer none --target "$FUZZ_TARGET_TRIPLE" xml_scaling "$input" 2>&1 |
+              grep -E "panicked|work for|ERROR" || true
+          done
+          exit 1
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() }}
+        with:
+          path: fuzz/corpus/xml_scaling
+          key: xml-scaling-${{ matrix.operation }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: xml-scaling-${{ matrix.operation }}
+          path: fuzz/artifacts/xml_scaling/
+          if-no-files-found: ignore
