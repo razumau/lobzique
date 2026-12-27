@@ -194,8 +194,10 @@ impl Document {
         let defined = element.is_some_and(|element| {
             iter::once(element)
                 .chain(self.ancestors(element))
-                .flat_map(|node| self.namespace_definitions(node))
-                .any(|definition| definition.prefix.as_deref() == prefix)
+                .any(|node| {
+                    self.definition_of(node, prefix.map(str::as_bytes))
+                        .is_some()
+                })
         });
         if !defined {
             let (prefix, href) = (prefix.map(Prefix::from), Namespace::from(namespace.href));

@@ -22,8 +22,7 @@ mod tree;
 
 pub use copy::CopyDepth;
 pub use html5ever::{LocalName, Namespace, Prefix, QualName};
-pub(crate) use namespace::NamespaceIndex;
-pub use namespace::{NamespaceDefinition, NamespaceRef};
+pub use namespace::{NamespaceDefinition, NamespaceDefinitions, NamespaceRef};
 pub use node::{Attribute, Doctype, Element, NodeKind, NodeType, ProcessingInstruction};
 pub use reparent::{Position, ReparentError};
 pub use text::{c_string, encode_special_chars};
@@ -208,7 +207,7 @@ impl Document {
         self.create(NodeKind::Element(Element {
             name,
             attributes: Vec::new(),
-            namespace_definitions,
+            namespace_definitions: namespace_definitions.into(),
         }))
     }
 

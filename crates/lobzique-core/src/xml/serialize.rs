@@ -157,7 +157,7 @@ impl<'a> Saver<'a> {
                     let prefix = self.document.namespace(current).and_then(|ns| ns.prefix);
                     self.out.push(b'<');
                     self.qualified_name(prefix, &element.name.local);
-                    for definition in &element.namespace_definitions {
+                    for definition in element.namespace_definitions.iter() {
                         self.namespace_definition(definition.prefix.as_deref(), &definition.href);
                     }
                     let mut add_meta = false;

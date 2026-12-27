@@ -4,9 +4,10 @@
 
 use super::{Document, DocumentKind, NodeId, NodeKind, QualName};
 use html5ever::{ns, LocalName, Namespace, Prefix};
-use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
-use std::iter;
+use std::mem::size_of;
+use std::ops::Deref;
+use std::{iter, mem};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NamespaceRef<'a> {
@@ -35,6 +36,115 @@ impl From<NamespaceRef<'_>> for NamespaceDefinition {
             prefix: namespace.prefix.map(Prefix::from),
             href: Namespace::from(namespace.href),
         }
+    }
+}
+
+/// The definitions on one element, in the order they were made. A lookup does not
+/// depend on how many there are.
+#[derive(Clone, Debug, Default)]
+pub struct NamespaceDefinitions {
+    list: Vec<NamespaceDefinition>,
+    /// Boxed because few elements have one.
+    index: Option<Box<PrefixIndex>>,
+}
+
+/// Places in the list. Not keyed by `Prefix`, which would intern each prefix
+/// that is looked up.
+#[derive(Clone, Debug, Default)]
+struct PrefixIndex {
+    default: Option<usize>,
+    prefixes: HashMap<Box<[u8]>, usize>,
+}
+
+impl NamespaceDefinitions {
+    /// Up to this many are searched without an index.
+    const UNINDEXED: usize = 8;
+
+    pub(super) fn find(&self, prefix: Option<&[u8]>) -> Option<&NamespaceDefinition> {
+        let Some(index) = &self.index else {
+            crate::work::add(self.list.len());
+            return self
+                .list
+                .iter()
+                .find(|defined| defined.prefix.as_deref().map(str::as_bytes) == prefix);
+        };
+        crate::work::add(1);
+        let place = match prefix {
+            Some(prefix) => index.prefixes.get(prefix).copied(),
+            None => index.default,
+        };
+        place.map(|place| &self.list[place])
+    }
+
+    /// Unless the prefix already has a definition
+    fn define(&mut self, definition: NamespaceDefinition) {
+        let prefix = definition.prefix.as_deref().map(str::as_bytes);
+        if self.find(prefix).is_some() {
+            return;
+        }
+        if let Some(index) = &mut self.index {
+            index.add(prefix, self.list.len());
+        }
+        self.list.push(definition);
+        if self.index.is_none() {
+            self.reindex();
+        }
+    }
+
+    pub(super) fn clear(&mut self) {
+        *self = NamespaceDefinitions::default();
+    }
+
+    pub(super) fn retain(&mut self, keep: impl FnMut(&NamespaceDefinition) -> bool) {
+        let mut list = mem::take(&mut self.list);
+        list.retain(keep);
+        *self = list.into();
+    }
+
+    fn reindex(&mut self) {
+        self.index = (self.list.len() > Self::UNINDEXED).then(|| {
+            crate::work::add(self.list.len());
+            let mut index = Box::<PrefixIndex>::default();
+            for (place, definition) in self.list.iter().enumerate() {
+                index.add(definition.prefix.as_deref().map(str::as_bytes), place);
+            }
+            index
+        });
+    }
+
+    pub(super) fn heap_size(&self) -> usize {
+        let index = self.index.as_ref().map_or(0, |index| {
+            size_of::<PrefixIndex>()
+                + index.prefixes.capacity() * size_of::<(Box<[u8]>, usize)>()
+                + index.prefixes.keys().map(|key| key.len()).sum::<usize>()
+        });
+        self.list.capacity() * size_of::<NamespaceDefinition>() + index
+    }
+}
+
+impl PrefixIndex {
+    /// The first definition of a prefix counts.
+    fn add(&mut self, prefix: Option<&[u8]>, place: usize) {
+        match prefix {
+            Some(prefix) => _ = self.prefixes.entry(prefix.into()).or_insert(place),
+            None => _ = self.default.get_or_insert(place),
+        }
+    }
+}
+
+impl From<Vec<NamespaceDefinition>> for NamespaceDefinitions {
+    fn from(list: Vec<NamespaceDefinition>) -> NamespaceDefinitions {
+        let mut definitions = NamespaceDefinitions { list, index: None };
+        definitions.reindex();
+        definitions
+    }
+}
+
+impl Deref for NamespaceDefinitions {
+    type Target = [NamespaceDefinition];
+
+    fn deref(&self) -> &[NamespaceDefinition] {
+        &self.list
     }
 }
 
@@ -121,14 +231,29 @@ impl Document {
         }
     }
 
+    pub(super) fn defines_namespaces(&self, id: NodeId) -> bool {
+        matches!(self.node_kind(id), NodeKind::Element(element) if !element.namespace_definitions.is_empty())
+    }
+
+    /// The definition of the prefix on this very node.
+    pub(super) fn definition_of(
+        &self,
+        id: NodeId,
+        prefix: Option<&[u8]>,
+    ) -> Option<&NamespaceDefinition> {
+        match self.node_kind(id) {
+            NodeKind::Element(element) => element.namespace_definitions.find(prefix),
+            _ => None,
+        }
+    }
+
     /// Defines a namespace on an element, unless its prefix already has a
     /// definition there, as libxml2's `xmlNewNs` does. Other nodes take none.
     pub fn define_namespace(&mut self, element: NodeId, prefix: Option<Prefix>, href: Namespace) {
         if let NodeKind::Element(element) = &mut self.node_mut(element).kind {
-            let definitions = &mut element.namespace_definitions;
-            if definitions.iter().all(|defined| defined.prefix != prefix) {
-                definitions.push(NamespaceDefinition { prefix, href });
-            }
+            element
+                .namespace_definitions
+                .define(NamespaceDefinition { prefix, href });
         }
     }
 
@@ -267,28 +392,12 @@ impl Document {
     /// libxml2's `xmlSearchNs`. It also accepts the namespace of an ancestor element
     /// that has no definition in scope.
     pub fn search_namespace(&self, id: NodeId, prefix: Option<&[u8]>) -> Option<NamespaceRef<'_>> {
-        self.search_definitions(id, prefix, |node| {
-            self.namespace_definitions(node)
-                .iter()
-                .map(NamespaceRef::from)
-                .find(|namespace| namespace.prefix.map(str::as_bytes) == prefix)
-        })
-    }
-
-    /// `defined` finds the definition of the prefix on one node.
-    fn search_definitions<'a>(
-        &'a self,
-        id: NodeId,
-        prefix: Option<&[u8]>,
-        mut defined: impl FnMut(NodeId) -> Option<NamespaceRef<'a>>,
-    ) -> Option<NamespaceRef<'a>> {
         if prefix == Some(b"xml") {
             return Some(XML);
         }
         for node in iter::once(id).chain(self.ancestors(id)) {
-            let found = defined(node);
-            if found.is_some() {
-                return found;
+            if let Some(definition) = self.definition_of(node, prefix) {
+                return Some(definition.into());
             }
             if node != id && matches!(self.node_kind(node), NodeKind::Element(_)) {
                 let own = self
@@ -300,40 +409,5 @@ impl Document {
             }
         }
         None
-    }
-}
-
-type Definitions<'a> = HashMap<Option<&'a [u8]>, NamespaceRef<'a>>;
-
-/// `Document::search_namespace` for many searches in one document. A search does not
-/// depend on how many definitions an element has.
-pub(crate) struct NamespaceIndex<'a> {
-    document: &'a Document,
-    elements: RefCell<HashMap<NodeId, Definitions<'a>>>,
-}
-
-impl<'a> NamespaceIndex<'a> {
-    pub fn new(document: &'a Document) -> NamespaceIndex<'a> {
-        NamespaceIndex {
-            document,
-            elements: RefCell::default(),
-        }
-    }
-
-    pub fn search(&self, id: NodeId, prefix: Option<&[u8]>) -> Option<NamespaceRef<'a>> {
-        let mut elements = self.elements.borrow_mut();
-        self.document.search_definitions(id, prefix, |node| {
-            let definitions = elements.entry(node).or_insert_with(|| {
-                let mut definitions = HashMap::new();
-                for definition in self.document.namespace_definitions(node) {
-                    let namespace = NamespaceRef::from(definition);
-                    definitions
-                        .entry(namespace.prefix.map(str::as_bytes))
-                        .or_insert(namespace);
-                }
-                definitions
-            });
-            definitions.get(&prefix).copied()
-        })
     }
 }

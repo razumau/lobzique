@@ -18,7 +18,7 @@
 //! Seeds are in fuzz/seeds/xml_scaling.
 
 use libfuzzer_sys::fuzz_target;
-use lobzique_core::dom::{Document, NodeId};
+use lobzique_core::dom::{Document, NodeId, Position};
 use lobzique_core::work;
 use lobzique_core::xml::{
     canonicalize, namespaces_in_scope, parse_document, save_options::*, write, C14nMode,
@@ -180,9 +180,10 @@ fn run([declarations, attributes, content]: [Vec<u8>; 3], operation: u8) -> Run 
                     recover: true,
                     ..ParseOptions::default()
                 };
+                let inherit = operation & 8 != 0;
                 let parser = FragmentParser::new(Input::utf8(content), namespaces, options);
                 for node in parser.finish().0.import(&mut document) {
-                    _ = document.append_child(root, node);
+                    _ = document.reparent(root, Position::LastChild, node, inherit);
                 }
             }
             let written = to_xml(&document);

@@ -1,4 +1,4 @@
-use super::{NamespaceDefinition, NodeId, QualName};
+use super::{NamespaceDefinitions, NodeId, QualName};
 use std::mem::size_of;
 
 /// Node types numbered as libxml2 numbers them. Nokogiri's `Node#type`
@@ -58,7 +58,7 @@ impl NodeKind {
             NodeKind::Document | NodeKind::DocumentFragment => 0,
             NodeKind::Element(element) => {
                 element.attributes.capacity() * size_of::<NodeId>()
-                    + element.namespace_definitions.capacity() * size_of::<NamespaceDefinition>()
+                    + element.namespace_definitions.heap_size()
             }
             NodeKind::Attribute(attribute) => attribute.value.capacity(),
             NodeKind::Text(text) | NodeKind::CData(text) | NodeKind::Comment(text) => {
@@ -89,7 +89,7 @@ pub struct Element {
     /// Attribute nodes in source order. The parent of each is this element,
     /// but it is not one of the children of the element.
     pub attributes: Vec<NodeId>,
-    pub namespace_definitions: Vec<NamespaceDefinition>,
+    pub namespace_definitions: NamespaceDefinitions,
 }
 
 #[derive(Clone, Debug)]

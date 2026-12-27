@@ -15,7 +15,7 @@ use super::source::{attribute, local_name, raw_attribute, Source, Sources};
 use super::syntax::{self, FACETS};
 use super::value::{Primitive, Value};
 use super::SchemaError;
-use crate::dom::{NamespaceIndex, NodeId};
+use crate::dom::NodeId;
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -73,8 +73,6 @@ impl Space {
 
 struct Compiler<'a> {
     sources: &'a [Source],
-    /// Of each source
-    namespaces: Vec<NamespaceIndex<'a>>,
     symbols: Symbols,
     globals: HashMap<(Space, Name), Place>,
     /// What a definition in a `redefine` replaced
@@ -107,11 +105,6 @@ pub(super) fn compile(sources: &Sources) -> Result<Components> {
     }
     let mut compiler = Compiler {
         sources: &sources.list,
-        namespaces: sources
-            .list
-            .iter()
-            .map(|source| NamespaceIndex::new(&source.document))
-            .collect(),
         symbols: Symbols::new(),
         globals: HashMap::new(),
         originals: HashMap::new(),
@@ -586,8 +579,8 @@ impl<'a> Compiler<'a> {
 
     /// The namespace of a prefix at an element. None if it has no definition.
     fn namespace(&self, place: Place, prefix: Option<&str>) -> Option<String> {
-        let index = &self.namespaces[place.source];
-        let found = index.search(place.node, prefix.map(str::as_bytes))?;
+        let document = &self.sources[place.source].document;
+        let found = document.search_namespace(place.node, prefix.map(str::as_bytes))?;
         Some(found.href.to_owned())
     }
 
@@ -1871,9 +1864,9 @@ impl<'a> Compiler<'a> {
             let text = self
                 .attribute(child, "xpath")
                 .expect("syntax::check found one");
-            let index = &self.namespaces[child.source];
+            let document = &self.sources[child.source].document;
             let resolve = |prefix: &str| {
-                let found = index.search(child.node, Some(prefix.as_bytes()))?;
+                let found = document.search_namespace(child.node, Some(prefix.as_bytes()))?;
                 Some(found.href.to_owned())
             };
             let is_field = kind == "field";

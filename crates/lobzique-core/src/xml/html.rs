@@ -272,7 +272,7 @@ impl HtmlWriter<'_> {
         let is_html = namespace.is_none();
         self.put(b"<");
         self.saver.qualified_name(prefix, name);
-        for definition in &element.namespace_definitions {
+        for definition in element.namespace_definitions.iter() {
             self.saver
                 .namespace_definition(definition.prefix.as_deref(), &definition.href);
         }

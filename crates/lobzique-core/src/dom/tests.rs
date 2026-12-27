@@ -533,31 +533,67 @@ fn an_ancestors_own_namespace_is_in_scope() {
     assert_eq!(doc.search_namespace(svg, Some(b"svg")), None);
 }
 
-#[test]
-fn an_index_finds_what_a_search_does() {
-    let mut doc = html();
-    let svg = doc.create_element(QualName::new(None, ns!(svg), local_name!("svg")));
-    let g = doc.create_element(QualName::new(None, ns!(svg), local_name!("g")));
-    let text = doc.create_text("t".into());
-    doc.append_child(svg, g).unwrap();
-    doc.append_child(g, text).unwrap();
-    doc.define_namespace(svg, Some(Prefix::from("a")), Namespace::from("urn:outer"));
-    doc.define_namespace(svg, None, Namespace::from("urn:default"));
-    doc.define_namespace(g, Some(Prefix::from("a")), Namespace::from("urn:inner"));
-    let index = NamespaceIndex::new(&doc);
-    for id in [text, g, svg, text] {
-        for prefix in [
-            None,
-            Some("a"),
-            Some("svg"),
-            Some("xml"),
-            Some("c"),
-            Some(""),
-        ] {
-            let prefix = prefix.map(str::as_bytes);
-            assert_eq!(index.search(id, prefix), doc.search_namespace(id, prefix));
-        }
+fn define_many(doc: &mut Document, element: NodeId) {
+    for number in 0..20 {
+        let prefix = (number != 10).then(|| Prefix::from(format!("p{number}")));
+        doc.define_namespace(element, prefix, Namespace::from(format!("urn:{number}")));
     }
+}
+
+#[test]
+fn many_definitions_are_found_like_few() {
+    let mut doc = html();
+    let element = doc.create_element(html_name("div"));
+    define_many(&mut doc, element);
+    doc.define_namespace(
+        element,
+        Some(Prefix::from("p3")),
+        Namespace::from("urn:again"),
+    );
+    doc.define_namespace(element, None, Namespace::from("urn:again"));
+
+    assert_eq!(doc.namespace_definitions(element).len(), 20);
+    let href = |prefix: Option<&str>| {
+        doc.search_namespace(element, prefix.map(str::as_bytes))
+            .map(|ns| ns.href)
+    };
+    assert_eq!(href(Some("p0")), Some("urn:0"));
+    assert_eq!(href(Some("p3")), Some("urn:3"));
+    assert_eq!(href(Some("p19")), Some("urn:19"));
+    assert_eq!(href(None), Some("urn:10"));
+    assert_eq!(href(Some("")), None);
+    assert_eq!(href(Some("p10")), None);
+}
+
+#[test]
+fn only_definitions_equal_to_the_nearest_in_scope_are_dropped() {
+    let mut doc = html();
+    let [outer, inner, moved] = ["div", "p", "b"].map(|n| doc.create_element(html_name(n)));
+    doc.append_child(outer, inner).unwrap();
+    define_many(&mut doc, outer);
+    doc.define_namespace(
+        inner,
+        Some(Prefix::from("p1")),
+        Namespace::from("urn:nearer"),
+    );
+    define_many(&mut doc, moved);
+    doc.define_namespace(moved, Some(Prefix::from("new")), Namespace::from("urn:new"));
+
+    doc.reparent(inner, Position::LastChild, moved, false)
+        .unwrap();
+    let kept: Vec<_> = doc.namespace_definitions(moved).to_vec();
+    assert_eq!(
+        kept,
+        [
+            definition(Some("p1"), "urn:1"),
+            definition(Some("new"), "urn:new")
+        ]
+    );
+    // What was dropped is found in the ancestors
+    assert_eq!(
+        doc.search_namespace(moved, Some(b"p2")).map(|ns| ns.href),
+        Some("urn:2")
+    );
 }
 
 #[test]

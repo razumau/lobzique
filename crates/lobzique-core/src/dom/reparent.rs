@@ -3,9 +3,9 @@
 //! and the namespace fixes afterwards (`relink_namespace`).
 
 use super::namespace::split_qualified_name;
-use super::{CopyDepth, Document, NodeId, NodeKind, NodeType, QualName};
-use html5ever::{LocalName, Namespace, Prefix};
-use std::{fmt, mem};
+use super::{CopyDepth, Document, NamespaceDefinition, NodeId, NodeKind, NodeType, QualName};
+use html5ever::LocalName;
+use std::{fmt, iter, mem};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Position {
@@ -277,20 +277,27 @@ impl Document {
     /// Definitions that the new parent already has in scope with the same
     /// prefix are dropped.
     fn drop_definitions_in_scope(&mut self, id: NodeId, parent: NodeId) {
-        if self.namespace_definitions(id).is_empty() {
+        if !self.defines_namespaces(id) {
             return;
         }
-        let in_scope: Vec<_> = self
-            .namespace_scopes(parent)
-            .into_iter()
-            .map(|scope| (scope.prefix.map(Prefix::from), Namespace::from(scope.href)))
+        let defining: Vec<NodeId> = iter::once(parent)
+            .chain(self.ancestors(parent))
+            .filter(|&node| self.defines_namespaces(node))
             .collect();
+        let is_in_scope = |definition: &NamespaceDefinition| {
+            let prefix = definition.prefix.as_deref().map(str::as_bytes);
+            defining
+                .iter()
+                .find_map(|&node| self.definition_of(node, prefix))
+                .is_some_and(|nearest| nearest.href == definition.href)
+        };
+        let NodeKind::Element(element) = self.node_kind(id) else {
+            return;
+        };
+        let mut definitions = element.namespace_definitions.clone();
+        definitions.retain(|definition| !is_in_scope(definition));
         if let NodeKind::Element(element) = &mut self.node_mut(id).kind {
-            element.namespace_definitions.retain(|definition| {
-                !in_scope
-                    .iter()
-                    .any(|(prefix, href)| definition.prefix == *prefix && definition.href == *href)
-            });
+            element.namespace_definitions = definitions;
         }
     }
 }
