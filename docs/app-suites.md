@@ -12,8 +12,8 @@ results for every app:
 
 - Campfire renders Action Text, and its content filters and Opengraph
   metadata sanitize with `ActionText::ContentHelper.sanitizer.class`.
-  649 runs, 3921 assertions, all pass, Ruby 4.0.6. DNS is answered
-  locally in both runs, because Campfire's SSRF guard resolves hosts
+  649 runs, 3923 assertions, no failures and one skip, Ruby 4.0.10. DNS is
+  answered locally in all runs, because Campfire's SSRF guard resolves hosts
   before WebMock stubs the request.
 - Fizzy renders Action Text and scrubs it with its own Loofah
   scrubber. 1809 tests, 6894 assertions, all pass, Ruby 4.0.9. Its
@@ -42,12 +42,11 @@ lobzique.
   `css_widely_available_spec` is left out: it downloads browser data
   when it loads.
 - Fizzy: 1809 tests, 6894 assertions, all pass in both runs.
-- Campfire: 649 runs, two new errors, both in
-  `Users::AvatarsControllerTest`. `assert_select "text"` on the SVG
-  avatar makes Action Dispatch parse the response with
-  `Nokogiri::XML::Document.parse`, as it does for any media type ending
-  in `xml`, and the facade has no XML parser (decision 4). The other 647
-  pass.
+- Campfire: 649 runs, 3923 assertions, no failures and one skip in both
+  runs. `Users::AvatarsControllerTest` needs the XML parser:
+  `assert_select "text"` on the SVG avatar makes Action Dispatch parse the
+  response with `Nokogiri::XML::Document.parse`, as it does for any media
+  type ending in `xml`.
 - DocuSeal isn't run. It loads a pdfium build of its own, published for
   Linux only, and its one `sanitize` call is reached only from Chrome
   system specs that need its JS build.

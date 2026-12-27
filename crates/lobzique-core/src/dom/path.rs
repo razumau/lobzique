@@ -3,7 +3,7 @@ use super::{Document, NamespaceRef, NodeId, NodeKind};
 impl Document {
     /// libxml2's `xmlGetNodePath`, which Nokogiri's `Node#path` returns: a step
     /// for each ancestor, numbered when siblings share the step name. `None`
-    /// where libxml2 gives up, at a doctype or a fragment. Nokogiri shows
+    /// where libxml2 gives up, at a doctype, entity reference or fragment. Nokogiri shows
     /// it as `"?"`. Nodes in a fragment have no path either.
     pub fn path(&self, id: NodeId) -> Option<Vec<u8>> {
         let mut steps = Vec::new();
@@ -74,7 +74,9 @@ impl Document {
                     };
                     (b"/@", name, None)
                 }
-                NodeKind::Doctype(_) | NodeKind::DocumentFragment => return None,
+                NodeKind::Doctype(_)
+                | NodeKind::EntityReference(_)
+                | NodeKind::DocumentFragment => return None,
             };
             steps.push((separator, name, position));
         }

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # lobzique's own: the entry points of Nokogiri to what lobzique leaves out
-# (plan.md, "Out"). Without this file they fail with NoMethodError
+# (plan.md, "Out", and docs/xml.md). Without this file they fail with NoMethodError
 # or an uninitialized constant. On the facade, nothing before that says Nokogiri
 # is not there: Bundler, VERSION and uses_libxml? all answer as Nokogiri.
 # These methods raise NotImplementedError, and the constants raise NameError,
@@ -24,6 +24,17 @@ module Nokogiri
         end
       end
 
+      # With a block, a call for which it returns true gives nil, as in Nokogiri.
+      def self.stub_instance_methods(feature, mod, *names, &returns_nil)
+        names.each do |name|
+          mod.define_method(name) do |*|
+            next if returns_nil&.call(self)
+
+            raise NotImplementedError, Unsupported.message("#{self.class}##{name}", feature)
+          end
+        end
+      end
+
       # const_missing, not placeholder classes: defined? stays false
       # and NameError stays the error.
       def self.stub_constants(feature, mod, *names)
@@ -37,23 +48,26 @@ module Nokogiri
         mod.singleton_class.prepend(hook)
       end
 
-      xml = "no XML parser"
-      stub_methods(xml, Nokogiri, :XML)
-      stub_methods(xml, XML, :parse, :fragment, :Reader, :Schema, :RelaxNG)
-      stub_methods(xml, XML::Document, :parse, :read_io, :read_memory)
-      stub_methods(xml, XML::DocumentFragment, :parse)
-      stub_constants(xml, XML,
-        :Reader, :Schema, :RelaxNG, :ProcessingInstruction, :EntityReference,
+      relax_ng = "no RELAX NG validation"
+      stub_methods(relax_ng, XML, :RelaxNG)
+      stub_constants(relax_ng, XML, :RelaxNG)
+
+      dtd_declarations = "no nodes for DTD declarations"
+      stub_constants(dtd_declarations, XML,
         :AttributeDecl, :ElementDecl, :EntityDecl, :ElementContent, :Notation)
+      stub_instance_methods(dtd_declarations, XML::DTD,
+        :attributes, :each, :elements, :entities, :keys, :notations)
+      stub_instance_methods(dtd_declarations, XML::Document, :create_entity)
 
-      builder = "no Builder"
-      stub_constants(builder, XML, :Builder)
-      stub_constants(builder, HTML4, :Builder)
-      stub_constants(builder, HTML5, :Builder)
+      stub_instance_methods("no external DTD subsets", XML::Node, :create_external_subset)
 
-      sax = "no SAX parser"
-      stub_constants(sax, XML, :SAX)
-      stub_constants(sax, HTML4, :SAX)
+      dtd_validation = "no DTD validation"
+      stub_instance_methods(dtd_validation, XML::DTD, :validate)
+      stub_instance_methods(dtd_validation, XML::Document, :validate) { |doc| doc.internal_subset.nil? }
+
+      stub_instance_methods("no XInclude", XML::Node, :do_xinclude)
+
+      stub_constants("no SAX parser for HTML", HTML4, :SAX)
 
       xslt = "no XSLT"
       stub_methods(xslt, Nokogiri, :XSLT)
@@ -66,9 +80,11 @@ module Nokogiri
       slop = "no Slop decorator"
       stub_methods(slop, Nokogiri, :Slop)
       stub_constants(slop, Nokogiri, :Decorators)
+      stub_instance_methods(slop, XML::Document, :slop!)
 
       html4_tables = "no libxml2 HTML4 element and entity tables"
       stub_constants(html4_tables, HTML4, :ElementDescription, :EntityDescription, :EntityLookup, :NamedCharacters)
+      stub_instance_methods(html4_tables, XML::Node, :description) { |node| node.document.xml? }
     end
   end
 end

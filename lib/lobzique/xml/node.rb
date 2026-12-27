@@ -186,8 +186,32 @@ module Lobzique
         parent_node.add_child(self)
       end
 
-      # lobzique: default_namespace=, namespace= and do_xinclude need namespace
-      # definitions and XInclude, which are out of scope.
+      # Defines +url+ as the default namespace here and puts this node in it.
+      def default_namespace=(url)
+        add_namespace_definition(nil, url)
+      end
+
+      # Puts this node in the Namespace +ns+ of its document, or in none if
+      # +ns+ is nil. +ns+ is defined here if its prefix isn't in scope.
+      def namespace=(ns)
+        return set_namespace(ns) if ns.nil? # rubocop:disable Lint/ReturnInVoidContext
+
+        unless XML::Namespace === ns
+          raise TypeError, "#{ns.class} can't be coerced into #{XML::Namespace}"
+        end
+        if ns.document != document
+          raise ArgumentError, "namespace must be declared on the same document"
+        end
+
+        set_namespace(ns)
+      end
+
+      # lobzique: do_xinclude is left out with XInclude.
+
+      # lobzique: native in Nokogiri. Nothing external is ever loaded.
+      def external_subset
+        nil
+      end
 
       alias_method :next, :next_sibling
       alias_method :previous, :previous_sibling
@@ -201,6 +225,7 @@ module Lobzique
       alias_method :name, :node_name
       alias_method :type, :node_type
       alias_method :elements, :element_children
+      alias_method :add_namespace, :add_namespace_definition
 
       # :section: Working With Node Attributes
 
@@ -329,10 +354,6 @@ module Lobzique
 
         return NodeSet.new(document) if contents.empty?
 
-        # lobzique: in_context parses HTML only. XML parsing is out of scope
-        # (plan.md decision 4).
-        raise NotImplementedError, "#{XML::Document}.parse isn't supported" unless document.html?
-
         error_count = document.errors.length
         node_set = in_context(contents, options.to_i)
 
@@ -341,7 +362,7 @@ module Lobzique
 
           # lobzique: the fallback of Nokogiri to a fragment parsed
           # without the context is dropped. It emulates recovery for libxml2
-          # < 2.13, and the HTML5 parser always recovers.
+          # < 2.13. The parsers here keep what they parsed.
         end
 
         node_set
@@ -524,6 +545,12 @@ module Lobzique
       def write_xml_to(io, options = {})
         options[:save_with] ||= SaveOptions::DEFAULT_XML
         write_to(io, options)
+      end
+
+      # lobzique: Nokogiri calls Document#canonicalize with a block that looks for
+      # this node among the ancestors of every node of the document.
+      def canonicalize(mode = XML::XML_C14N_1_0, inclusive_namespaces = nil, with_comments = false)
+        native_canonicalize(mode, inclusive_namespaces, with_comments)
       end
 
       DECONSTRUCT_KEYS = [:name, :attributes, :children, :namespace, :content, :elements, :inner_html].freeze # :nodoc:

@@ -1,0 +1,60 @@
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="r">
+    <xs:complexType mixed="true">
+      <xs:choice minOccurs="0" maxOccurs="unbounded">
+        <xs:element ref="g"/>
+        <xs:element ref="i"/>
+        <xs:element name="s" type="s"/>
+        <xs:element name="l"><xs:simpleType><xs:list itemType="xs:int"/></xs:simpleType></xs:element>
+        <xs:element name="q" type="xs:QName"/>
+        <xs:element name="n">
+          <xs:complexType>
+            <xs:sequence minOccurs="2" maxOccurs="100">
+              <xs:element name="a" minOccurs="0" maxOccurs="50"/>
+              <xs:element name="b" minOccurs="0" maxOccurs="unbounded"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:any namespace="##other" processContents="lax"/>
+      </xs:choice>
+      <xs:anyAttribute processContents="lax"/>
+    </xs:complexType>
+    <xs:keyref name="fromRoot" refer="inGroup">
+      <xs:selector xpath="i"/>
+      <xs:field xpath="@r"/>
+    </xs:keyref>
+    <xs:unique name="deep">
+      <xs:selector xpath=".//i"/>
+      <xs:field xpath="@u|v"/>
+    </xs:unique>
+  </xs:element>
+  <xs:element name="g">
+    <xs:complexType>
+      <xs:choice minOccurs="0" maxOccurs="unbounded">
+        <xs:element ref="g"/>
+        <xs:element ref="i"/>
+      </xs:choice>
+    </xs:complexType>
+    <xs:key name="inGroup">
+      <xs:selector xpath="i"/>
+      <xs:field xpath="@k"/>
+    </xs:key>
+  </xs:element>
+  <xs:element name="i">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="v" type="xs:string" minOccurs="0" maxOccurs="unbounded"/>
+      </xs:sequence>
+      <xs:attribute name="k"/>
+      <xs:attribute name="r"/>
+      <xs:attribute name="u"/>
+      <xs:attribute name="id" type="xs:ID"/>
+      <xs:attribute name="to" type="xs:IDREFS"/>
+    </xs:complexType>
+  </xs:element>
+  <xs:simpleType name="s">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="(a|b)*c?(a{1,5}b?)*"/>
+    </xs:restriction>
+  </xs:simpleType>
+</xs:schema>

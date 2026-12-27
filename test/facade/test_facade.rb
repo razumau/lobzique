@@ -89,21 +89,29 @@ class TestFacade < Minitest::Test
     assert_equal "x", Nokogiri(html).at_css("p").text
     assert_equal "p", Nokogiri.make("<p>x</p>").name
     Nokogiri.parse(html) { |doc| assert_kind_of Nokogiri::HTML4::Document, doc }
+    assert_instance_of Nokogiri::XML::Document, Nokogiri.parse("<a/>")
+  end
+
+  def test_xml_parsing
+    assert_equal "Nokogiri::XML::Document", Nokogiri::XML("<a/>").class.name
+    error = assert_raises(Nokogiri::XML::SyntaxError) { Nokogiri::XML("<a>", &:strict) }
+    assert_equal "Nokogiri::XML::SyntaxError", error.class.name
+  end
+
+  def test_builder
+    node = Nokogiri { div.classy { text "x" } }
+    assert_equal %(<div class="classy">x</div>), node.to_html
+    assert_equal "Nokogiri::HTML4::Document", node.document.class.name
+    assert_equal "Nokogiri::XML::Builder", Nokogiri::XML::Builder.name
   end
 
   # What lobzique leaves out raises with a reason, not NoMethodError.
   def test_unsupported_methods
     [
-      ["Nokogiri.XML", -> { Nokogiri::XML("<a/>") }],
-      ["Nokogiri.XML", -> { Nokogiri.parse("<a/>") }],
-      ["Nokogiri::XML.parse", -> { Nokogiri::XML.parse("<a/>") }],
-      ["Nokogiri::XML.Reader", -> { Nokogiri::XML::Reader("<a/>") }],
-      ["Nokogiri::XML::Document.parse", -> { Nokogiri::XML::Document.parse("<a/>", nil, nil, 0) }],
-      ["Nokogiri::XML::DocumentFragment.parse", -> { Nokogiri::XML::DocumentFragment.parse("<a/>") }],
+      ["Nokogiri::XML.RelaxNG", -> { Nokogiri::XML::RelaxNG("<a/>") }],
       ["Nokogiri.XSLT", -> { Nokogiri::XSLT("<a/>") }],
       ["Nokogiri::CSS.parse", -> { Nokogiri::CSS.parse("p") }],
-      ["Nokogiri.Slop", -> { Nokogiri::Slop("<a/>") }],
-      ["Nokogiri() with a block", -> { Nokogiri { p_ } }]
+      ["Nokogiri.Slop", -> { Nokogiri::Slop("<a/>") }]
     ].each do |name, call|
       error = assert_raises(NotImplementedError, name, &call)
       assert_match(/\A#{Regexp.escape(name)} isn't supported: the nokogiri facade is lobzique/, error.message)
@@ -111,10 +119,32 @@ class TestFacade < Minitest::Test
     end
   end
 
-  def test_unsupported_methods_name_subclasses
-    subclass = Class.new(Nokogiri::XML::Document)
-    error = assert_raises(NotImplementedError) { subclass.parse("<a/>") }
-    assert_match(/\A#{Regexp.escape(subclass.inspect)}\.parse isn't supported/, error.message)
+  def test_unsupported_instance_methods
+    xml = Nokogiri::XML(%(<!DOCTYPE a [<!ELEMENT a ANY><!ENTITY e "x">]><a/>))
+    html = Nokogiri::HTML5("<!DOCTYPE html><p>")
+    dtd = xml.internal_subset
+    [
+      ["Nokogiri::XML::Document#validate", -> { xml.validate }],
+      ["Nokogiri::HTML5::Document#validate", -> { html.validate }],
+      ["Nokogiri::XML::Document#create_entity", -> { xml.create_entity("e", 1, nil, nil, "x") }],
+      ["Nokogiri::XML::Document#slop!", -> { xml.slop! }],
+      ["Nokogiri::XML::Document#do_xinclude", -> { xml.do_xinclude }],
+      ["Nokogiri::XML::Element#do_xinclude", -> { xml.root.do_xinclude(0, safe_copy: false) { |options| options.nonet } }],
+      ["Nokogiri::XML::Document#create_external_subset", -> { xml.create_external_subset("a", nil, "a.dtd") }],
+      ["Nokogiri::XML::Element#description", -> { html.at_css("p").description }],
+      ["Nokogiri::XML::DTD#validate", -> { dtd.validate(xml) }],
+      ["Nokogiri::XML::DTD#each", -> { dtd.map { |name, _| name } }],
+      *%i[attributes elements entities keys notations].map { |name| ["Nokogiri::XML::DTD##{name}", -> { dtd.public_send(name) }] }
+    ].each do |name, call|
+      error = assert_raises(NotImplementedError, name, &call)
+      assert_match(/\A#{Regexp.escape(name)} isn't supported: the nokogiri facade is lobzique/, error.message)
+    end
+  end
+
+  def test_nil_where_nokogiri_needs_no_dtd
+    doc = Nokogiri::XML("<a/>")
+    assert_nil doc.validate
+    assert_nil doc.root.description
   end
 
   def test_html_parsing_is_not_stubbed
@@ -136,15 +166,14 @@ class TestFacade < Minitest::Test
 
   def test_unsupported_constants
     %w[
-      Nokogiri::XML::Builder Nokogiri::HTML::Builder Nokogiri::HTML5::Builder
-      Nokogiri::XML::SAX Nokogiri::HTML4::SAX Nokogiri::XML::Reader Nokogiri::XSLT
+      Nokogiri::HTML4::SAX Nokogiri::XSLT
       Nokogiri::CSS::Node Nokogiri::HTML::NamedCharacters
     ].each do |name|
       error = assert_raises(NameError, name) { Object.const_get(name) }
       assert_match(/\A#{Regexp.escape(name.sub("::HTML::", "::HTML4::"))} isn't supported: the nokogiri facade is lobzique/, error.message)
     end
-    assert_nil defined?(Nokogiri::XML::Builder)
-    assert_raises(NameError) { Class.new(Nokogiri::XML::SAX::Document) }
+    assert_nil defined?(Nokogiri::HTML4::SAX)
+    assert_raises(NameError) { Class.new(Nokogiri::HTML4::SAX::Parser) }
     error = assert_raises(NameError) { Nokogiri::XML::NoSuchThing }
     assert_match(/uninitialized constant Nokogiri::XML::NoSuchThing/, error.message)
   end

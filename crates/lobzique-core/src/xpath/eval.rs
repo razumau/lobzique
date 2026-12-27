@@ -932,7 +932,11 @@ impl<'a> Evaluator<'a> {
         let href = |node| self.document.namespace(node).map(|ns| ns.href);
         match test {
             // libxml2's `node()` passes no doctypes and no fragments.
-            NodeTest::Node => !matches!(kind, NodeKind::Doctype(_) | NodeKind::DocumentFragment),
+            // As in libxml2, entity references are no nodes of XPath.
+            NodeTest::Node => !matches!(
+                kind,
+                NodeKind::Doctype(_) | NodeKind::DocumentFragment | NodeKind::EntityReference(_)
+            ),
             NodeTest::Text => matches!(kind, NodeKind::Text(_) | NodeKind::CData(_)),
             NodeTest::Comment => matches!(kind, NodeKind::Comment(_)),
             NodeTest::ProcessingInstruction(target) => match kind {
@@ -1104,7 +1108,10 @@ fn libxml2_name(document: &Document, node: NodeId) -> Option<&[u8]> {
         NodeKind::Comment(_) => Some(b"comment"),
         NodeKind::ProcessingInstruction(pi) => Some(&pi.target),
         NodeKind::Doctype(doctype) => Some(&doctype.name),
-        NodeKind::CData(_) | NodeKind::Document | NodeKind::DocumentFragment => None,
+        NodeKind::CData(_)
+        | NodeKind::EntityReference(_)
+        | NodeKind::Document
+        | NodeKind::DocumentFragment => None,
     }
 }
 

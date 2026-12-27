@@ -2,6 +2,8 @@
 
 # Adapted from Nokogiri 1.19.7, lib/nokogiri/xml/document.rb (MIT, see LICENSE-NOKOGIRI.md).
 
+require "pathname"
+
 module Lobzique
   module XML
     class Document < Node
@@ -14,11 +16,77 @@ module Lobzique
       OBJECT_CLONE_METHOD = Object.instance_method(:clone)
       private_constant :OBJECT_DUP_METHOD, :OBJECT_CLONE_METHOD
 
+      class << self
+        # Parse XML input from a String or IO object, and return a new XML::Document.
+        def parse(
+          string_or_io,
+          url_ = nil, encoding_ = nil, options_ = XML::ParseOptions::DEFAULT_XML,
+          url: url_, encoding: encoding_, options: options_
+        )
+          options = XML::ParseOptions.new(options) if Integer === options
+          yield options if block_given?
+
+          url ||= string_or_io.respond_to?(:path) ? string_or_io.path : nil
+
+          if empty_doc?(string_or_io)
+            if options.strict?
+              raise XML::SyntaxError, "Empty document"
+            else
+              return encoding ? new.tap { |i| i.encoding = encoding } : new
+            end
+          end
+
+          # lobzique: Nokogiri then processes XInclude, which is out of scope.
+          if string_or_io.respond_to?(:read)
+            if string_or_io.is_a?(Pathname)
+              # resolve the Pathname to the file and open it as an IO object, see #2110
+              string_or_io = string_or_io.expand_path.open
+              url ||= string_or_io.path
+            end
+
+            read_io(string_or_io, url, encoding, options.to_i)
+          else
+            # read_memory pukes on empty docs
+            read_memory(string_or_io, url, encoding, options.to_i)
+          end
+        end
+
+        # lobzique: native in Nokogiri (xmlReadIO of libxml2).
+        def read_io(io, url, encoding, options)
+          read_memory(io.read.to_s, url, encoding, options)
+        end
+
+        private
+
+        def empty_doc?(string_or_io)
+          string_or_io.nil? ||
+            (string_or_io.respond_to?(:empty?) && string_or_io.empty?) ||
+            (string_or_io.respond_to?(:eof?) && string_or_io.eof?)
+        end
+
+        # lobzique: called by the parsers for an encoding that the core can't
+        # decode. Nil for an unknown one. The proc takes the next bytes and
+        # whether they are the last, and returns the text up to the first invalid
+        # bytes and whether there were none.
+        def decoder(encoding_name)
+          encoding, = HTML4::EncodingReader.send(:open_decoder, encoding_name)
+          return unless encoding
+          return ->(bytes, _is_last) { [bytes, true] } if encoding == Encoding::UTF_8
+
+          converter = Encoding::Converter.new(encoding, Encoding::UTF_8)
+          lambda do |bytes, is_last|
+            text = +""
+            result = converter.primitive_convert(bytes, text, nil, nil, partial_input: !is_last)
+            [text, result == :finished || result == :source_buffer_empty]
+          end
+        end
+      end
+
       attr_accessor :errors
       attr_accessor :namespace_inheritance
 
-      # lobzique: native in Nokogiri (URL of libxml2). The HTML parsers keep
-      # it in @url, as the HTML5 parser of Nokogiri does.
+      # lobzique: native in Nokogiri (URL of libxml2). The parsers keep it
+      # in @url, as the HTML5 parser of Nokogiri does.
       attr_reader :url
 
       # Every way of making a document runs this, parsing included,
@@ -40,8 +108,9 @@ module Lobzique
         copy.initialize_copy_with_args(self, level)
       end
 
-      # An element named +name+. Each argument is a Hash of attributes or
-      # the element's content; the block gets the element first.
+      # An element named +name+. Each argument is a Hash of attributes and
+      # namespace definitions or the element's content; the block gets
+      # the element first.
       def create_element(name, *contents_or_attrs, &block)
         elm = XML::Element.new(name, self, &block)
         contents_or_attrs.each do |arg|
@@ -49,11 +118,9 @@ module Lobzique
           when Hash
             arg.each do |k, v|
               key = k.to_s
-              if NCNAME_RE.match?(key)
-                # lobzique: Nokogiri adds a namespace definition here, and makes
-                # an unprefixed one the namespace of the element. Adding
-                # definitions is out of scope.
-                raise NotImplementedError, "namespace definitions can't be added"
+              if key =~ NCNAME_RE
+                ns_name = Regexp.last_match(1)
+                elm.add_namespace_definition(ns_name, v)
               else
                 elm[k.to_s] = v.to_s
               end
@@ -61,6 +128,9 @@ module Lobzique
           else
             elm.content = arg
           end
+        end
+        if (ns = elm.namespace_definitions.find { |n| n.prefix.nil? || (n.prefix == "") })
+          elm.namespace = ns
         end
         elm
       end
@@ -83,6 +153,18 @@ module Lobzique
 
       def document
         self
+      end
+
+      # The namespaces in scope anywhere in the document, by the names of their
+      # definitions. Of those with the same prefix the last one is there.
+      #
+      # lobzique: Nokogiri's asks for //namespace::*, an axis that XPath here lacks.
+      def collect_namespaces
+        xpath("//*").each_with_object({}) do |element, hash|
+          element.namespace_scopes.each do |ns|
+            hash[["xmlns", ns.prefix].compact.join(":")] = ns.href if ns.prefix != "xml"
+          end
+        end
       end
 
       # The modules extended into every node and node set of this document,
@@ -108,10 +190,14 @@ module Lobzique
         root ? root.namespaces : {}
       end
 
-      # lobzique: Nokogiri also undefines default_namespace=,
-      # add_namespace_definition, line and add_namespace, which are not defined
-      # here.
-      undef_method :swap, :parent, :namespace, :attributes, :namespace_definitions
+      # A DocumentFragment of this document, parsed in the context of its root.
+      def fragment(tags = nil)
+        DocumentFragment.new(self, tags, root)
+      end
+
+      undef_method :swap, :parent, :namespace, :default_namespace=
+      undef_method :add_namespace_definition, :attributes
+      undef_method :namespace_definitions, :line, :line=, :add_namespace
 
       def add_child(node_or_tags)
         raise "A document may not have multiple root nodes." if root && root.name != "nokogiri_text_wrapper" && !(node_or_tags.comment? || node_or_tags.processing_instruction?)

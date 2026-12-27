@@ -29,8 +29,7 @@ module Lobzique
       # meta_charset reads what SAXHandler#start_element records.
 
       def self.detect_encoding(chunk)
-        # lobzique: Nokogiri reads the declaration with Nokogiri.XML,
-        # which is out of scope (plan.md decision 4).
+        # lobzique: Nokogiri reads the declaration with Nokogiri.XML.
         (m = chunk.match(/\A(<\?xml[ \t\r\n][^>]*>)/)) &&
           (return m[1].match(/[ \t\r\n]encoding[ \t\r\n]*=[ \t\r\n]*(?:"([^"]*)"|'([^']*)')/)&.captures&.compact&.first)
 

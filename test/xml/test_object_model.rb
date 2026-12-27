@@ -194,8 +194,6 @@ module ObjectModelContract
   end
 
   def test_wrappers_survive_compaction
-    skip "needs GC.verify_compaction_references" unless GC.respond_to?(:verify_compaction_references)
-
     doc = root::HTML5::Document.new
     dtd = doc.internal_subset
     nodes = Array.new(100) { |i| root::XML::Node.new("p#{i}", doc) }
@@ -203,11 +201,7 @@ module ObjectModelContract
     other = root::HTML5::Document.new
     moved = Array.new(100) { |i| root::XML::Node.new("p#{i}", other).tap { |node| nodes[i].add_child(node) } }
     copies = nodes.first(10).map { |node| node.dup(1, other) }
-    begin
-      GC.verify_compaction_references(expand_heap: true, toward: :empty)
-    rescue NotImplementedError
-      skip "this platform can't compact"
-    end
+    verify_compaction
     assert_same dtd, doc.internal_subset
     nodes.each_with_index do |node, i|
       assert_same doc, node.document
@@ -241,13 +235,6 @@ class TestObjectModelLobzique < Minitest::Test
     empty = ObjectSpace.memsize_of(doc)
     1000.times { Lobzique::XML::Text.new("x" * 100, doc) }
     assert_operator ObjectSpace.memsize_of(doc), :>=, empty + 1000 * 100
-  end
-
-  # A departure: XML parsing is out of scope (plan.md decision 4)
-  def test_xml_fragments_without_a_context_are_not_parsed
-    doc = Lobzique::XML::Document.new
-    error = assert_raises(NotImplementedError) { Lobzique::XML::DocumentFragment.new(doc, "<a/>") }
-    assert_equal "Lobzique::XML::Document.parse isn't supported", error.message
   end
 
   # A departure: Nokogiri keeps any bytes as a name

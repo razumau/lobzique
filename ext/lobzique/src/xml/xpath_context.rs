@@ -280,7 +280,9 @@ fn syntax_error(ruby: &Ruby, class: &str, message: &str, code: i32, rule: &[u8])
             level: 2, // XML_ERR_ERROR
             file: ruby.qnil().as_value(),
             line: 0,
+            column: 0,
             str1: Some(rule),
+            path: None,
         };
         syntax_error::wrap(ruby, class, &error)
     };

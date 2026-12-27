@@ -41,11 +41,17 @@ derived file is noted. Upstream license texts are copied into each directory.
 - License: MIT (`LICENSE.md`)
 - Purpose: HTML5 (gumbo) parse/serialize and CSS selector behavior to match, plus the DOM contract: Node, NodeSet, fragments, reparenting, attributes, XPath, subclassing and decorators. Most DOM tests parse staff.xml; port them to HTML. The HTML4 tests show the API shape; their libxml2 output doesn't apply (plan.md decision 3). helper.rb is there to read the tests, not to run.
 
+## ruby-saml/
+
+- Source: [SAML-Toolkits/ruby-saml](https://github.com/SAML-Toolkits/ruby-saml/tree/8c395b5d75a2c4cd5516a705171b16a80cf19c35) at `8c395b5d75a2c4cd5516a705171b16a80cf19c35`
+- License: MIT (`LICENSE`)
+- Purpose: The SAML 2.0 schemas of OASIS and the W3C, as SAML gems bundle them, and messages and metadata to validate, attacks among them. The differential harness mutates them (--mode schema).
+
 ## libxml2/
 
 - Source: [GNOME/libxml2](https://github.com/GNOME/libxml2/tree/04af2cabb9f859c198b8a553c028a87481199410) at `04af2cabb9f859c198b8a553c028a87481199410`
 - License: MIT (`Copyright`)
-- Purpose: libxml2's XPath regression expressions, one per line: the expr ones need no document. The differential harness evaluates them with Nokogiri and lobzique on an HTML page.
+- Purpose: libxml2's XPath regression expressions, one per line: the expr ones need no document. The differential harness evaluates them with Nokogiri and lobzique on an HTML page. Its canonicalization cases: documents, XPath node sets, inclusive prefixes (.ns) and output. They include the examples of the W3C specifications, the interop cases for Canonical XML 1.1 and Merlin Hughes's.
 
 ## loofah/
 

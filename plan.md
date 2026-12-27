@@ -30,8 +30,8 @@ matches Nokogiri::HTML5 byte for byte; a sanitizer with Rails' Full / Link /
 SafeList semantics.
 
 Out (for now): XPath's namespace axis (decision 2), XSLT,
-XSD/RelaxNG/DTD, SAX, the HTML4 quirks parser (HTML4 names parse as HTML5,
-see decision 3), namespace-heavy XML, and any XmlMini backend.
+XSD 1.1, RelaxNG, DTD validation, HTML SAX, the HTML4 quirks parser (HTML4 names parse as HTML5,
+see decision 3). XML came later (docs/xml.md).
 
 This should be a drop-in replacement for Nokogiri. We will test by patching existing Rails app to use this gem, and that patching should be minimal.
 Apps with no XML gems get the drop-in facade. All others plug lobzique into
@@ -116,7 +116,8 @@ html5lib tokenizer inputs.
    3. Read-only DOM: traversal, attributes and content, porting the rest of
       `node.rb` that needs no mutation. Done, and the differential harness
       compares each node's `path`, namespaces in scope and `lang`. Left
-      out: `line` (html5ever reports lines per token, not per node),
+      out: `line` (html5ever reports lines per token, not per node; added
+      later for XML, and 0 in HTML),
       `external_subset` (with `create_external_subset`), `description`
       (libxml2's HTML4 element table), and `matches?` and
       `ancestors(selector)`, which wait for CSS.
@@ -126,7 +127,7 @@ html5lib tokenizer inputs.
       in `ARCHITECTURE.md`. Left out: `Node#parse`/`in_context` (step 7),
       `XML::Document#fragment` (XML parsing),
       `matches?` (CSS), and `namespace=`, `default_namespace=` and
-      `add_namespace_definition` (adding namespace definitions).
+      `add_namespace_definition` (since added, `docs/xml.md` tier 2).
    5. CSS: selectors, Nokogiri's dialect, custom pseudo-class handlers.
       Done: `css`, `at_css`, `search`, `at`, `>`, `matches?`,
       `ancestors(selector)` and `NodeSet#filter`. Nokogiri's CSS means
@@ -164,8 +165,8 @@ html5lib tokenizer inputs.
       serializer ported to the core. The differential harness compares
       five outputs per case (XML, XHTML, XHTML in US-ASCII, the first
       element's XHTML, XHTML with no encoding). libxml2's HTML serializer,
-      which `to_html` reaches only in XML documents, raises
-      `NotImplementedError`.
+      which `to_html` reaches only in XML documents, came with XML
+      (`docs/xml.md`).
 
    Later, once profiling shows where it pays: move hot ported Ruby methods
    into Rust. Methods that subclasses and mixins override (`to_s`,
@@ -295,10 +296,10 @@ html5lib tokenizer inputs.
       tests of which parser runs) and rails/rails-dom-testing#136, which
       fails on Nokogiri too.
    4. Apps and README. Done: `measure:apps` has a facade mode
-      (`docs/app-suites.md`). Lobsters and Fizzy give the same results as
-      on Nokogiri. Campfire has two new errors, from `assert_select` on an
-      SVG response, which Action Dispatch parses as XML (decision 4);
-      that is the first XML to weigh for the facade. DocuSeal doesn't run
+      (`docs/app-suites.md`). Lobsters, Fizzy and Campfire give the same
+      results as on Nokogiri. Campfire needed the XML parser (docs/xml.md),
+      for `assert_select` on an SVG response, which Action Dispatch parses
+      as XML. DocuSeal doesn't run
       outside its Linux image. `facade/README.md` says who the facade is
       for and what differs.
    `<select>`: decided, the facade patches Loofah. Its `scrub!` ends with
@@ -469,12 +470,12 @@ are in `inventory/raw/src`.
    `load_defaults 7.1`, so on the facade those apps sanitize with the HTML5
    parser. rails-html-sanitizer's suite passes that way. The facade README
    still recommends 7.1+ defaults or setting `Rails::HTML5::Sanitizer`.
-4. **XML parsing for SVG.** inline_svg calls `XML::Document.parse` on SVG
+4. **XML parsing for SVG.** Superseded by `docs/xml.md`. inline_svg calls `XML::Document.parse` on SVG
    files at runtime (5 of 19 apps).
 
    Decided: HTML first. XML users wait, smallest first: inline_svg (parse,
    attribute edits, `//comment()`), then fog-xml and twilio-ruby. ruby-saml
-   needs XSD, C14N and namespaced XPath, so it stays on Nokogiri. sanitize
+   needs XSD, C14N and namespaced XPath, which came last (docs/xml.md). sanitize
    (HTML5 only), reverse_markdown, premailer, roadie and html-pipeline are
    HTML gems and belong to the HTML work; the last four parse with the HTML4
    names (decision 3).

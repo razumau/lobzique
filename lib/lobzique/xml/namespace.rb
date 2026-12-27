@@ -9,6 +9,10 @@ module Lobzique
 
       attr_reader :document
 
+      def deconstruct_keys(keys)
+        {prefix: prefix, href: href}
+      end
+
       private
 
       def inspect_attributes

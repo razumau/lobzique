@@ -8,6 +8,7 @@ publish = false
 
 [dependencies]
 html5ever = "0.40"
+memchr = "2"
 
 [lints.rust]
 # cargo-fuzz builds with --cfg fuzzing, which turns on `work` counting

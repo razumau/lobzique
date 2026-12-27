@@ -3,7 +3,8 @@
 //! Any bytes parsed as XPath must return a query or an error. Evaluating
 //! a query must return a value or an error. Each node of a node set must appear
 //! once, in document order. The input is the expression, a NUL, and markup
-//! to search. Custom calls get answers of every type.
+//! to search, which is parsed both as HTML and as XML. Custom calls get answers
+//! of every type.
 //!
 //! Nested predicates cost the size of the document to the power of their depth,
 //! as in libxml2. Expressions nested deeper than SHALLOW are evaluated only
@@ -13,9 +14,10 @@
 //! of the document. The more steps and calls, the smaller the document.
 
 use libfuzzer_sys::fuzz_target;
-use lobzique_core::dom::{Document, NodeId};
-use lobzique_core::html5::{parse_document, Options};
-use lobzique_core::xpath::{evaluate, parse, Error, Outcome, Value};
+use lobzique_core::dom::{Document, NodeId, NodeKind};
+use lobzique_core::html5::{self, Options};
+use lobzique_core::xml::{self, Input, ParseOptions};
+use lobzique_core::xpath::{evaluate, parse, Error, Outcome, Query, Value};
 use std::borrow::Cow;
 use std::collections::HashMap;
 
@@ -45,33 +47,42 @@ fuzz_target!(|data: &[u8]| {
         max_attributes: Some(400),
         ..Options::default()
     };
-    let Ok((document, _)) = parse_document(markup, &options) else {
-        return;
+    if let Ok((html, _)) = html5::parse_document(markup, &options) {
+        search(&html, &query, depth);
+    }
+    let options = ParseOptions {
+        recover: true,
+        ..ParseOptions::default()
     };
-    if depth > SHALLOW && !within_budget(&document, depth) {
+    let xml = xml::parse_document(Input::utf8(markup.to_vec()), options).document;
+    // Entities can make the document larger than the markup.
+    if size(&xml) <= max_len {
+        search(&xml, &query, depth);
+    }
+});
+
+fn search(document: &Document, query: &Query, depth: usize) {
+    if depth > SHALLOW && !within_budget(document, depth) {
         return;
     }
-    let namespaces = HashMap::from([("svg".to_string(), "http://www.w3.org/2000/svg".to_string())]);
+    let namespaces = HashMap::from([
+        ("svg".to_string(), "http://www.w3.org/2000/svg".to_string()),
+        ("p".to_string(), "v".to_string()),
+    ]);
     let variables = HashMap::from([("v".to_string(), b"1".to_vec())]);
     let contexts = std::iter::once(NodeId::DOCUMENT)
         .chain(document.descendants(NodeId::DOCUMENT).step_by(7).take(4));
     for context in contexts {
         let mut answers = HashMap::new();
         for round in 0.. {
-            let outcome = match evaluate(
-                &document,
-                &query,
-                context,
-                &namespaces,
-                &variables,
-                &answers,
-            ) {
-                Ok(outcome) => outcome,
-                Err(_) => break,
-            };
+            let outcome =
+                match evaluate(document, query, context, &namespaces, &variables, &answers) {
+                    Ok(outcome) => outcome,
+                    Err(_) => break,
+                };
             match outcome {
                 Outcome::Value(Value::NodeSet(nodes)) => {
-                    check_order(&document, &nodes);
+                    check_order(document, &nodes);
                     break;
                 }
                 Outcome::Value(_) => break,
@@ -91,7 +102,19 @@ fuzz_target!(|data: &[u8]| {
             }
         }
     }
-});
+}
+
+/// The nodes and the bytes of their text
+fn size(document: &Document) -> usize {
+    document
+        .node_ids()
+        .map(|id| match document.node_kind(id) {
+            NodeKind::Text(text) | NodeKind::CData(text) => 1 + text.len(),
+            NodeKind::Attribute(attribute) => 1 + attribute.value.len(),
+            _ => 1,
+        })
+        .sum()
+}
 
 fn nesting(expression: &[u8]) -> usize {
     let (mut depth, mut deepest) = (0usize, 0);

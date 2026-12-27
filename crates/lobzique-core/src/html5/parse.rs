@@ -772,6 +772,7 @@ impl TreeSink for Sink {
             name: name.as_bytes().to_vec(),
             public_id: optional(public_id),
             system_id: optional(system_id),
+            internal_subset: None,
         });
         let _ = match document.first_child(NodeId::DOCUMENT) {
             Some(first) => document.insert_before(first, doctype),

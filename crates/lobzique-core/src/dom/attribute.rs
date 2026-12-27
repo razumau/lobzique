@@ -38,7 +38,7 @@ impl Document {
     /// only attributes in no namespace.
     pub fn attribute_value(&self, element: NodeId, name: &[u8]) -> Option<&[u8]> {
         let attribute = match name.iter().position(|&byte| byte == b':') {
-            Some(colon) => match self.search_namespace(element, &name[..colon]) {
+            Some(colon) => match self.search_namespace(element, Some(&name[..colon])) {
                 Some(namespace) => self.attribute_in_namespace(
                     element,
                     &name[colon + 1..],
@@ -71,7 +71,7 @@ impl Document {
             return None;
         }
         let namespace = split_qualified_name(name).and_then(|(prefix, local)| {
-            let namespace = self.search_namespace(element, prefix.as_bytes())?;
+            let namespace = self.search_namespace(element, Some(prefix.as_bytes()))?;
             Some((prefix, local, Namespace::from(namespace.href)))
         });
         let name = match namespace {

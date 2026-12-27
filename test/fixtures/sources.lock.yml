@@ -33,6 +33,10 @@ sources:
     repo: rails/rails-html-sanitizer
     ref: HEAD
     commit: bac36ce7efc155383c6eb34326c0e79d6858a799
+  ruby-saml:
+    repo: SAML-Toolkits/ruby-saml
+    ref: 8c395b5d75a2c4cd5516a705171b16a80cf19c35
+    commit: 8c395b5d75a2c4cd5516a705171b16a80cf19c35
   wpt-parsing:
     repo: web-platform-tests/wpt
     ref: HEAD

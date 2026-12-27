@@ -419,6 +419,7 @@ fn paths_number_steps_that_share_a_name() {
         name: "html".into(),
         public_id: None,
         system_id: None,
+        internal_subset: None,
     });
     assert_eq!(doc.path(doctype), None);
 }
@@ -509,14 +510,14 @@ fn namespace_scopes_take_the_nearest_definition_of_each_prefix() {
     assert_eq!(scopes(text), [pair("a", "urn:inner"), pair("b", "urn:b")]);
     assert_eq!(scopes(outer), [pair("a", "urn:outer"), pair("b", "urn:b")]);
     assert_eq!(
-        doc.search_namespace(text, b"a").map(|ns| ns.href),
+        doc.search_namespace(text, Some(b"a")).map(|ns| ns.href),
         Some("urn:inner")
     );
     assert_eq!(
-        doc.search_namespace(text, b"xml").map(|ns| ns.href),
+        doc.search_namespace(text, Some(b"xml")).map(|ns| ns.href),
         Some("http://www.w3.org/XML/1998/namespace")
     );
-    assert_eq!(doc.search_namespace(text, b"c"), None);
+    assert_eq!(doc.search_namespace(text, Some(b"c")), None);
 }
 
 #[test]
@@ -526,10 +527,73 @@ fn an_ancestors_own_namespace_is_in_scope() {
     let g = doc.create_element(QualName::new(None, ns!(svg), local_name!("g")));
     doc.append_child(svg, g).unwrap();
     assert_eq!(
-        doc.search_namespace(g, b"svg").map(|ns| ns.href),
+        doc.search_namespace(g, Some(b"svg")).map(|ns| ns.href),
         Some(&*ns!(svg))
     );
-    assert_eq!(doc.search_namespace(svg, b"svg"), None);
+    assert_eq!(doc.search_namespace(svg, Some(b"svg")), None);
+}
+
+fn define_many(doc: &mut Document, element: NodeId) {
+    for number in 0..20 {
+        let prefix = (number != 10).then(|| Prefix::from(format!("p{number}")));
+        doc.define_namespace(element, prefix, Namespace::from(format!("urn:{number}")));
+    }
+}
+
+#[test]
+fn many_definitions_are_found_like_few() {
+    let mut doc = html();
+    let element = doc.create_element(html_name("div"));
+    define_many(&mut doc, element);
+    doc.define_namespace(
+        element,
+        Some(Prefix::from("p3")),
+        Namespace::from("urn:again"),
+    );
+    doc.define_namespace(element, None, Namespace::from("urn:again"));
+
+    assert_eq!(doc.namespace_definitions(element).len(), 20);
+    let href = |prefix: Option<&str>| {
+        doc.search_namespace(element, prefix.map(str::as_bytes))
+            .map(|ns| ns.href)
+    };
+    assert_eq!(href(Some("p0")), Some("urn:0"));
+    assert_eq!(href(Some("p3")), Some("urn:3"));
+    assert_eq!(href(Some("p19")), Some("urn:19"));
+    assert_eq!(href(None), Some("urn:10"));
+    assert_eq!(href(Some("")), None);
+    assert_eq!(href(Some("p10")), None);
+}
+
+#[test]
+fn only_definitions_equal_to_the_nearest_in_scope_are_dropped() {
+    let mut doc = html();
+    let [outer, inner, moved] = ["div", "p", "b"].map(|n| doc.create_element(html_name(n)));
+    doc.append_child(outer, inner).unwrap();
+    define_many(&mut doc, outer);
+    doc.define_namespace(
+        inner,
+        Some(Prefix::from("p1")),
+        Namespace::from("urn:nearer"),
+    );
+    define_many(&mut doc, moved);
+    doc.define_namespace(moved, Some(Prefix::from("new")), Namespace::from("urn:new"));
+
+    doc.reparent(inner, Position::LastChild, moved, false)
+        .unwrap();
+    let kept: Vec<_> = doc.namespace_definitions(moved).to_vec();
+    assert_eq!(
+        kept,
+        [
+            definition(Some("p1"), "urn:1"),
+            definition(Some("new"), "urn:new")
+        ]
+    );
+    // What was dropped is found in the ancestors
+    assert_eq!(
+        doc.search_namespace(moved, Some(b"p2")).map(|ns| ns.href),
+        Some("urn:2")
+    );
 }
 
 #[test]
@@ -724,6 +788,7 @@ fn a_document_copy_leaves_unlinked_nodes_behind() {
         name: b"html".to_vec(),
         public_id: None,
         system_id: None,
+        internal_subset: None,
     });
     assert!(doctype.is_some());
     let copy = doc.copy_document(true);
@@ -882,6 +947,7 @@ fn roots_and_internal_subsets() {
         name: b"r".to_vec(),
         public_id: None,
         system_id: None,
+        internal_subset: None,
     };
     let dtd = xml.create_internal_subset(doctype.clone()).unwrap();
     assert_eq!(children(&xml, NodeId::DOCUMENT), [comment, dtd, root]);
@@ -1054,4 +1120,68 @@ fn invariants_catch_prefixes_without_a_local_name() {
     attribute(&mut doc, a, xlink(""), "v");
     let error = doc.check_invariants().unwrap_err();
     assert!(error.contains("no local name"), "{error}");
+}
+
+fn definition(prefix: Option<&str>, href: &str) -> NamespaceDefinition {
+    NamespaceRef { prefix, href }.into()
+}
+
+fn shown(doc: &Document, id: NodeId) -> Option<(Option<&str>, &str)> {
+    doc.namespace(id).map(|ns| (ns.prefix, ns.href))
+}
+
+#[test]
+fn namespace_definitions_of_other_nodes_go_on_the_parent() {
+    let mut doc = Document::new(DocumentKind::Xml);
+    let root = doc.create_element_named("a");
+    let text = doc.create_text(b"t".to_vec());
+    doc.append_child(root, text).unwrap();
+    let added = doc.add_namespace_definition(text, Some("x"), "urn:x");
+    assert_eq!(added, Some(definition(Some("x"), "urn:x")));
+    assert_eq!(doc.namespace_definitions(root).len(), 1);
+    assert_eq!(shown(&doc, root), None);
+
+    let kept = doc.add_namespace_definition(root, Some("x"), "urn:y");
+    assert_eq!(kept, Some(definition(Some("x"), "urn:x")));
+
+    let fragment = doc.create_fragment();
+    let comment = doc.create_comment(Vec::new());
+    doc.append_child(fragment, comment).unwrap();
+    assert_eq!(doc.add_namespace_definition(comment, None, "urn:x"), None);
+}
+
+#[test]
+fn a_default_foreign_namespace_has_no_prefix_in_an_html_document() {
+    const SVG: &str = "http://www.w3.org/2000/svg";
+    let mut doc = html();
+    let parsed = doc.create_element(QualName::new(None, ns!(svg), local_name!("svg")));
+    assert_eq!(shown(&doc, parsed), Some((Some("svg"), SVG)));
+
+    let element = doc.create_element_named("svg");
+    doc.add_namespace_definition(element, None, SVG);
+    assert_eq!(shown(&doc, element), Some((None, SVG)));
+    let copy = doc.copy(element, CopyDepth::Deep).unwrap();
+    assert_eq!(shown(&doc, copy), Some((None, SVG)));
+
+    doc.set_namespace(element, Some(definition(Some("s"), SVG)));
+    assert_eq!(shown(&doc, element), Some((Some("s"), SVG)));
+    doc.set_namespace(element, None);
+    assert_eq!(shown(&doc, element), None);
+    doc.check_invariants().unwrap();
+}
+
+#[test]
+fn an_undeclared_default_namespace_is_not_inherited_over() {
+    let mut doc = Document::new(DocumentKind::Xml);
+    let root = doc.create_element_named("a");
+    doc.add_namespace_definition(root, None, "urn:a");
+    let child = doc.create_element_named("b");
+    doc.add_namespace_definition(child, None, "");
+    doc.reparent(root, Position::LastChild, child, true)
+        .unwrap();
+    assert_eq!(shown(&doc, child), None);
+    let plain = doc.create_element_named("c");
+    doc.reparent(root, Position::LastChild, plain, true)
+        .unwrap();
+    assert_eq!(shown(&doc, plain), Some((None, "urn:a")));
 }

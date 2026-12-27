@@ -1,0 +1,3 @@
+0<!ENTITY e$ 'x$'><!ATTLIST a b$ CDATA 'c'>
+ x$='&lt;'
+<a/>&e$;

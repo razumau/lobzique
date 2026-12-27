@@ -25,8 +25,6 @@ $LOADED_FEATURES << File.join(FacadeSuite::FIXTURES, "loofah/helper.rb")
 Dir[File.join(FacadeSuite::FIXTURES, "loofah/{html5,integration,unit}/*.rb")].sort.each { require _1 }
 
 FacadeSuite.leave_out(
-  /UnitTestApi::Loofah::(XML|xml methods)#|#scrub_xml_fragment#/ =>
-    "XML parsing is out of scope (plan.md decision 4)",
   /Loofah::HTML4::Document::#(serialize|to_s)#test_0001_generate HTML/ =>
     "libxml2 adds the HTML 4.0 doctype; the HTML4 names parse as HTML5 (decision 3)",
   /_in_html4_svg_content\z/ =>

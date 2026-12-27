@@ -3,7 +3,8 @@ use super::{Document, NodeId, NodeKind};
 impl Document {
     /// libxml2's `xmlNodeGetContent`, which Nokogiri's `Node#content` returns:
     /// the text and CDATA in an element, fragment or document, the own text
-    /// of a character node, and nothing for a doctype.
+    /// of a character node, nothing for a doctype. That of an entity reference
+    /// is empty, because its entity isn't there.
     pub fn content(&self, id: NodeId) -> Option<Vec<u8>> {
         match self.node_kind(id) {
             NodeKind::Text(text) | NodeKind::CData(text) | NodeKind::Comment(text) => {
@@ -12,6 +13,7 @@ impl Document {
             NodeKind::Attribute(attribute) => Some(attribute.value.clone()),
             NodeKind::ProcessingInstruction(pi) => Some(pi.data.clone()),
             NodeKind::Doctype(_) => None,
+            NodeKind::EntityReference(_) => Some(Vec::new()),
             NodeKind::Document | NodeKind::DocumentFragment | NodeKind::Element(_) => {
                 let mut content = Vec::new();
                 for descendant in self.descendants(id) {
@@ -65,6 +67,7 @@ impl Document {
             NodeKind::Element(_)
             | NodeKind::DocumentFragment
             | NodeKind::Document
+            | NodeKind::EntityReference(_)
             | NodeKind::Doctype(_) => {}
         }
     }

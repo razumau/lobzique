@@ -95,13 +95,13 @@ The CI workflow runs these checks on every PR and daily. Locally they need night
 | GC.stress | `bundle exec rake test:gc_stress` | Ruby objects that Rust holds without the GC knowing |
 | Fuzzing | `cargo +nightly fuzz run <target>` | panics and failed assertions on arbitrary input |
 | cargo-deny | `cargo deny check` | dependencies with RustSec advisories (vulnerable, unmaintained, unsound or yanked), disallowed licenses, duplicate versions, crates from outside crates.io |
-| Fuzzing the Ruby API | `bundle exec rake fuzz:ruby` (Linux, see below) | memory errors in the extension, GC and compaction mistakes, and errors Nokogiri doesn't raise, on fuzzed sequences of Ruby calls |
+| Fuzzing the Ruby API | `bundle exec rake fuzz:ruby`, `fuzz:ruby_xml` (Linux, see below) | memory errors in the extension, GC and compaction mistakes, and errors Nokogiri doesn't raise, on fuzzed sequences of Ruby calls |
 
-`rake test:gc_stress` and `rake fuzz:ruby` leave a special build in `lib/`; `rake compile` replaces it. `rake test:stress` runs GC.stress on whatever build is in `lib/` (the ASan job's, for one), each test file in its own process, `STRESS_JOBS` at a time.
+`rake test:gc_stress`, `rake fuzz:ruby` and `rake fuzz:ruby_xml` leave a special build in `lib/`; `rake compile` replaces it. `rake test:stress` runs GC.stress on whatever build is in `lib/` (the ASan job's, for one), each test file in its own process, `STRESS_JOBS` at a time.
 
-Every entry point that takes untrusted input gets a fuzz target in `fuzz/fuzz_targets/`, plus a `[[bin]]` entry in `fuzz/Cargo.toml`. CI fuzzes each target for 60 seconds on PRs; for a long run, dispatch the Fuzz workflow (`gh workflow run fuzz.yml -f seconds=7200`). A target's libFuzzer dictionary goes in `fuzz/<target>.dict`. CI also passes `-timeout=10 -malloc_limit_mb=512`, so a slow input or a single huge allocation fails. Slowness under the timeout is `html5_scaling`'s job: it repeats its input and fails if the work the core counts under `cfg(fuzzing)` (`lobzique_core::work`) grows faster than linearly in the input times the tree's depth.
+Every entry point that takes untrusted input gets a fuzz target in `fuzz/fuzz_targets/`, plus a `[[bin]]` entry in `fuzz/Cargo.toml`. CI fuzzes each target for 60 seconds on PRs; for a long run, dispatch the Fuzz workflow (`gh workflow run fuzz.yml -f seconds=7200`). A target's libFuzzer dictionary goes in `fuzz/<target>.dict`. CI also passes `-timeout=10 -malloc_limit_mb=512`, so a slow input or a single huge allocation fails. Slowness under the timeout is the job of `html5_scaling` and `xml_scaling`: they repeat their input and fail if the work the core counts under `cfg(fuzzing)` (`lobzique_core::work`) grows faster than linearly in the input times the tree's depth.
 
-The Rust targets never reach the bindings or the Ruby layer. `fuzz/ruby/api.rb` does: with [Ruzzy](https://github.com/trailofbits/ruzzy), it runs fuzzed sequences of Ruby calls (editing, copying, searching, scrubbing and serializing nodes, XPath functions that edit the tree, GC and compaction in between) on an extension built with ASan and coverage instrumentation. It fails on a crash, an ASan report or a panic; on an exception that Nokogiri doesn't raise on the same calls from the same tree, apart from the departures in `ARCHITECTURE.md`; and on sanitized output that isn't idempotent or doesn't survive a reparse where Rails::HTML5's does. Nokogiri runs in a child process, only to judge an input; trees it builds differently (as `known.yml` lists) aren't compared from where they differ, and neither are the sanitizer's properties on markup it parses differently, though a sanitizer exception still is. Ruzzy is Linux-only and needs clang with its sanitizer runtimes (`libclang-rt-18-dev` on Ubuntu) and nightly Rust:
+The Rust targets never reach the bindings or the Ruby layer. `fuzz/ruby/api.rb` does: with [Ruzzy](https://github.com/trailofbits/ruzzy), it runs fuzzed sequences of Ruby calls (editing, copying, searching, scrubbing and serializing nodes, XPath functions that edit the tree, GC and compaction in between) on an extension built with ASan and coverage instrumentation. It fails on a crash, an ASan report or a panic; on an exception that Nokogiri doesn't raise on the same calls from the same tree, apart from the departures in `ARCHITECTURE.md`; and on sanitized output that isn't idempotent or doesn't survive a reparse where Rails::HTML5's does. Nokogiri runs in a child process, only to judge an input; trees it builds differently (as `known.yml` lists) aren't compared from where they differ, and neither are the sanitizer's properties on markup it parses differently, though a sanitizer exception still is. `fuzz/ruby/xml.rb` does the same for XML: the same calls on XML documents, `Reader` and SAX on whole input and on pieces of it in several encodings, handlers and IOs that raise or call the parser again, `Schema` and `Builder`. Ruzzy is Linux-only and needs clang with its sanitizer runtimes (`libclang-rt-18-dev` on Ubuntu) and nightly Rust:
 
 ```sh
 bundle config set --local with fuzz
@@ -110,10 +110,10 @@ CC=clang CXX=clang++ LDSHARED="clang -shared" LDSHAREDXX="clang++ -shared" \
 bundle exec rake fuzz:ruby FUZZOPTS="-max_total_time=600 -fork=4"
 ```
 
-Failing inputs go to `fuzz/artifacts/ruby_api/`. To run one again, after `rake fuzz:ruby` has built the extension:
+Failing inputs go to `fuzz/artifacts/ruby_api/` and `fuzz/artifacts/ruby_xml/`. To run one again, after `rake fuzz:ruby` has built the extension (with `RUBY_FUZZ_TARGET=xml` for an input of `ruby_xml`):
 
 ```sh
-LD_PRELOAD=$(ruby -e 'require "ruzzy"; print Ruzzy::ASAN_PATH') ASAN_OPTIONS=detect_leaks=0:use_sigaltstack=0 \
+LD_PRELOAD=$(ruby -e 'require "ruzzy"; print Ruzzy::ASAN_PATH') ASAN_OPTIONS=detect_leaks=0:use_sigaltstack=0:detect_stack_use_after_return=0 \
   bundle exec fuzz/ruby/trace.rb fuzz/artifacts/ruby_api/crash-...
 ```
 
@@ -132,6 +132,10 @@ CI runs it next to the Rust targets.
 `--mode sanitize` sends the inputs from the fixtures (DOMPurify, the WPT sanitizer and tree-construction tests, Loofah's sanitizer data, html5lib) or the crawl through `Rails::HTML5`'s sanitizers and through `Lobzique::Sanitizer`, in several configurations. It compares the output, the output sanitized again, and the output parsed and serialized again. Rails::HTML5 itself isn't idempotent on every input, so lobzique has to break these properties exactly where it does; the report counts both. CI runs it next to the parse mode.
 
 `--mode action_text` reads the sanitize mode's inputs, and the markup in Action Text's tests, as `ActionText::Content` with Action Text's document classes set to Nokogiri's and then to lobzique's, and compares `to_html`, `to_trix_html` (and what saving it back stores), `to_plain_text`, the attachments, galleries and links. CI runs it next to the other modes.
+
+`--mode xml` parses the W3C XML Conformance Test Suite (`script/fetch_xmlconf` first; it isn't committed, as its licence forbids that) with `XML::Document.parse` and compares the trees, `to_xml`, `to_html`, what the selectors and XPaths find, what `XML::Reader` answers at each node, the calls of `XML::SAX`, and the canonical forms. `test/xml/test_conformance.rb` checks the same suite against its own expectations.
+
+`--mode schema` validates SAML messages (ruby-saml's test messages and `test/differential/saml`), and random mutations of them, with the SAML schemas, and compares the verdicts. `--rounds` sets the number of mutations of each message, and `--seed` which ones. It also writes `--schemas` random schemas (`test/differential/schema_generator.rb`), with documents for each, and compares whether they can be used and the verdicts. CI runs it with the defaults.
 
 Crawled pages aren't committed: `test/differential/crawl.yml` pins byte ranges of WARC files with their SHA-256, and `script/fetch_crawl` downloads them into `tmp/crawl/`. A difference found on a crawled page becomes a small case in `cases.yml`. Accepted differences go in `test/differential/known.yml` with a reason.
 

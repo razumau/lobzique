@@ -8,6 +8,11 @@ module Lobzique
       attr_reader :parse_options
 
       class << self
+        # A fragment in a document of its own.
+        def parse(tags, options_ = ParseOptions::DEFAULT_XML, options: options_, &block)
+          new(XML::Document.new, tags, options: options, &block)
+        end
+
         # The native node is made, wrapped and decorated first. `initialize`
         # then fills it. Subclasses override `initialize`.
         def new(document, ...) # :nodoc:
@@ -31,8 +36,9 @@ module Lobzique
         children = if context
           context.parse(tags, options)
         else
-          # lobzique: XML parsing is out of scope (plan.md decision 4).
-          raise NotImplementedError, "#{XML::Document}.parse isn't supported"
+          wrapper_doc = XML::Document.parse("<root>#{tags}</root>", nil, nil, options)
+          self.errors = wrapper_doc.errors
+          wrapper_doc.xpath("/root/node()")
         end
         children.each { |child| child.parent = self }
       end
