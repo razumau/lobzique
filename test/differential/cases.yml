@@ -12,3 +12,6 @@
 - id: element-in-option
   input: "<select><option>2XS - <span class=money>3,750.00</span></option></select>"
   note: from crawled shop pages that mark up prices inside options
+- id: duplicate-attribute-after-16
+  input: "<p a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 data-dup=1 data-dup=2>"
+  note: from crawled pages with long tags, one of them unquoted keywords in a meta

@@ -31,6 +31,12 @@
   reason: >-
     gumbo keeps a CR that follows "&" in an attribute value; the standard,
     and lobzique, turn CR LF into LF everywhere.
+- match: \A(cases/duplicate-attribute-after-16|crawl/CC-MAIN-(20261005105623-20261005135623-00000\.warc\.gz@2817854|20261009160033-20261009190033-00333\.warc\.gz@404162|20261013211541-20261014001541-00666\.warc\.gz@12024830))\z
+  reason: >-
+    gumbo since Nokogiri 1.19.5 keeps a repeated attribute whose name has 8
+    bytes or more once the element has 16 attributes: its set of names holds
+    their first bytes, not pointers. The standard, and lobzique, keep the
+    first. Fixed on Nokogiri's main (a17dec46), not in 1.19.8.
 - match: \Alibxml2/xpath/tests/nssimple#
   reason: >-
     The namespace axis raises XPath::UnsupportedError (plan.md decision 2):
@@ -50,6 +56,18 @@
     Customizable <select> parsing (above): Action Text stores the markup
     inside a select that gumbo drops or moves. Rendering sanitizes it
     through Lobzique::Sanitizer, as the sanitize entry above describes.
+- mode: sanitize
+  match: \Acrawl/CC-MAIN-(20261005105623-20261005135623-00000\.warc\.gz@2817854|20261009160033-20261009190033-00333\.warc\.gz@404162|20261013211541-20261014001541-00666\.warc\.gz@12024830)\z
+  reason: >-
+    gumbo keeps repeated attributes (above).
+- mode: action_text
+  match: \Acrawl/CC-MAIN-(20261005105623-20261005135623-00000\.warc\.gz@2817854|20261009160033-20261009190033-00333\.warc\.gz@404162|20261013211541-20261014001541-00666\.warc\.gz@12024830)\z
+  reason: >-
+    gumbo keeps repeated attributes (above).
+- mode: sanitize
+  match: \Acrawl/CC-MAIN-20261005105623-20261005135623-00000\.warc\.gz@21360212\z
+  reason: >-
+    gumbo keeps a CR that follows "&" in an attribute value (above).
 - mode: action_text
   match: \Acrawl/CC-MAIN-20261005105623-20261005135623-00000\.warc\.gz@21360212\z
   reason: >-
