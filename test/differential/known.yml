@@ -36,7 +36,7 @@
     gumbo since Nokogiri 1.19.5 keeps a repeated attribute whose name has 8
     bytes or more once the element has 16 attributes: its set of names holds
     their first bytes, not pointers. The standard, and lobzique, keep the
-    first. Fixed on Nokogiri's main (a17dec46), not in 1.19.8.
+    first. Fixed on Nokogiri's main (a17dec46), not in 1.20.0.
 - match: \Alibxml2/xpath/tests/nssimple#
   reason: >-
     The namespace axis raises XPath::UnsupportedError (plan.md decision 2):
