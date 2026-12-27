@@ -106,7 +106,10 @@ fn look(reader: &mut Reader, options: ParseOptions) {
     };
     // An unresolved prefix or a carriage return has no markup that reads back.
     if reader.node_type() == ReaderNodeType::Element && !outer.contains(&b'\r') {
-        let again = parse_document(Input::utf8(outer), options);
+        // The markup has no DTD, so its references need one that was not read.
+        let mut markup = b"<!DOCTYPE a SYSTEM 'a'>".to_vec();
+        markup.extend(outer);
+        let again = parse_document(Input::utf8(markup), options);
         assert!(again.is_well_formed(), "{:?}", again.errors);
     }
 }
