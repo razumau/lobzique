@@ -150,16 +150,18 @@ module RubyFuzz
     end
 
     # What a step can change that later steps see: every document the pool
-    # reaches, and where each node of the pool is. Node types and names
-    # stand for nodes, as class names differ between Loofah's documents and
-    # lobzique's.
+    # reaches, and where each node of the pool is, with its markup if that is in
+    # no document. Node types and names stand for nodes, as class names differ
+    # between Loofah's documents and lobzique's.
     def state
       return nil unless @documents
 
       documents = [*@documents, *@pool.map(&:document)].uniq(&:__id__)
       nodes = @pool.map do |node|
         parent = node.parent unless node.document?
-        [node.node_type, node.name.b, documents.index { |document| document.equal?(node.document) }, parent&.node_type]
+        markup = html(node) unless parent || node.document?
+        [node.node_type, node.name.b, documents.index { |document| document.equal?(node.document) }, parent&.node_type,
+          markup]
       end
       [html(@fragment), *documents.map { |document| html(document) }, *nodes]
     end
