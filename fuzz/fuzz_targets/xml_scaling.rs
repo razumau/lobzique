@@ -113,19 +113,22 @@ fn repeat(part: &[u8], copies: usize) -> Vec<u8> {
 }
 
 fn run([declarations, attributes, content]: [Vec<u8>; 3], operation: u8) -> Run {
-    let mut input = Vec::new();
+    let mut parts: Vec<&[u8]> = Vec::new();
     if !declarations.is_empty() {
-        input.extend([b"<!DOCTYPE r [", &declarations[..], b"]>"].concat());
+        parts.extend([b"<!DOCTYPE r [", &declarations[..], b"]>"]);
     }
-    let start = [b"<r ", &attributes[..], b">"].concat();
+    parts.extend([b"<r ", &attributes[..], b">"]);
     let is_fragment = operation % 8 == 7;
-    if is_fragment {
-        input.extend([&start[..], b"</r>"].concat());
-    } else {
-        input.extend([&start[..], &content[..], b"</r>"].concat());
+    if !is_fragment {
+        parts.push(&content);
     }
+    parts.push(b"</r>");
+    let input = parts.concat();
     let length = input.len() + if is_fragment { content.len() } else { 0 };
     let piece = usize::from(operation >> 3) + 1;
+    // Cut each part on its own: what shares a piece must not depend on the number of
+    // copies, or runs differ in linear work.
+    let pieces = parts.iter().flat_map(|part| part.chunks(piece));
 
     work::take();
     let (document, written) = match operation % 8 {
@@ -136,11 +139,11 @@ fn run([declarations, attributes, content]: [Vec<u8>; 3], operation: u8) -> Run 
         }
         2 => (
             Document::new(lobzique_core::dom::DocumentKind::Xml),
-            sax(&input, piece),
+            sax(pieces),
         ),
         3 => (
             Document::new(lobzique_core::dom::DocumentKind::Xml),
-            read(&input, piece),
+            read(pieces),
         ),
         4 | 5 => {
             let document = parse(input, true);
@@ -210,10 +213,10 @@ fn to_xml(document: &Document) -> usize {
     write(document, NodeId::DOCUMENT, None, b"  ", options).map_or(0, |output| output.bytes.len())
 }
 
-fn sax(input: &[u8], piece: usize) -> usize {
+fn sax<'a>(pieces: impl Iterator<Item = &'a [u8]>) -> usize {
     let mut parser = SaxParser::new();
     let mut decoder = Decoder::utf8();
-    let mut pieces = input.chunks(piece).peekable();
+    let mut pieces = pieces.peekable();
     let mut size = 0;
     loop {
         while let Some(event) = parser.next_event() {
@@ -238,10 +241,10 @@ fn sax(input: &[u8], piece: usize) -> usize {
     }
 }
 
-fn read(input: &[u8], piece: usize) -> usize {
+fn read<'a>(pieces: impl Iterator<Item = &'a [u8]>) -> usize {
     let mut reader = Reader::in_pieces(ParseOptions::default(), None);
     let mut decoder = Decoder::utf8();
-    let mut pieces = input.chunks(piece).peekable();
+    let mut pieces = pieces.peekable();
     let mut size = 0;
     loop {
         let read = reader.read();
