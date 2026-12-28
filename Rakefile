@@ -12,11 +12,13 @@ end
 desc "Run the nokogiri facade's tests in its own bundle (test/facade/Gemfile), where lobzique-nokogiri replaces nokogiri"
 task "test:facade" => :compile do
   Bundler.with_unbundled_env do
-    # An older Gemfile.lock can name a Bundler without overrides.
+    # An older Gemfile.lock can name a Bundler without overrides, and the `bundle` in PATH can be one:
+    # it does not see a Bundler that is only in this bundle's path.
+    bundle = [RbConfig.ruby, Gem.loaded_specs.fetch("bundler").bin_file("bundle")]
     env = {"BUNDLE_GEMFILE" => File.expand_path("test/facade/Gemfile", __dir__), "BUNDLER_VERSION" => Bundler::VERSION}
-    sh env, "bundle", "install", "--quiet"
+    sh env, *bundle, "install", "--quiet"
     files = FileList["test/facade/test_*.rb"]
-    sh env, "bundle", "exec", "ruby", "-e", "ARGV.each { require File.expand_path(_1) }", *files
+    sh env, *bundle, "exec", "ruby", "-e", "ARGV.each { require File.expand_path(_1) }", *files
   end
 end
 
