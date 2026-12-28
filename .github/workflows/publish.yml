@@ -102,11 +102,13 @@ jobs:
           require "rubygems/package"
           version = ENV.fetch("VERSION")
           gems = Dir["pkg/*.gem"].map { [_1, Gem::Package.new(_1).spec] }
-          abort "No source gem for #{version}" unless gems.any? { |_, spec| spec.platform == Gem::Platform::RUBY }
+          source = gems.map(&:last).select { |spec| spec.platform == Gem::Platform::RUBY }.map(&:name).sort
+          abort "Source gems: #{source.join(", ")}" unless source == %w[lobzique lobzique-nokogiri]
           other = gems.reject { |_, spec| spec.version.to_s == version }
           abort "Not version #{version}: #{other.map(&:first).join(", ")}" if other.any?
-          # The source gem last, so an install meanwhile does not compile it
-          gems.sort_by { |_, spec| (spec.platform == Gem::Platform::RUBY) ? 1 : 0 }.each do |path, _|
+          # lobzique-nokogiri needs lobzique, so it goes last. The source gem of
+          # lobzique goes after the native ones, so an install meanwhile does not compile it.
+          gems.sort_by { |_, spec| [spec.name, (spec.platform == Gem::Platform::RUBY) ? 1 : 0] }.each do |path, _|
             system("gem", "push", path, exception: true)
           end
       - name: Tag the release

@@ -25,8 +25,22 @@ class TestFacade < Minitest::Test
     assert_equal Nokogiri::VERSION, Lobzique::VERSION
     assert_equal Nokogiri::VERSION, Nokogiri::VERSION_INFO.dig("nokogiri", "version")
     assert_equal Gem.loaded_specs.fetch("lobzique").version.to_s, Nokogiri::VERSION_INFO.dig("lobzique", "version")
-    assert Gem::Requirement.new(Gem.loaded_specs.fetch("loofah").dependencies.find { _1.name == "nokogiri" }.requirement)
-      .satisfied_by?(Gem::Version.new(Nokogiri::VERSION))
+    # From the file: the override changes the loaded spec
+    loofah = Gem::Specification.load(Gem.loaded_specs.fetch("loofah").loaded_from)
+    assert loofah.dependencies.find { _1.name == "nokogiri" }.requirement.satisfied_by?(Gem::Version.new(Nokogiri::VERSION))
+  end
+
+  def test_gem
+    assert_equal Gem.loaded_specs.fetch("lobzique").version, Gem.loaded_specs.fetch("lobzique-nokogiri").version
+    refute_includes Gem.loaded_specs, "nokogiri"
+  end
+
+  def test_bundler_require
+    lib = File.expand_path("../../lib", __dir__)
+    facade = File.expand_path("../../facade/lib", __dir__)
+    output, status = Open3.capture2e(RbConfig.ruby, "-I#{lib}", "-I#{facade}", "-e", 'require "lobzique-nokogiri"; print Nokogiri.equal?(Lobzique)')
+    assert_predicate status, :success?, output
+    assert_equal "true", output
   end
 
   # Loofah defines its HTML5 classes, and rails-html-sanitizer

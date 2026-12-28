@@ -19,12 +19,12 @@ lobzique is new. Consider this before you use it:
 
 | | Seams | Facade |
 |---|---|---|
-| What you do | Add the `lobzique` gem and some configuration | Replace the `nokogiri` gem |
+| What you do | Add the `lobzique` gem and some configuration | Replace the `nokogiri` gem with `lobzique-nokogiri` |
 | Real Nokogiri | Stays installed | Leaves the bundle |
 | What uses lobzique | The Rails features that you select | All code that calls `Nokogiri` |
 | What still uses libxml2 | All other code | Nothing |
 | Risk | Limited to the selected features | Any gem that needs a missing part of Nokogiri fails |
-| Installation | RubyGems | Git only, needs a Rust toolchain |
+| Installation | RubyGems | RubyGems, needs Bundler 4.1 |
 
 Start with the seams. You can enable them one at a time, and you can remove them again without other changes. Use the facade if you want to remove libxml2 fully, and if your gems do not need [the parts that are missing](#what-is-missing).
 
@@ -74,10 +74,16 @@ The seams have these limits:
 
 ```ruby
 # Gemfile, in place of any gem "nokogiri" line
-gem "nokogiri", git: "https://github.com/razumau/lobzique"
+gem "lobzique-nokogiri"
+
+%w[actionpack actiontext loofah rails-dom-testing rails-html-sanitizer].each do |name|
+  override "nokogiri", with: "lobzique-nokogiri", in: name
+end
 ```
 
-The repository contains a second gem with the name `nokogiri`. In this gem, `Nokogiri` and `Lobzique` are the same module. Class names and class checks work as before, and Rails and Loofah run without changes.
+The list must have each gem in your bundle that depends on `nokogiri`. If you miss one, Bundler stops and names it. `override` needs Bundler 4.1 or later. To update Bundler in your app, run `bundle update --bundler`.
+
+In `lobzique-nokogiri`, `Nokogiri` and `Lobzique` are the same module. Class names and class checks work as before, and Rails and Loofah run without changes.
 
 Read [the guide to the facade](facade/README.md) before you use it. It shows how to find the gems in your bundle that depend on Nokogiri.
 

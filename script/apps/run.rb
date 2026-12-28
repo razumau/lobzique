@@ -4,7 +4,7 @@
 # of the app's modes (docs/app-suites.md):
 #   seam    lobzique added to its Gemfile and both sanitizer vendors set to
 #           Lobzique::Sanitizer in config/application.rb, as the README says;
-#   facade  its nokogiri replaced with the facade gem.
+#   facade  its nokogiri replaced with lobzique-nokogiri, on a Bundler that has overrides.
 # Refs come from script/inventory/apps.tsv. The checkout goes into
 # tmp/apps/src, gems into tmp/apps/bundle, logs and failing test names into
 # tmp/apps/out. Uses the Ruby running this script, and compiles lobzique for
@@ -13,6 +13,7 @@
 #
 #   ruby script/apps/run.rb [--mode seam|facade] [NAME...]
 
+require "bundler"
 require "fileutils"
 require "json"
 require "optparse"
@@ -80,8 +81,9 @@ SEAM_CHECK = <<~RUBY
   abort "sanitizer vendors are \#{vendors.inspect}" unless vendors == expected
 RUBY
 FACADE_CHECK = <<~RUBY
-  path = Gem.loaded_specs.fetch("nokogiri").full_gem_path
-  abort "nokogiri is \#{path}" unless Nokogiri.equal?(Lobzique) && File.realpath(path) == %s
+  abort "nokogiri is in the bundle" if Gem.loaded_specs.key?("nokogiri")
+  path = Gem.loaded_specs.fetch("lobzique-nokogiri").full_gem_path
+  abort "lobzique-nokogiri is \#{path}" unless Nokogiri.equal?(Lobzique) && File.realpath(path) == %s
 RUBY
 
 root = File.expand_path("../..", __dir__)
@@ -109,7 +111,14 @@ def use_facade(dir, root)
   gemfile = File.join(dir, "Gemfile")
   source = File.read(gemfile).gsub(/^[ \t]*gem ["']nokogiri["'][ \t]*(?:#.*)?$/, "")
   raise "nokogiri has options in #{gemfile}" if source.match?(/^\s*gem\W+nokogiri["']/)
-  File.write(gemfile, source + %(\ngem "nokogiri", path: "#{root}"\n))
+  lockfile = "#{gemfile}.lock"
+  lock = File.read(lockfile)
+  dependents = Bundler::LockfileParser.new(lock).specs
+    .select { |spec| spec.dependencies.any? { _1.name == "nokogiri" } }.map(&:name).uniq
+  overrides = dependents.map { %(override "nokogiri", with: "lobzique-nokogiri", in: "#{_1}"\n) }
+  File.write(gemfile, source + %(\ngem "lobzique-nokogiri", path: "#{root}"\n#{overrides.join}))
+  bundled_with = /(?<=^BUNDLED WITH\n).+/
+  File.write(lockfile, lock.sub(bundled_with, File.read(File.join(root, "Gemfile.lock"))[bundled_with]))
 end
 
 def start_service(name)

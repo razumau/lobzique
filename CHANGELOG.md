@@ -1,5 +1,10 @@
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-28
+
+- The facade is on RubyGems.org as `lobzique-nokogiri`. It replaces the `nokogiri` gem through Bundler's `override`, needs Bundler 4.1 and does not need a Rust toolchain (`facade/README.md`).
+- The gem named `nokogiri` in the repository is gone, so `gem "nokogiri", git: "https://github.com/razumau/lobzique"` does not work any more.
+
 ## [0.2.0] - 2026-12-28
 
 - XML: `XML::Document.parse`, `XML()` and `XML.fragment`, `XML::Reader`, `XML::SAX`, `XML::Builder` and the HTML builders, `canonicalize`, and `XML::Schema` for XSD 1.0. The parser is lobzique's own, follows the specification and never loads anything external (`docs/xml.md`).

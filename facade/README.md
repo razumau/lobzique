@@ -1,17 +1,43 @@
 # The nokogiri facade
 
-This gem is [lobzique](https://github.com/razumau/lobzique) under Nokogiri's name, for
+`lobzique-nokogiri` is [lobzique](https://github.com/razumau/lobzique) under Nokogiri's name, for
 apps that need Nokogiri for HTML and XML. Rails, Loofah, rails-html-sanitizer
 and rails-dom-testing run on it unpatched, and libxml2 leaves the bundle.
 
-```ruby
-# Gemfile, in place of any gem "nokogiri" line
-gem "nokogiri", git: "https://github.com/razumau/lobzique"
+## Installation
+
+You need Bundler 4.1 or later, because older versions do not have `override`. To update
+Bundler in your app, run `bundle update --bundler`.
+
+First, list the gems in your bundle that depend on Nokogiri:
+
+```sh
+bundle exec ruby -e 'puts Gem.loaded_specs.values.select { |s| s.runtime_dependencies.any? { _1.name == "nokogiri" } }.map(&:name)'
 ```
 
-Bundler finds both gems in the repository. The facade is never pushed to
-RubyGems, and building it needs a Rust toolchain. It reports version
-1.20.0, the Nokogiri whose Ruby layer lobzique ports, and `Nokogiri` and
+[Check these gems](#is-it-for-your-app). Then write an override for each of them:
+
+```ruby
+# Gemfile, in place of any gem "nokogiri" line
+gem "lobzique-nokogiri"
+
+%w[actionpack actiontext loofah rails-dom-testing rails-html-sanitizer].each do |name|
+  override "nokogiri", with: "lobzique-nokogiri", in: name
+end
+```
+
+Run `bundle install`. After this, `Gemfile.lock` has no `nokogiri` gem, but the gems that
+you override continue to list it as a dependency.
+
+- If you miss a gem, or if a new gem depends on Nokogiri, Bundler stops and shows the
+  override to add. It can do this only if at least one override applies.
+- If a gem in the list is not in your bundle, Bundler shows a warning.
+- Do not add `gem "lobzique"` to the same Gemfile. The facade has to load first, and
+  installs lobzique itself.
+- There is no gem named `nokogiri` in the bundle. Code that calls `gem "nokogiri"` or reads
+  `Gem.loaded_specs["nokogiri"]` does not work.
+
+`Nokogiri::VERSION` is 1.20.0, the Nokogiri whose Ruby layer lobzique ports, and `Nokogiri` and
 `Lobzique` are the same module: classes are named `Nokogiri::…`, and
 `rescue Nokogiri::CSS::SyntaxError` and `is_a?(Nokogiri::XML::Node)` work.
 
@@ -32,9 +58,7 @@ that names the missing part:
   (Capybara's rack_test driver and the xpath gem use it), but an
   `XPathVisitor` subclass can't override how selectors are translated.
 
-`bundle exec ruby -e 'puts Gem.loaded_specs.values.select { |s|
-s.runtime_dependencies.any? { _1.name == "nokogiri" } }.map(&:name)'` lists the
-gems to check. An app with any of them keeps the real nokogiri gem and uses
+An app with a gem that needs any of them keeps the real nokogiri gem and uses
 lobzique's seams (the [main README](../README.md#seams)): a sanitizer vendor, Action Text's
 document classes and rails-dom-testing's parser.
 

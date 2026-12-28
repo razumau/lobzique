@@ -107,14 +107,15 @@ runtime gem does too. Bundler allows one gem for each name, so there are two mod
 
 - **Seams.** The real nokogiri gem stays installed. Rails sends its HTML to
   lobzique through the three seams below.
-- **Facade.** A gem named `nokogiri` replaces the real one.
+- **Facade.** The `lobzique-nokogiri` gem replaces the real one, through Bundler's
+  `override`. This needs Bundler 4.1.
 
 The core gem never defines `Nokogiri`, and does not change its behavior because a
 facade may load it. No gemspec may define `Nokogiri` or `Lobzique`, because Bundler
 evaluates each gemspec in the repository at setup.
 
-The facade has version 1.20.0, the Nokogiri whose Ruby layer lobzique ports. Loofah
-requires at least 1.19.5. Loofah also reads two answers at runtime: without
+`lobzique-nokogiri` has the version of lobzique. `Nokogiri::VERSION` is 1.20.0, the Nokogiri whose
+Ruby layer lobzique ports. Loofah reads two answers at runtime: without
 `uses_gumbo?` it skips its HTML5 classes, and with `libxml2?` it percent-escapes some
 attributes. Both are true on the facade, so sanitized output is the same in both
 modes.
@@ -169,8 +170,9 @@ Nokogiri objects take rails-dom-testing's code in all three.
 
 ### The nokogiri facade
 
-A separate gem named `nokogiri` in `facade/`, never pushed to
-RubyGems. `facade/lib/nokogiri.rb` defines `module Nokogiri`, sets
+A separate gem, `lobzique-nokogiri`, in `facade/`. It is pure Ruby, released with
+lobzique, and requires the same version of it. Its name differs from Nokogiri's
+because RubyGems.org has one gem for each name. `facade/lib/nokogiri.rb` defines `module Nokogiri`, sets
 `Lobzique = Nokogiri` and then requires lobzique, which reopens that module,
 so every class reports `Nokogiri::…`. What Nokogiri's extension defines and
 lobzique's doesn't, the libxml2 constants that `version/info.rb` reads, is in

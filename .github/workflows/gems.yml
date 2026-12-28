@@ -26,7 +26,7 @@ jobs:
             exclude: ["arm-linux", "x64-mingw32"]
 
   source-gem:
-    name: Build source gem
+    name: Build source gems
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -34,8 +34,10 @@ jobs:
           ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: ruby/setup-ruby@v1
-      - name: Build gem
-        run: gem build lobzique.gemspec
+      - name: Build gems
+        run: |
+          gem build lobzique.gemspec
+          gem -C facade build lobzique-nokogiri.gemspec -o "$PWD/lobzique-nokogiri.gem"
       - uses: actions/upload-artifact@v7
         with:
           name: source-gem
@@ -74,7 +76,7 @@ jobs:
 
   native-gem:
     name: Install native gems on Ruby ${{ matrix.ruby }}
-    needs: [ci-data, cross-gem]
+    needs: [ci-data, source-gem, cross-gem]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -85,6 +87,10 @@ jobs:
         with:
           name: cross-gem-x86_64-linux
           path: pkg
+      - uses: actions/download-artifact@v7
+        with:
+          name: source-gem
+          path: source
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: ${{ matrix.ruby }}
@@ -96,9 +102,13 @@ jobs:
           require "rubygems/package"
           gems = Dir["pkg/*.gem"].to_h { [Gem::Package.new(_1).spec.ruby_abi, _1] }
           check = 'require "lobzique"; abort unless Lobzique::HTML5("<p>ok").at_css("p").text == "ok"'
+          facade_check = 'require "lobzique-nokogiri"; abort unless Nokogiri::HTML5("<p>ok").at_css("p").text == "ok"'
           [gems.fetch(nil), gems.fetch(RUBY_VERSION[/\A\d+\.\d+/])].each do |path|
             puts "== #{path}"
             system("gem", "install", "--local", "--no-document", path, exception: true)
             system(Gem.ruby, "-e", check, exception: true)
+            system("gem", "install", "--local", "--no-document", "source/lobzique-nokogiri.gem", exception: true)
+            system(Gem.ruby, "-e", facade_check, exception: true)
+            system("gem", "uninstall", "lobzique-nokogiri", "--all", exception: true)
             system("gem", "uninstall", "lobzique", "--all", "--executables", exception: true)
           end
