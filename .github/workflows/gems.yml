@@ -16,14 +16,14 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       result: ${{ steps.fetch.outputs.result }}
+      # Fixed: fetch-ci-data dropped 3.3, and cross-gem can't build 4.1 yet (oxidize-rb/actions#75).
+      ruby-versions: '["3.3", "3.4", "4.0"]'
     steps:
       - uses: oxidize-rb/actions/fetch-ci-data@v1
         id: fetch
         with:
           supported-ruby-platforms: |
             exclude: ["arm-linux", "x64-mingw32"]
-          stable-ruby-versions: |
-            exclude: ["head"]
 
   source-gem:
     name: Build source gem
@@ -63,7 +63,7 @@ jobs:
         id: cross-gem
         with:
           platform: ${{ matrix.platform }}
-          ruby-versions: ${{ join(fromJSON(needs.ci-data.outputs.result).stable-ruby-versions, ',') }}
+          ruby-versions: ${{ join(fromJSON(needs.ci-data.outputs.ruby-versions), ',') }}
           # The container's user can't overwrite the image's RubyGems files. sudo resets PATH, which drops rbenv's shims.
           pre-script: sudo "$(rbenv which gem)" update --system 4.1.1 --no-document
       - uses: actions/upload-artifact@v7
@@ -79,7 +79,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ruby: ${{ fromJSON(needs.ci-data.outputs.result).stable-ruby-versions }}
+        ruby: ${{ fromJSON(needs.ci-data.outputs.ruby-versions) }}
     steps:
       - uses: actions/download-artifact@v7
         with:
