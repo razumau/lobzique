@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+- `Node#line` returns the line of the node in HTML documents. It was always 0.
+
 ## [0.2.0] - 2026-12-28
 
 - XML: `XML::Document.parse`, `XML()` and `XML.fragment`, `XML::Reader`, `XML::SAX`, `XML::Builder` and the HTML builders, `canonicalize`, and `XML::Schema` for XSD 1.0. The parser is lobzique's own, follows the specification and never loads anything external (`docs/xml.md`).

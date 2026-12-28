@@ -292,8 +292,9 @@ impl Document {
         }))
     }
 
-    /// The line of the input where the markup of a node ended, for elements that of
-    /// the start tag. Counted from 1. 0 for a node that the XML parser didn't make.
+    /// The line of the input where the markup of a node ended (XML) or started
+    /// (HTML), for elements that of the start tag. Counted from 1. 0 for a node
+    /// that no parser made.
     /// That of an attribute is its element's, as in libxml2.
     pub fn line(&self, id: NodeId) -> u32 {
         match (self.node_kind(id), self.parent(id)) {

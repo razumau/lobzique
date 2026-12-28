@@ -8,7 +8,8 @@ use html5ever::tokenizer::{
     self, BufferQueue, TagKind, Token, TokenSink, TokenSinkResult, Tokenizer, TokenizerOpts,
 };
 use html5ever::tree_builder::{
-    create_element, ElemName, ElementFlags, NodeOrText, TreeBuilder, TreeBuilderOpts, TreeSink,
+    create_element, ElemName, ElementFlags, NodeOrText, Tracer, TreeBuilder, TreeBuilderOpts,
+    TreeSink,
 };
 use html5ever::{local_name, ns, Attribute, LocalName, Namespace, Prefix, TokenizerResult};
 use std::borrow::Cow;
@@ -444,6 +445,9 @@ fn tree_builder_options(options: &Options, quirks_mode: QuirksMode) -> TreeBuild
 /// is smaller under Miri, so that tests can cross chunks quickly.
 pub(super) const CHUNK: usize = if cfg!(miri) { 1 << 8 } else { 1 << 16 };
 
+/// Each line is fed on its own, because the line number of html5ever is that of
+/// the end of a token and misses the line breaks before an attribute value.
+/// A character token then never spans lines.
 struct Run {
     tokenizer: Tokenizer<Tokens>,
     queue: BufferQueue,
@@ -471,6 +475,10 @@ impl Run {
                 max_attributes: options.max_attributes,
                 max_cloned_bytes,
                 exceeded: Cell::new(false),
+                line: Cell::new(1),
+                next_start: Cell::new(1),
+                formatting: RefCell::default(),
+                prune_formatting_at: Cell::new(MIN_PRUNED_FORMATTING),
             },
             TokenizerOpts {
                 initial_state,
@@ -495,9 +503,22 @@ impl Run {
         while !rest.is_char_boundary(end) {
             end += 1;
         }
-        self.queue.push_back(StrTendril::from_slice(&rest[..end]));
+        let chunk = StrTendril::from_slice(&rest[..end]);
+        let mut fed = 0;
+        while fed < end {
+            let line = line_length(&rest.as_bytes()[fed..]);
+            let length = line.unwrap_or(end).min(end - fed);
+            // Both are less than the length of the chunk.
+            self.queue
+                .push_back(chunk.subtendril(fed as u32, length as u32));
+            while !matches!(self.tokenizer.feed(&self.queue), TokenizerResult::Done) {}
+            if line == Some(length) {
+                let line = &self.tokenizer.sink.line;
+                line.set(line.get().saturating_add(1));
+            }
+            fed += length;
+        }
         self.fed += end;
-        while !matches!(self.tokenizer.feed(&self.queue), TokenizerResult::Done) {}
         true
     }
 
@@ -516,6 +537,17 @@ impl Run {
         };
         Ok((sink.document.into_inner(), parsed))
     }
+}
+
+/// The length of the first line with its line break, `None` if that isn't
+/// in the next [`CHUNK`] bytes.
+fn line_length(input: &[u8]) -> Option<usize> {
+    let end = input
+        .iter()
+        .take(CHUNK)
+        .position(|&byte| byte == b'\n' || byte == b'\r')?;
+    let crlf = input[end..].starts_with(b"\r\n");
+    Some(end + 1 + usize::from(crlf))
 }
 
 /// Gumbo's `kClonedBytesAllowance` and `kClonedBytesPerInputByte`
@@ -563,6 +595,29 @@ struct Tokens {
     max_attributes: Option<usize>,
     max_cloned_bytes: Option<usize>,
     exceeded: Cell<bool>,
+    /// The line that is being fed
+    line: Cell<u32>,
+    /// The line after the last token
+    next_start: Cell<u32>,
+    /// Formatting elements that the tree builder may clone, by their start tags
+    formatting: RefCell<Vec<NodeId>>,
+    prune_formatting_at: Cell<usize>,
+}
+
+/// How long `Tokens::formatting` gets before it is pruned the first time
+const MIN_PRUNED_FORMATTING: usize = 16;
+
+/// Collects the elements that the tree builder still holds.
+#[derive(Default)]
+struct Held(RefCell<HashSet<NodeId>>);
+
+impl Tracer for Held {
+    type Handle = NodeId;
+
+    fn trace_handle(&self, node: &NodeId) {
+        crate::work::add(1);
+        self.0.borrow_mut().insert(*node);
+    }
 }
 
 impl Tokens {
@@ -580,6 +635,111 @@ impl Tokens {
             None
         }
     }
+
+    /// Sets the line where the token starts, for the nodes it makes.
+    fn start_token(&self, token: &Token) {
+        let line = self.line.get();
+        let (start, next) = match token {
+            Token::ParseError(_) => return,
+            Token::CharacterTokens(text) if text.ends_with('\n') => (line, line.saturating_add(1)),
+            Token::CharacterTokens(_) | Token::NullCharacterToken | Token::EOFToken => (line, line),
+            // `next_start` is a line late after a line feed from `&#10;`.
+            _ => (self.next_start.get().min(line), line),
+        };
+        self.next_start.set(next);
+        let sink = &self.builder.sink;
+        sink.token_line.set(start);
+        sink.formatting_made.borrow_mut().clear();
+        let is_text = matches!(token, Token::CharacterTokens(_));
+        let is_null = matches!(token, Token::NullCharacterToken);
+        sink.in_text_token.set(is_text || is_null);
+        if is_text && sink.pending_text_line.get().is_none() {
+            sink.pending_text_line.set(Some(start));
+        }
+    }
+
+    /// Gives clones of formatting elements the line of the tag they come from,
+    /// as gumbo does. html5ever doesn't tell which element it clones, so this
+    /// finds the last one with the same name and attributes.
+    fn finish_token(&self, formatting_tag: Option<(TagKind, LocalName)>) {
+        let sink = &self.builder.sink;
+        if !sink.in_text_token.get() {
+            sink.pending_text_line.set(None);
+        }
+        let mut made = sink.formatting_made.borrow_mut();
+        if made.is_empty() && formatting_tag.is_none() {
+            return;
+        }
+        let mut formatting = self.formatting.borrow_mut();
+        let mut document = sink.document.borrow_mut();
+        let own = match formatting_tag {
+            Some((TagKind::StartTag, _)) => made.pop(),
+            // The adoption agency clones from the innermost element outwards.
+            // Reconstruction goes the other way.
+            Some((TagKind::EndTag, _)) => {
+                made.reverse();
+                None
+            }
+            None => None,
+        };
+        let mut end = formatting.len();
+        for &clone in made.iter().rev() {
+            let original = |range: &[NodeId]| {
+                range.iter().rposition(|&element| {
+                    crate::work::add(1);
+                    same_tag(&document, element, clone)
+                })
+            };
+            if let Some(index) = original(&formatting[..end]).or_else(|| original(&formatting)) {
+                end = index;
+                let line = document.line(formatting[index]);
+                document.set_line(clone, line);
+            }
+        }
+        if let Some((kind, name)) = formatting_tag {
+            // These start tags close an open element of the same name.
+            let reopens = own.is_some() && matches!(name, local_name!("a") | local_name!("nobr"));
+            let closes = kind == TagKind::EndTag || reopens;
+            let closed = closes.then(|| {
+                formatting.iter().rposition(|&element| {
+                    crate::work::add(1);
+                    matches!(document.node_kind(element), NodeKind::Element(e) if e.name.local == name)
+                })
+            });
+            if let Some(index) = closed.flatten() {
+                formatting.remove(index);
+            }
+        }
+        if let Some(own) = own {
+            formatting.push(own);
+            // The tree builder also forgets elements without an end tag, such as
+            // those in a table cell that closes.
+            if formatting.len() >= self.prune_formatting_at.get() {
+                let held = Held::default();
+                self.builder.trace_handles(&held);
+                let held = held.0.into_inner();
+                formatting.retain(|element| held.contains(element));
+                let next = MIN_PRUNED_FORMATTING.max(2 * formatting.len());
+                self.prune_formatting_at.set(next);
+            }
+        }
+    }
+}
+
+fn same_tag(document: &Document, a: NodeId, b: NodeId) -> bool {
+    let (NodeKind::Element(x), NodeKind::Element(y)) =
+        (document.node_kind(a), document.node_kind(b))
+    else {
+        return false;
+    };
+    let attributes = |id| {
+        let attributes = document.attributes(id).iter();
+        attributes.filter_map(|&attribute| match document.node_kind(attribute) {
+            NodeKind::Attribute(attribute) => Some((&attribute.name, &attribute.value)),
+            _ => None,
+        })
+    };
+    x.name == y.name && attributes(a).eq(attributes(b))
 }
 
 impl TokenSink for Tokens {
@@ -591,21 +751,23 @@ impl TokenSink for Tokens {
         if self.limit_error().is_some() {
             return TokenSinkResult::Continue;
         }
-        let mut is_formatting_tag = false;
+        self.start_token(&token);
+        let mut formatting_tag = None;
         if let Token::TagToken(tag) = &token {
             if self.max_attributes.is_some_and(|max| tag.attrs.len() > max) {
                 self.exceeded.set(true);
             }
-            is_formatting_tag = tag.kind == TagKind::StartTag && is_formatting(&tag.name);
+            formatting_tag = is_formatting(&tag.name).then(|| (tag.kind, tag.name.clone()));
         }
         let sink = &self.builder.sink;
         sink.last_formatting_bytes.set(0);
         let result = self.builder.process_token(token, line_number);
-        if is_formatting_tag {
+        if matches!(formatting_tag, Some((TagKind::StartTag, _))) {
             // The element of the tag itself is made after any clones.
             let own = sink.last_formatting_bytes.get();
             sink.cloned_bytes.set(sink.cloned_bytes.get() - own);
         }
+        self.finish_token(formatting_tag);
         result
     }
 
@@ -626,7 +788,16 @@ impl TokenSink for Tokens {
 struct Sink {
     document: RefCell<Document>,
     quirks_mode: Cell<QuirksMode>,
+    /// The line of parse errors
     line: Cell<u64>,
+    /// The line where the current token starts
+    token_line: Cell<u32>,
+    in_text_token: Cell<bool>,
+    /// The line of the first text that the tree builder holds back in a table.
+    /// It inserts that text at the next token.
+    pending_text_line: Cell<Option<u32>>,
+    /// The formatting elements that the current token made
+    formatting_made: RefCell<Vec<NodeId>>,
     errors: RefCell<Vec<ParseError>>,
     max_errors: Option<usize>,
     max_tree_depth: Option<usize>,
@@ -644,6 +815,10 @@ impl Sink {
             document: RefCell::new(Document::new(DocumentKind::Html)),
             quirks_mode: Cell::new(QuirksMode::NoQuirks),
             line: Cell::new(1),
+            token_line: Cell::new(1),
+            in_text_token: Cell::new(false),
+            pending_text_line: Cell::new(None),
+            formatting_made: RefCell::default(),
             errors: RefCell::new(Vec::new()),
             max_errors: options.max_errors,
             max_tree_depth,
@@ -719,6 +894,13 @@ impl Sink {
         if text.is_empty() {
             return None;
         }
+        let line = if self.in_text_token.get() {
+            self.pending_text_line.set(None);
+            self.token_line.get()
+        } else {
+            let pending = self.pending_text_line.get();
+            pending.unwrap_or(self.token_line.get())
+        };
         let neighbour = match before {
             Some(sibling) => document.previous_sibling(sibling),
             None => document.last_child(parent),
@@ -731,7 +913,11 @@ impl Sink {
                 data.extend_from_slice(text);
                 None
             }
-            None => Some(document.create_text(text.to_vec())),
+            None => {
+                let node = document.create_text(text.to_vec());
+                document.set_line(node, line);
+                Some(node)
+            }
         }
     }
 }
@@ -787,13 +973,18 @@ impl TreeSink for Sink {
         attributes: Vec<Attribute>,
         flags: ElementFlags,
     ) -> NodeId {
-        if name.ns == ns!(html) && is_formatting(&name.local) {
+        let formatting = name.ns == ns!(html) && is_formatting(&name.local);
+        if formatting {
             let bytes = gumbo_bytes(&attributes);
             self.last_formatting_bytes.set(bytes);
             self.cloned_bytes.set(self.cloned_bytes.get() + bytes);
         }
         let mut document = self.document.borrow_mut();
         let element = document.create_element(name);
+        document.set_line(element, self.token_line.get());
+        if formatting {
+            self.formatting_made.borrow_mut().push(element);
+        }
         for attribute in attributes {
             let node =
                 document.create_attribute(attribute.name, attribute.value.as_bytes().to_vec());
@@ -806,9 +997,10 @@ impl TreeSink for Sink {
     }
 
     fn create_comment(&self, text: StrTendril) -> NodeId {
-        self.document
-            .borrow_mut()
-            .create_comment(text.as_bytes().to_vec())
+        let mut document = self.document.borrow_mut();
+        let comment = document.create_comment(text.as_bytes().to_vec());
+        document.set_line(comment, self.token_line.get());
+        comment
     }
 
     fn create_pi(&self, target: StrTendril, data: StrTendril) -> NodeId {

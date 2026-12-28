@@ -1,3 +1,4 @@
+use super::parse::CHUNK;
 use super::*;
 use crate::dom::{Document, DocumentKind, NamespaceRef, NodeId, NodeKind};
 
@@ -565,4 +566,24 @@ fn parsers_stop_stepping_past_a_limit() {
     assert!(parser.step());
     assert!(!parser.step());
     assert_eq!(parser.finish().err(), Some(LimitError::TreeTooDeep));
+}
+
+#[test]
+fn nodes_have_the_line_where_they_start() {
+    let line = |input: &str, local| {
+        let document = parse(input);
+        document.line(find(&document, local))
+    };
+    assert_eq!(line("<p>\n<i\nclass=a\n>", "i"), 2);
+    // html5ever doesn't count line breaks before an attribute value.
+    assert_eq!(line("<p a=\n\n1>\n<i>", "i"), 4);
+    for line_break in ["\n", "\r", "\r\n"] {
+        let input = format!("{}<i>", line_break.repeat(5));
+        assert_eq!(line(&input, "i"), 6);
+        // The line break can be on both sides of the end of a chunk.
+        for length in CHUNK - 2..=CHUNK {
+            let input = format!("{}{line_break}<i>", "x".repeat(length));
+            assert_eq!(line(&input, "i"), 2, "{line_break:?} at {length}");
+        }
+    }
 }

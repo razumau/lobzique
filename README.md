@@ -104,7 +104,6 @@ The full list, with reasons, is in [docs/departures.md](docs/departures.md). The
 - `Nokogiri::HTML` and `Nokogiri::HTML4` use the HTML5 parser and write HTML5. The tree can differ, and there is no HTML 4.0 doctype. This applies to the facade only.
 - CDATA sections in SVG and MathML become text. In Nokogiri, text next to such a section can come back as markup.
 - Bytes that are invalid in the encoding of a page become U+FFFD. Nokogiri can raise an error, or stop at the invalid byte.
-- `Node#line` is always 0 in HTML documents.
 
 **XML**
 
