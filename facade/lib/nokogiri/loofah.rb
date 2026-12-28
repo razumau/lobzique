@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# lobzique's own (plan.md phase 5). On the facade, the scrub! of Loofah runs
+# lobzique's own (docs/architecture.md, "The nokogiri facade"). On the facade, the scrub! of Loofah runs
 # unpatched, so it would leave raw text in a <select> as html5ever keeps
 # it. This adds the step that the scrub! of Lobzique::Sanitizer ends
 # with (lobzique/sanitizer/escape_raw_text_in_select.rb).

@@ -4,7 +4,7 @@ require_relative "harness"
 require_relative "../action_text/action_text_helper"
 
 module Differential
-  # The action_text mode (plan.md phase 4): each case is stored rich text,
+  # The action_text mode: each case is stored rich text,
   # read with Action Text's document classes set to Nokogiri's and then to
   # lobzique's (lobzique/action_text). Compared: what Action Text stores
   # (to_html), shows the editor (to_trix_html, and what saving that back

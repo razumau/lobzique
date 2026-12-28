@@ -4,7 +4,7 @@ require "test_helper"
 require "nokogiri"
 require "objspace"
 
-# How node objects are made, cached and decorated (plan.md decision 5). The
+# How node objects are made, cached and decorated (docs/architecture.md, "Node objects"). The
 # same tests run against Nokogiri, so each assertion is checked against the
 # behavior being copied.
 module ObjectModelContract

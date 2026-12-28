@@ -1,4 +1,4 @@
-# Gems whose use of Nokogiri defines lobzique's API contract (plan.md, phase 1).
+# Gems whose use of Nokogiri defines lobzique's API contract (inventory/README.md).
 #
 # Fields:
 #   version:    version scanned (and traced, if `suite` is set)

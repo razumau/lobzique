@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# The nokogiri facade (plan.md decision 1): lobzique under Nokogiri's name.
+# The nokogiri facade (docs/architecture.md, "Seams and facade"): lobzique under Nokogiri's name.
 # Never pushed to RubyGems; apps take it from this repository with
 # `gem "nokogiri", git:` or `path:`, and Bundler finds lobzique there too.
 # Versions are read, not required: Bundler evaluates this in any bundle of the

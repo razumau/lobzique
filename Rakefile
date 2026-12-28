@@ -105,7 +105,7 @@ namespace :fuzz do
     begin
       require "ruzzy"
     rescue LoadError
-      abort "The Ruby fuzz targets need Ruzzy: `bundle config set --local with fuzz`, then bundle install with clang (README)"
+      abort "The Ruby fuzz targets need Ruzzy: `bundle config set --local with fuzz`, then bundle install with clang (docs/testing.md)"
     end
     ENV["RUSTUP_TOOLCHAIN"] = "nightly"
     # An explicit target keeps the instrumentation out of build scripts and proc

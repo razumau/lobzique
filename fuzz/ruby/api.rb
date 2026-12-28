@@ -2,7 +2,7 @@
 
 # Fuzzes lobzique through its Ruby API. The bindings of the extension,
 # the object model and the ported Ruby layer then run on fuzzed input,
-# under ASan, with GC and compaction in between (README, "Safety checks"). Run
+# under ASan, with GC and compaction in between (docs/testing.md). Run
 # it with `rake fuzz:ruby`, which builds the extension for it.
 #
 # The input is a byte of options, markup, a NUL, then operations of four bytes
@@ -17,7 +17,7 @@
 # - an exception outside EXPECTED that Nokogiri does not raise when it runs
 #   the same operations from the same state;
 # - sanitized output that changes when it is sanitized again or parsed again,
-#   where the output of Rails::HTML5 does not (plan.md, "Sanitizer properties"),
+#   where the output of Rails::HTML5 does not (docs/testing.md),
 #   and a sanitizer that raises where Rails::HTML5 does not.
 
 require_relative "harness"

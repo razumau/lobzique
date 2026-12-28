@@ -2,7 +2,7 @@
 
 # Adapted from Nokogiri 1.20.0, lib/nokogiri/html4/document.rb (MIT, see
 # LICENSE-NOKOGIRI.md). lobzique: the HTML4 names parse with the HTML5 parser,
-# after the input is decoded as libxml2 decodes it (plan.md decision 3).
+# after the input is decoded as libxml2 decodes it (docs/architecture.md, "HTML4 names").
 
 require "pathname"
 
@@ -141,7 +141,7 @@ module Lobzique
       def fragment(tags = nil)
         # lobzique: no context. Nokogiri passes the root, and the HTML5 parser
         # in the context of <html> would put the input in a <body>
-        # of the fragment's own (plan.md decision 3).
+        # of the fragment's own (docs/architecture.md, "HTML4 names").
         DocumentFragment.new(self, tags)
       end
 

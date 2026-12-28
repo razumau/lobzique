@@ -14,7 +14,7 @@ module Differential
     def initialize(id:, source:, kind:, input:, context: nil, note: nil, selectors: nil, xpaths: nil) = super
   end
 
-  # Inputs for the differential harness (plan.md decision 6). Everything is
+  # Inputs for the differential harness (docs/testing.md). Everything is
   # read as data; nothing from the fixtures or the crawl is evaluated.
   module Corpus
     ROOT = File.expand_path("../..", __dir__)

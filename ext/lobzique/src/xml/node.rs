@@ -196,7 +196,7 @@ impl Node {
     }
 
     /// Runs `f` on the arena of the node, under the rules
-    /// of [`document::with_arena`] (plan.md decision 5).
+    /// of [`document::with_arena`] (docs/architecture.md, "Node objects").
     pub fn with_arena<R: Send>(
         &self,
         ruby: &Ruby,
@@ -967,7 +967,7 @@ fn new(ruby: &Ruby, class: RClass, args: &[Value]) -> Result<Value, Error> {
 }
 
 /// Names and namespaces are atoms that the parser and the selector engine share, so they must
-/// be UTF-8, unlike in Nokogiri (ARCHITECTURE.md, departures).
+/// be UTF-8, unlike in Nokogiri (docs/departures.md).
 fn utf8_name(ruby: &Ruby, name: Vec<u8>) -> Result<String, Error> {
     String::from_utf8(name)
         .map_err(|_| Error::new(ruby.exception_arg_error(), "invalid byte sequence in UTF-8"))

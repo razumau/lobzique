@@ -3,7 +3,7 @@
 Gem::Specification.new do |spec|
   spec.name = "lobzique"
   # Read, not required: Bundler evaluates this before an app requires the
-  # nokogiri facade, which has to name the root module first (plan.md decision 1)
+  # nokogiri facade, which has to name the root module first (docs/architecture.md, "Seams and facade")
   spec.version = File.read(File.join(__dir__, "lib/lobzique/version.rb"))[/VERSION = "(.+?)"/, 1]
   spec.authors = ["Jury Razumau"]
   spec.email = ["mail@razumau.net"]

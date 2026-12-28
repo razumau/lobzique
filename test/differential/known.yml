@@ -39,7 +39,7 @@
     first. Fixed on Nokogiri's main (a17dec46), not in 1.20.0.
 - match: \Alibxml2/xpath/tests/nssimple#
   reason: >-
-    The namespace axis raises XPath::UnsupportedError (plan.md decision 2):
+    The namespace axis raises XPath::UnsupportedError (docs/architecture.md, "XPath"):
     Nokogiri returns XML::Namespace objects in node sets, which lobzique
     doesn't make.
 - mode: sanitize
@@ -90,7 +90,7 @@
   reason: >-
     Bytes invalid in the declared encoding. libxml2 stops parsing at the
     first one in an iconv encoding and keeps them raw in UTF-8; lobzique
-    reads them as U+FFFD and goes on. Open: docs/html4-invalid-bytes.md.
+    reads them as U+FFFD and goes on. Open: https://github.com/razumau/lobzique/issues/14.
 - mode: html4
   match: \Acrawl/CC-MAIN-(20261005105623-20261005135623-00000\.warc\.gz@30691169|20261009160033-20261009190033-00333\.warc\.gz@(4813421|6468467|9443749|29555718)|20261013211541-20261014001541-00666\.warc\.gz@(16961|22529|41761|20476349|35750466|36145018))\z
   reason: >-
@@ -131,7 +131,7 @@
     CDATA sections in SVG and MathML. gumbo makes a CDATA node of a section
     and of the text next to it, which to_html writes raw, so escaped text
     beside a section comes back as markup. lobzique makes text of them, as
-    the standard does (ARCHITECTURE.md, Departures).
+    the standard does (docs/departures.md).
 - mode: sanitize
   match: \A(wpt-parsing/tree-construction/(domjs-unsafe\.dat#(1|2|3)|html5test-com\.dat#(14|15|17|18)|plain-text-unsafe\.dat#(11|26|40)|tests21\.dat#(1|2|4|7|8|9|10|11|12|13|15|16|17|18|19|20|21|23))|dompurify/expect\.json#98)\z
   reason: >-
@@ -147,8 +147,7 @@
   reason: >-
     Bytes invalid or undefined in the page's declared encoding. Nokogiri
     raises Encoding::InvalidByteSequenceError or UndefinedConversionError;
-    lobzique reads them as U+FFFD and parses the page (ARCHITECTURE.md,
-    Departures).
+    lobzique reads them as U+FFFD and parses the page (docs/departures.md).
 - mode: sanitize
   match: \Acrawl/CC-MAIN-(20261005105623-20261005135623-00000\.warc\.gz@(15285101|2958049)|20261009160033-20261009190033-00333\.warc\.gz@(17306857|22608327|23967003|29550467|6665270|8577335)|20261013211541-20261014001541-00666\.warc\.gz@(11335497|11341311|15519250|16317507|17151253|18570536))\z
   reason: >-
@@ -163,8 +162,7 @@
   match: \Axmlconf/(xmlconf\.xml|(eduni|eduni/(errata-[234]e|misc|namespaces|namespaces/errata-1e)|xmltest)/xmlconf\.xml|eduni/errata-2e/E(18|19|38)\.xml|eduni/errata-3e/E13\.xml|eduni/errata-4e/incl(8bom(bom|boom)?|bom(bom|boom)?_[bl]e)\.xml|ibm/not-wf/P7(7/ibm77n0[12]|8/ibm78n0[12])\.xml|ibm/valid/P(09/ibm09v0[35]|32/ibm32v02|78/ibm78v01)\.xml|sun/not-wf/encoding07\.xml|sun/valid/(ext0[12]|pe00)\.xml|xmltest/(not-wf|valid)/ext-sa/\d+\.xml|xmltest/valid/not-sa/031\.xml)\z
   reason: >-
     A reference to an entity that is external, or declared where neither parser
-    looks, stays a node with NOENT too; libxml2 drops it (ARCHITECTURE.md,
-    Departures).
+    looks, stays a node with NOENT too; libxml2 drops it (docs/departures.md).
 - mode: xml
   match: \Axmlconf/(ibm/invalid/P(32/ibm32i04|56/ibm56i03)|oasis/p(52|60)pass1|sun/invalid/(attr09|attr10|id04|id05)|sun/valid/(not-sa04|sa02|sa04|sgml01)|xmltest/valid/not-sa/(006|009|010)|xmltest/valid/sa/(044|045|046|080|091|094|096|097))\.xml\z
   reason: >-

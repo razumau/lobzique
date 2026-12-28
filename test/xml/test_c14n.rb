@@ -249,7 +249,7 @@ class TestC14NLobzique < Minitest::Test
 
   def root = Lobzique
 
-  # Departures from libxml2 (ARCHITECTURE.md)
+  # Departures from libxml2 (docs/departures.md)
   def test_line_feeds_only_outside_the_document_element
     doc = Lobzique::XML("<a><?b?></a><?c?>")
     assert_equal "<?b?>", doc.root.child.canonicalize

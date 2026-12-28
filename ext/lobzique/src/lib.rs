@@ -1,8 +1,8 @@
 //! Ruby bindings: the native classes and methods that the C extension
 //! of Nokogiri defines, with the same names. Each is a thin call
-//! into lobzique-core. Files mirror `lib/lobzique/`. See ARCHITECTURE.md.
+//! into lobzique-core. Files mirror `lib/lobzique/`. See docs/architecture.md.
 //!
-//! Code that borrows an arena must not reach Ruby (ARCHITECTURE.md, "Memory
+//! Code that borrows an arena must not reach Ruby (docs/architecture.md, "Memory
 //! model"). The borrow closures must be `Send`. The lints here
 //! and in `clippy.toml` close the known ways around that: `unsafe` only
 //! in `support`, and no magnus API that fetches a Ruby handle itself.
@@ -18,7 +18,7 @@ mod xml;
 use magnus::{value::Lazy, Error, Module, RModule, Ruby};
 
 // The root is named only through the `Lobzique` constant, which a facade can
-// point at its own module (plan.md decision 1).
+// point at its own module (docs/architecture.md, "Seams and facade").
 pub static LOBZIQUE: Lazy<RModule> = Lazy::new(|ruby| ruby.define_module("Lobzique").unwrap());
 pub static XML: Lazy<RModule> =
     Lazy::new(|ruby| ruby.get_inner(&LOBZIQUE).define_module("XML").unwrap());

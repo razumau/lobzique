@@ -1,13 +1,45 @@
 # lobzique
 
-This will be an implementation of a subset of Nokogiri that used by Rails and related libraries with a Rust extension in place of libxml.
+lobzique is an HTML and XML library for Ruby. It has the API of [Nokogiri](https://nokogiri.org), but it does not use libxml2. The Ruby code is a  port of Nokogiri's Ruby code. The native code is written in Rust.
 
-## Sanitizing in Rails
+Rails uses Nokogiri to sanitize HTML that users write. Nokogiri keeps its documents in libxml2, a C library, so this HTML goes through C code. lobzique exists to take libxml2 out of that path.
 
-`Lobzique::Sanitizer` is a rails-html-sanitizer vendor: `sanitize`,
-`strip_tags`, `strip_links` and Action Text parse, scrub and serialize with
-lobzique, so user HTML never reaches libxml2. Its output matches
-`Rails::HTML5::Sanitizer`'s byte for byte, except for one known gap (below).
+lobzique does not implement all of Nokogiri. It covers the parts that Rails, Loofah, rails-html-sanitizer, rails-dom-testing and about 50 other popular gems use.
+
+## Status
+
+lobzique is new. Consider this before you use it:
+
+- The first commit is from October 2026.
+- We only run a few small apps with lobzique in place of Nokogiri.
+- We have not published benchmarks ([#18](https://github.com/razumau/lobzique/issues/18)). Do not expect lobzique to be faster than Nokogiri.
+- Most of the comparison tests use the same reference: Nokogiri. See [How we test it](#how-we-test-it) for what the tests do not show.
+
+## Two ways to use it
+
+| | Seams | Facade |
+|---|---|---|
+| What you do | Add the `lobzique` gem and some configuration | Replace the `nokogiri` gem |
+| Real Nokogiri | Stays installed | Leaves the bundle |
+| What uses lobzique | The Rails features that you select | All code that calls `Nokogiri` |
+| What still uses libxml2 | All other code | Nothing |
+| Risk | Limited to the selected features | Any gem that needs a missing part of Nokogiri fails |
+| Installation | RubyGems | Git only, needs a Rust toolchain |
+
+Start with the seams. You can enable them one at a time, and you can remove them again without other changes. Use the facade if you want to remove libxml2 fully, and if your gems do not need [the parts that are missing](#what-is-missing).
+
+lobzique needs Ruby 3.3 or later. The released gem has precompiled binaries for Linux, macOS and Windows. On other platforms, installation needs a Rust toolchain.
+
+### Seams
+
+```ruby
+# Gemfile
+gem "lobzique"
+```
+
+There are three seams. Each is independent, but the Action Text seam is most useful together with the sanitizer.
+
+**Sanitizer.** `sanitize`, `strip_tags`, `strip_links` and Action Text sanitize HTML with lobzique:
 
 ```ruby
 # config/application.rb, after require "rails/all"
@@ -17,132 +49,168 @@ config.action_view.sanitizer_vendor = Lobzique::Sanitizer
 config.action_text.sanitizer_vendor = Lobzique::Sanitizer
 ```
 
-It needs `loofah` and `rails-html-sanitizer`, which every Rails app already
-has, and raises at `require` on a rails-html-sanitizer outside 1.7.1–1.7.x:
-the vendor is built from that gem's internal modules. Loofah's and Rails'
-scrubbers run unchanged, and so do app scrubbers passed with `scrubber:` or
-set as `ActionText::ContentHelper.scrubber`, with these limits:
-
-- A scrubber that checks `is_a?(Nokogiri::XML::Element)` (or another
-  Nokogiri class) or builds nodes with `Nokogiri::XML::Text.new` and the like fails on
-  lobzique nodes. Build nodes through `node.document` (`create_element`,
-  `create_text_node`) or with `node.add_next_sibling("<b>…</b>")`.
-- The vendor is HTML5 only. An app on `load_defaults` below 7.1, whose
-  default vendor is `Rails::HTML4::Sanitizer`, sanitizes with an HTML5
-  parser after switching.
-- The parser keeps markup inside `<select>`, as the 2025 HTML standard's
-  customizable select does; Nokogiri's parser, and browsers without
-  customizable select, drop or move it. So output differs from
-  `Rails::HTML5` when `select` is in the allowed tags. The text of `style`,
-  `xmp`, `iframe`, `noembed`, `noframes` and `plaintext` inside a `select` is
-  escaped, as Loofah escapes it on libxml2, so the output is safe with either
-  set of rules.
-- Loofah's `text` and `to_text` and its document-level comment removal
-  aren't ported; Rails' sanitizers call neither.
-
-## Action Text
-
-With the sanitizer vendor above, Action Text still parses stored rich text
-with Nokogiri to find attachments, convert Trix markup and build plain text.
-To parse it with lobzique as well:
+**Action Text content.** Action Text also parses stored rich text, to find attachments and to make plain text. This seam moves that work to lobzique:
 
 ```ruby
 # config/application.rb, after require "rails/all"
 require "lobzique/action_text"
 ```
 
-`ActionText::Content#fragment.source` and the nodes passed to
-`Fragment#replace` blocks are then lobzique nodes, with the limits listed
-for scrubbers above. Stored content reads the same as on
-`Nokogiri::HTML5`, apart from the `<select>` difference above.
-
-## Tests: assert_dom and parsed_body
-
-rails-dom-testing parses HTML for `assert_dom` (`assert_select`),
-`assert_dom_equal`, `css_select`, `response.parsed_body`, and
-`rendered.html` in view tests. To parse it with lobzique:
+**Tests.** `assert_dom`, `assert_select`, `css_select`, `response.parsed_body` and `rendered.html` parse HTML5 with lobzique:
 
 ```ruby
 # test/test_helper.rb, after require "rails/test_help"
 require "lobzique/rails_dom_testing"
 ```
 
-Wherever rails-dom-testing would use `Nokogiri::HTML5`, it then uses
-lobzique: on `load_defaults` 7.1 and later, or with
-`config.dom_testing_default_html_version = :html5`. `:html4` stays on
-Nokogiri, and so do XML responses. It raises at `require` on a
-rails-dom-testing outside 2.3.x, because it replaces one of that gem's
-private methods. Limits:
+The seams have these limits:
 
-- Selected elements, `parsed_body` and `rendered.html` are lobzique
-  objects, so a test asserting `Nokogiri::…` classes fails.
-- An invalid selector raises `Lobzique::CSS::SyntaxError`, not
-  `Nokogiri::CSS::SyntaxError`.
+- **Class checks fail.** The nodes are `Lobzique::XML::Node`, not `Nokogiri::XML::Node`. A scrubber or a test that checks for a `Nokogiri::` class does not work. Neither does a scrubber that calls `Nokogiri::XML::Text.new`. Use `node.document.create_text_node` instead. An invalid selector raises `Lobzique::CSS::SyntaxError`.
+- **HTML5 only.** The sanitizer always uses an HTML5 parser. If your app has `load_defaults` below 7.1, it uses an HTML4 sanitizer now, and its output can change. The test seam does not change tests that use `:html4`, or XML responses.
+- **Fixed gem versions.** The sanitizer needs rails-html-sanitizer 1.7.1 or a later 1.7 version. The test seam needs rails-dom-testing 2.3. With other versions, `require` raises an error, because the seams use private parts of these gems.
+- **Loofah.** Code that calls Loofah directly continues to use Nokogiri.
 
-## Development
+### Facade
 
-`bundle exec rake` compiles the extension, runs the tests and lints.
-
-Library code goes in `crates/lobzique-core`, which must not depend on Ruby, so the checks below can run it without a Ruby VM. `ext/lobzique` holds only the Ruby bindings.
-
-The CI workflow runs these checks on every PR and daily. Locally they need nightly Rust (`rustup toolchain install nightly --component miri,rust-src`) `cargo install cargo-fuzz` and `cargo install cargo-deny`.
-
-| Check | Locally | Catches |
-| --- | --- | --- |
-| Miri | `cargo +nightly miri test -p lobzique-core` | undefined behavior in unsafe code, ours or our dependencies' |
-| ASan (Rust) | `RUSTFLAGS=-Zsanitizer=address cargo +nightly test -Zbuild-std --target aarch64-apple-darwin -p lobzique-core` | memory errors in the core crate |
-| ASan (Ruby) | CI only: ASan builds of Ruby exist for Linux x64 only | memory errors in the extension and at the Ruby boundary |
-| GC.stress | `bundle exec rake test:gc_stress` | Ruby objects that Rust holds without the GC knowing |
-| Fuzzing | `cargo +nightly fuzz run <target>` | panics and failed assertions on arbitrary input |
-| cargo-deny | `cargo deny check` | dependencies with RustSec advisories (vulnerable, unmaintained, unsound or yanked), disallowed licenses, duplicate versions, crates from outside crates.io |
-| Fuzzing the Ruby API | `bundle exec rake fuzz:ruby`, `fuzz:ruby_xml` (Linux, see below) | memory errors in the extension, GC and compaction mistakes, and errors Nokogiri doesn't raise, on fuzzed sequences of Ruby calls |
-
-`rake test:gc_stress`, `rake fuzz:ruby` and `rake fuzz:ruby_xml` leave a special build in `lib/`; `rake compile` replaces it. `rake test:stress` runs GC.stress on whatever build is in `lib/` (the ASan job's, for one), each test file in its own process, `STRESS_JOBS` at a time.
-
-Every entry point that takes untrusted input gets a fuzz target in `fuzz/fuzz_targets/`, plus a `[[bin]]` entry in `fuzz/Cargo.toml`. CI fuzzes each target for 60 seconds on PRs; for a long run, dispatch the Fuzz workflow (`gh workflow run fuzz.yml -f seconds=7200`). A target's libFuzzer dictionary goes in `fuzz/<target>.dict`. CI also passes `-timeout=10 -malloc_limit_mb=512`, so a slow input or a single huge allocation fails. Slowness under the timeout is the job of `html5_scaling` and `xml_scaling`: they repeat their input and fail if the work the core counts under `cfg(fuzzing)` (`lobzique_core::work`) grows faster than linearly in the input times the tree's depth.
-
-The Rust targets never reach the bindings or the Ruby layer. `fuzz/ruby/api.rb` does: with [Ruzzy](https://github.com/trailofbits/ruzzy), it runs fuzzed sequences of Ruby calls (editing, copying, searching, scrubbing and serializing nodes, XPath functions that edit the tree, GC and compaction in between) on an extension built with ASan and coverage instrumentation. It fails on a crash, an ASan report or a panic; on an exception that Nokogiri doesn't raise on the same calls from the same tree, apart from the departures in `ARCHITECTURE.md`; and on sanitized output that isn't idempotent or doesn't survive a reparse where Rails::HTML5's does. Nokogiri runs in a child process, only to judge an input; trees it builds differently (as `known.yml` lists) aren't compared from where they differ, and neither are the sanitizer's properties on markup it parses differently, though a sanitizer exception still is. `fuzz/ruby/xml.rb` does the same for XML: the same calls on XML documents, `Reader` and SAX on whole input and on pieces of it in several encodings, handlers and IOs that raise or call the parser again, `Schema` and `Builder`. Ruzzy is Linux-only and needs clang with its sanitizer runtimes (`libclang-rt-18-dev` on Ubuntu) and nightly Rust:
-
-```sh
-bundle config set --local with fuzz
-CC=clang CXX=clang++ LDSHARED="clang -shared" LDSHAREDXX="clang++ -shared" \
-  MAKE="make --environment-overrides" bundle install
-bundle exec rake fuzz:ruby FUZZOPTS="-max_total_time=600 -fork=4"
+```ruby
+# Gemfile, in place of any gem "nokogiri" line
+gem "nokogiri", git: "https://github.com/razumau/lobzique"
 ```
 
-Failing inputs go to `fuzz/artifacts/ruby_api/` and `fuzz/artifacts/ruby_xml/`. To run one again, after `rake fuzz:ruby` has built the extension (with `RUBY_FUZZ_TARGET=xml` for an input of `ruby_xml`):
+The repository contains a second gem with the name `nokogiri`. In this gem, `Nokogiri` and `Lobzique` are the same module. Class names and class checks work as before, and Rails and Loofah run without changes.
 
-```sh
-LD_PRELOAD=$(ruby -e 'require "ruzzy"; print Ruzzy::ASAN_PATH') ASAN_OPTIONS=detect_leaks=0:use_sigaltstack=0:detect_stack_use_after_return=0 \
-  bundle exec fuzz/ruby/trace.rb fuzz/artifacts/ruby_api/crash-...
-```
+Read [the guide to the facade](facade/README.md) before you use it. It shows how to find the gems in your bundle that depend on Nokogiri.
 
-CI runs it next to the Rust targets.
+## Where lobzique follows Nokogiri
 
-### Differential test against Nokogiri::HTML5
+The goal is the same result for the same call. This applies to:
 
-`script/differential` parses the same inputs with Nokogiri (a development dependency) and with lobzique and compares `to_html` and the tree.
+- the class tree, method names, arguments and return values
+- node identity, decorators and subclasses, which Loofah depends on
+- the output of `to_html`, `to_xml` and `to_xhtml`, byte for byte
+- CSS selectors, with Nokogiri's extensions, and XPath 1.0
+- the tree of well-formed XML, and of XML with common errors
+- XML canonicalization of documents and subtrees, which signatures use
 
-| Corpus | Command | When CI runs it |
-| --- | --- | --- |
-| fixtures: WPT, html5lib, DOMPurify and asset inputs from `test/fixtures` | `script/differential` | every push |
-| small hand-written cases in `test/differential/cases.yml` | `script/differential` | every push |
-| a pinned Common Crawl sample (~3,100 pages) | `script/fetch_crawl`, then `script/differential --corpus crawl` | weekly |
+lobzique also keeps many quirks of libxml2, where code can depend on them.
 
-`--mode sanitize` sends the inputs from the fixtures (DOMPurify, the WPT sanitizer and tree-construction tests, Loofah's sanitizer data, html5lib) or the crawl through `Rails::HTML5`'s sanitizers and through `Lobzique::Sanitizer`, in several configurations. It compares the output, the output sanitized again, and the output parsed and serialized again. Rails::HTML5 itself isn't idempotent on every input, so lobzique has to break these properties exactly where it does; the report counts both. CI runs it next to the parse mode.
+## Where it differs
 
-`--mode action_text` reads the sanitize mode's inputs, and the markup in Action Text's tests, as `ActionText::Content` with Action Text's document classes set to Nokogiri's and then to lobzique's, and compares `to_html`, `to_trix_html` (and what saving it back stores), `to_plain_text`, the attachments, galleries and links. CI runs it next to the other modes.
+The full list, with reasons, is in [docs/departures.md](docs/departures.md). These are the differences that you are most likely to see:
 
-`--mode xml` parses the W3C XML Conformance Test Suite (`script/fetch_xmlconf` first; it isn't committed, as its licence forbids that) with `XML::Document.parse` and compares the trees, `to_xml`, `to_html`, what the selectors and XPaths find, what `XML::Reader` answers at each node, the calls of `XML::SAX`, and the canonical forms. `test/xml/test_conformance.rb` checks the same suite against its own expectations.
+**HTML**
 
-`--mode schema` validates SAML messages (ruby-saml's test messages and `test/differential/saml`), and random mutations of them, with the SAML schemas, and compares the verdicts. `--rounds` sets the number of mutations of each message, and `--seed` which ones. It also writes `--schemas` random schemas (`test/differential/schema_generator.rb`), with documents for each, and compares whether they can be used and the verdicts. CI runs it with the defaults.
+- lobzique keeps markup inside `<select>`, as the HTML standard does since 2025. Nokogiri removes most of it. Sanitized output differs only if you allow the `select` tag.
+- `Nokogiri::HTML` and `Nokogiri::HTML4` use the HTML5 parser and write HTML5. The tree can differ, and there is no HTML 4.0 doctype. This applies to the facade only.
+- CDATA sections in SVG and MathML become text. In Nokogiri, text next to such a section can come back as markup.
+- Bytes that are invalid in the encoding of a page become U+FFFD. Nokogiri can raise an error, or stop at the invalid byte.
+- `Node#line` is always 0 in HTML documents.
 
-Crawled pages aren't committed: `test/differential/crawl.yml` pins byte ranges of WARC files with their SHA-256, and `script/fetch_crawl` downloads them into `tmp/crawl/`. A difference found on a crawled page becomes a small case in `cases.yml`. Accepted differences go in `test/differential/known.yml` with a reason.
+**XML**
+
+- lobzique never loads external entities or external DTDs, and never loads a schema from the network. No option changes this.
+- Entities that the document declares are always expanded, with a limit on the total size.
+- After an error that is not common in real documents, the parser stops. libxml2 tries to continue in more cases. In both, `document.errors` has the error.
+- `XML::Schema` follows XSD 1.0 where libxml2 does not. It rejects some schemas and documents that libxml2 accepts, and accepts some that libxml2 rejects.
+
+**Both**
+
+- Error messages have different text.
+
+### What is missing
+
+- XSLT, RELAX NG and XSD 1.1
+- XInclude
+- DTD validation and access to DTD declarations
+- `HTML4::SAX`
+- `Nokogiri::CSS.parse` and the CSS syntax tree
+- `Slop`
+- the namespace axis in XPath
+
+On the facade, a call to one of these raises an error that names the missing part. Tell us in [#24](https://github.com/razumau/lobzique/issues/24) if you need one.
+
+## How we test it
+
+[docs/testing.md](docs/testing.md) has the details and the commands.
+
+**We compare the results with Nokogiri.** A script gives the same input to Nokogiri and
+to lobzique, and compares the trees, the output, and the results of selectors. It also
+compares sanitized HTML with the output of `Rails::HTML5`, and the verdicts of XML
+schemas. Each accepted difference is in [a list](test/differential/known.yml) with a reason. Any other difference fails CI. The
+inputs are:
+
+- the parser tests of browsers (web-platform-tests and html5lib)
+- the attack inputs of DOMPurify, and the test data of Loofah
+- the W3C XML conformance suite
+- SAML messages, with random changes, and random schemas
+- about 3,100 real web pages from Common Crawl, each week
+
+Results without the web pages, in December 2026, against Nokogiri 1.20.0:
+
+| Comparison | Cases | Accepted differences |
+|---|---:|---:|
+| HTML parsing and output | 10,191 | 66 |
+| Sanitizing | 9,282 | 54 |
+| Action Text content | 9,842 | 54 |
+| XML | 2,757 | 120 |
+| Schema validation | 15,742 | 194 |
+
+Many of these inputs are deliberately strange, so these are not rates for normal
+documents.
+
+**We run the tests of other projects.** Test suites from Nokogiri, Loofah,
+rails-html-sanitizer and rails-dom-testing run on lobzique in CI. Tests that we leave
+out have a written reason. We also ran these by hand:
+
+- the suites of Campfire, Fizzy, Loomio and Lobsters, with
+  [the same results as on Nokogiri](docs/app-suites.md)
+- the suites of Action Text, Action View and Action Pack, with five more failures than
+  on Nokogiri, all from tests that check for `Nokogiri::` classes
+- the suites of XML gems, such as ruby-saml, roo and nori, on the facade
+
+**We look for memory errors.** The core library is Rust code that forbids `unsafe`.
+The binding to Ruby has a small amount of `unsafe` code, in one file. Some dependencies
+also have `unsafe` code. CI runs the core with Miri and AddressSanitizer. It runs the
+Ruby tests with AddressSanitizer and with `GC.stress`.
+
+**We fuzz.** Fuzzers send random input to each parser, to the selectors and to the
+schema validator. Two more fuzzers make random sequences of Ruby calls and compare the
+exceptions with those of Nokogiri. Others check that processing time does not grow out
+of proportion to the input. In CI, each fuzzer runs for only 60 seconds. We start longer
+runs by hand.
+
+### What the tests do not show
+
+- **Time in production.** Tests do not replace years of use. Nokogiri and libxml2 have
+  this, and lobzique does not.
+- **Bugs in new code.** We wrote the XML parser, the canonicalizer, the schema validator,
+  and the CSS and XPath engine for this library. HTML parsing uses
+  [html5ever](https://github.com/servo/html5ever), from the Servo project.
+- **Security.** Memory safety does not prevent logic errors. A sanitizer can let bad
+  markup through, and a schema validator can accept a bad document. If you use lobzique
+  for SAML or other authentication, include it in your own security review.
+- **Real XML.** The comparison on real web pages covers HTML only. For XML, the inputs
+  are conformance tests, test data and generated documents.
+- **Output that we get wrong together with Nokogiri.** Where Nokogiri is the only
+  reference, we copy its errors.
+- **Memory leaks in the binding.** CI looks for leaks only in the core
+  ([#16](https://github.com/razumau/lobzique/issues/16)).
+
+## Documentation
+
+- [The nokogiri facade](facade/README.md)
+- [Differences from Nokogiri](docs/departures.md)
+- [Testing](docs/testing.md), with the setup for development
+- [Results of app test suites](docs/app-suites.md)
+- [Architecture](docs/architecture.md)
+- [XML](docs/xml.md): parsing, error recovery and schemas
+- [API inventory](inventory/README.md): which parts of Nokogiri gems use
+- [Open issues](https://github.com/razumau/lobzique/issues): known gaps and ideas
 
 ## License
 
-The gem is available as open source under the terms of the [MIT License](https://opensource.org/licenses/MIT).
+lobzique is available under the [MIT License](LICENSE.txt). It contains code from
+Nokogiri, also under the MIT License: see [LICENSE-NOKOGIRI.md](LICENSE-NOKOGIRI.md).
 
-## Code of Conduct
-
-Everyone interacting in the Lobzique project's codebases, issue trackers, chat rooms and mailing lists is expected to follow the [code of conduct](https://github.com/[USERNAME]/lobzique/blob/main/CODE_OF_CONDUCT.md).
+Everyone who takes part in the project is expected to follow the
+[code of conduct](CODE_OF_CONDUCT.md).

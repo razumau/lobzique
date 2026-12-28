@@ -10,7 +10,7 @@ module Lobzique
     module Node
       def inner_html(options = {})
         # lobzique: Nokogiri checks for HTML5::Document. HTML4 documents use
-        # the HTML5 serializer too (plan.md decision 3).
+        # the HTML5 serializer too (docs/architecture.md, "HTML4 names").
         return super unless document.is_a?(HTML4::Document)
 
         result = (options[:preserve_newline] && prepend_newline?) ? +"\n" : +""

@@ -2,7 +2,7 @@
 
 # Adapted from Nokogiri 1.20.0, lib/nokogiri/html4.rb (MIT, see
 # LICENSE-NOKOGIRI.md). The HTML4 names keep the hierarchy of Nokogiri but parse
-# and serialize with the HTML5 parser (plan.md decision 3).
+# and serialize with the HTML5 parser (docs/architecture.md, "HTML4 names").
 
 module Lobzique
   class << self

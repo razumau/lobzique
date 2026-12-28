@@ -3,9 +3,9 @@
 require_relative "harness"
 
 module Differential
-  # The html4 mode (plan.md phase 5): each document case, as raw bytes,
+  # The html4 mode: each document case, as raw bytes,
   # parsed with the HTML4 names from a String and from an IO. Their trees
-  # differ from libxml2's by design (decision 3), so what is compared is the
+  # differ from libxml2's by design (docs/architecture.md, "HTML4 names"), so what is compared is the
   # decoding: document.encoding, and for input with non-ASCII bytes how
   # often each non-ASCII character occurs in the text, which doesn't depend
   # on where the text went. ASCII input decodes to itself, and its
@@ -53,7 +53,7 @@ module Differential
     end
 
     # libxml2 keeps invalid bytes raw in text; they count as U+FFFD, which
-    # is what lobzique reads them as (docs/html4-invalid-bytes.md).
+    # is what lobzique reads them as (https://github.com/razumau/lobzique/issues/14).
     def characters(doc)
       doc.xpath("//text()").map(&:text).join.scrub.scan(/[^\x00-\x7F]/).tally.sort.to_h
     end

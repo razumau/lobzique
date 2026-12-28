@@ -1,6 +1,6 @@
 //! `XML::XPathContext`: a context node, namespace and variable bindings,
 //! and `evaluate`. It evaluates the selectors that `Searchable` compiles
-//! from CSS, and XPath strings (plan.md decision 2).
+//! from CSS, and XPath strings (docs/architecture.md, "XPath").
 
 use super::document;
 use super::node::{utf8_string, Node, NODE};
@@ -109,7 +109,7 @@ impl XPathContext {
     /// of the handler, called with the arguments that libxml2 would pass. They
     /// run between evaluations, not during one: each evaluation records
     /// the calls that it has no result for, and runs again after they are made
-    /// (ARCHITECTURE.md, departures).
+    /// (docs/departures.md).
     fn evaluate(ruby: &Ruby, rb_self: &Self, args: &[Value]) -> Result<Value, Error> {
         ruby.check_arity(args.len(), 1..=2)?;
         let handler = optional_arg(ruby, args, 1);

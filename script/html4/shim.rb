@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
-# Sends real Nokogiri's HTML4 names through gumbo, to measure plan.md
-# decision 3 on the suites of gems that use them. run.rb loads it with
+# Sends real Nokogiri's HTML4 names through gumbo, to measure on
+# the suites of gems that use them what changes (docs/architecture.md, "HTML4
+# names"). run.rb loads it with
 # RUBYOPT="-rbundler/setup -r<this file>".
 #
 #   HTML4_MODE=html5-tree  HTML5 tree; libxml2's HTML serializer, plus the

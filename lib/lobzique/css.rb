@@ -2,7 +2,7 @@
 
 # Adapted from Nokogiri 1.20.0, lib/nokogiri/css.rb (MIT, see
 # LICENSE-NOKOGIRI.md). Searchable does not use this module: it compiles
-# selectors to CSS::Selector (ARCHITECTURE.md). xpath_for is for callers
+# selectors to CSS::Selector (docs/architecture.md). xpath_for is for callers
 # that want the XPath strings, which the core writes as the visitor of Nokogiri
 # does.
 

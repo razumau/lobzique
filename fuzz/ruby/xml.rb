@@ -26,7 +26,7 @@ require "tempfile"
 
 module RubyXmlFuzz
   ROOTS = {lobzique: Lobzique, nokogiri: Nokogiri}.freeze
-  # Those that lobzique reads (ARCHITECTURE.md, "XML parse options"). Others let
+  # Those that lobzique reads (docs/departures.md, "XML parsing"). Others let
   # Nokogiri load files.
   PARSE_OPTIONS = %i[RECOVER NOBLANKS HUGE].freeze
   ENCODINGS = [nil, "UTF-8", "ISO-8859-1", "Shift_JIS", "EUC-JP", "UTF-16LE", "UTF-16BE", "windows-1252",
@@ -57,7 +57,7 @@ module RubyXmlFuzz
       [document, @fragment, @documents[1]].each { |top| collect(top) }
     end
 
-    # Nokogiri's to_html can change an XML document (ARCHITECTURE.md, Departures).
+    # Nokogiri's to_html can change an XML document (docs/departures.md).
     def markup_of(top) = top.to_xml
 
     def operate_specific(node, flags)

@@ -1,7 +1,7 @@
 //! `CSS::Selector`: a selector list compiled to the query
 //! that the `XPathVisitor` of Nokogiri would write as an XPath string. Nokogiri
 //! has no such class. `Searchable` makes one where it would make that string,
-//! and `XPathContext#evaluate` runs it (ARCHITECTURE.md).
+//! and `XPathContext#evaluate` runs it (docs/architecture.md).
 
 use crate::CSS;
 use lobzique_core::css::{self, Options, Prefix};
@@ -54,7 +54,7 @@ fn new(ruby: &Ruby, args: &[Value]) -> Result<Selector, Error> {
             })
         })
         .collect::<Result<Vec<_>, Error>>()?;
-    // HTML4 documents parse as HTML5 (plan.md decision 3), so their names have
+    // HTML4 documents parse as HTML5 (docs/architecture.md, "HTML4 names"), so their names have
     // the namespaces of HTML5, which CSS queries ignore.
     let html = match doctype.name()?.as_ref() {
         "xml" => false,

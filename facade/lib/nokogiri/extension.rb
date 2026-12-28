@@ -8,7 +8,7 @@
 require "lobzique"
 
 module Nokogiri
-  # lobzique: the libxml2 whose behavior lobzique reproduces (ARCHITECTURE.md).
+  # lobzique: the libxml2 whose behavior lobzique reproduces (docs/architecture.md).
   # It makes VersionInfo#libxml2? and uses_gumbo? true, which Loofah reads.
   # Without them Loofah has no HTML5 classes, and it escapes attribute values
   # for the serializer of libxml2, as the vendor of lobzique does to match

@@ -3,9 +3,9 @@
 # entry's `api`) hits wins.
 #
 # Scopes:
-#   in          lobzique implements it (phase 2 unless the note says otherwise)
+#   in          lobzique implements it
 #   stub        exists with a fixed answer (version/platform introspection)
-#   later:*     planned after the HTML work (plan.md decision 4); the reason follows the colon
+#   later:*     planned; the reason follows the colon
 #   out:*       not implemented; the reason follows the colon
 #   noise       not a real use of Nokogiri (name match with another receiver)
 
@@ -59,14 +59,14 @@ rules:
     note: namespace of CSS::SyntaxError
   - match: '\ANokogiri::CSS\.xpath_for\z'
     scope: in
-    note: the xpath gem translates CSS to XPath for Capybara rack_test (test-time only); the core writes the strings Nokogiri's visitor does (plan.md decision 2)
+    note: the xpath gem translates CSS to XPath for Capybara rack_test (test-time only); the core writes the strings Nokogiri's visitor does (docs/architecture.md, "XPath")
 
   # ------------------------------------------------- out of scope (before the HTML4 rule)
   - match: '\ANokogiri::HTML4::SAX'
     scope: out:sax
     note: truncato drives the HTML4 SAX parser
 
-  # ------------------------------------------------- decided in plan.md
+  # ------------------------------------------------- design decisions
   - match: '\ANokogiri::(XML|HTML4|HTML5)::Builder\b'
     scope: in
     note: roo, activemerchant and fog write XML with it (docs/xml.md)
@@ -75,10 +75,10 @@ rules:
     note: representable and rubyXL define namespaces with them (docs/xml.md)
   - match: '\ANokogiri::XML::Searchable#(xpath|at_xpath)\z'
     scope: in
-    note: location-path subset covering the fixed expressions HTML gems use; anything else raises (plan.md decision 2)
+    note: XPath 1.0 as libxml2 evaluates it, without the namespace axis (docs/architecture.md, "XPath")
   - match: '\ANokogiri(::HTML4\b|\.HTML\z)'
     scope: in
-    note: HTML4 names and hierarchy kept, but they parse and serialize with the HTML5 parser (plan.md decision 3)
+    note: HTML4 names and hierarchy kept, but they parse and serialize with the HTML5 parser (docs/architecture.md, "HTML4 names")
   - match: '\ANokogiri::XML::Document\.parse\z'
     scope: in
     note: inline_svg parses SVG files with it at runtime; Loofah's XML document classes use it (docs/xml.md)

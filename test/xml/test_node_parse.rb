@@ -112,7 +112,7 @@ class TestNodeParseLobzique < Minitest::Test
   def root = Lobzique
 
   # Departures: the HTML5 fragment parser with the node as context
-  # (ARCHITECTURE.md)
+  # (docs/departures.md)
   def test_parsing_follows_the_html5_fragment_algorithm
     doc = Lobzique::HTML5(HTML)
     assert_equal ["<head></head>", "<body><br></body>"], doc.root.parse("<br>").map(&:to_s)

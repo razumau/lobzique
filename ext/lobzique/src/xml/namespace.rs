@@ -12,7 +12,7 @@ pub static NAMESPACE: Lazy<RClass> = Lazy::new(|ruby| {
 });
 
 /// A copy of the prefix and URI. A document has one object for each pair
-/// (ARCHITECTURE.md, departures).
+/// (docs/departures.md).
 #[derive(TypedData)]
 #[magnus(class = "Lobzique::XML::Namespace", free_immediately)]
 pub struct Namespace {

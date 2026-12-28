@@ -140,7 +140,7 @@ class TestXMLBuilderLobzique < Minitest::Test
 
   def root = Lobzique
 
-  # A departure: names are UTF-8 (ARCHITECTURE.md)
+  # A departure: names are UTF-8 (docs/departures.md)
   def test_namespaces_must_be_utf8
     node = Lobzique::XML("<r/>").root
     assert_raises(ArgumentError) { node.add_namespace_definition("x", "\xff") }

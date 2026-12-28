@@ -30,8 +30,8 @@ module RubyFuzz
   SPECIFIC = 24
 
   # Raised, with their subclasses, for bad arguments, as Nokogiri raises them,
-  # or for what lobzique leaves out (ARCHITECTURE.md, "Departures
-  # from Nokogiri": XPath::UnsupportedError is an XPath::SyntaxError). They
+  # or for what lobzique leaves out (docs/departures.md:
+  # XPath::UnsupportedError is an XPath::SyntaxError). They
   # are not replayed on Nokogiri.
   EXPECTED = %w[
     ArgumentError TypeError RangeError EncodingError NotImplementedError
@@ -42,7 +42,7 @@ module RubyFuzz
 
   # XPath functions that the fuzzed queries can call, one Handler
   # for each query. The first call with something to edit edits the tree,
-  # as a handler may (ARCHITECTURE.md, "XPath and CSS handlers"). Only one call
+  # as a handler may (docs/departures.md, "CSS and XPath"). Only one call
   # does, because lobzique evaluates again on the edited tree, and an edit
   # that adds a node on every call (reparented text is a copy) would never let
   # it finish.
@@ -362,8 +362,7 @@ module RubyFuzz
       error.class.ancestors.any? { |ancestor| ancestor.name && EXPECTED.include?(ancestor.name.sub(ROOT_NAME, "")) }
     end
 
-    # Where lobzique refuses on purpose what Nokogiri does (ARCHITECTURE.md,
-    # "Departures from Nokogiri")
+    # Where lobzique refuses on purpose what Nokogiri does (docs/departures.md)
     def departure?(_step, _error) = false # none at the moment
 
     def name(error) = error.class.name.sub(ROOT_NAME, "")

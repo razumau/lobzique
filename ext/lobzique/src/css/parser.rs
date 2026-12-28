@@ -1,6 +1,6 @@
 //! `CSS::Parser#xpath_for`. In Nokogiri it parses the selector
 //! into `CSS::Node`s for the visitor to walk. Here the core does
-//! both, so the visitor only configures it (ARCHITECTURE.md).
+//! both, so the visitor only configures it (docs/architecture.md).
 
 use crate::CSS;
 use lobzique_core::css::{self, Visitor};

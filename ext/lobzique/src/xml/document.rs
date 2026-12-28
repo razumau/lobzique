@@ -58,7 +58,7 @@ pub fn unwrap(ruby: &Ruby, document: Value) -> Result<Obj<Node>, Error> {
 /// Runs `f` on the arena of the document. The borrow ends when `f` returns.
 ///
 /// `f` must be `Send`. Ruby handles are not `Send`, so `f` can neither call
-/// Ruby nor return a Ruby object (ARCHITECTURE.md, "Memory model"). Copy
+/// Ruby nor return a Ruby object (docs/architecture.md, "Memory model"). Copy
 /// in beforehand what `f` needs from Ruby. Copy out what Ruby needs
 /// from the arena.
 pub fn with_arena<R: Send>(

@@ -1,4 +1,4 @@
-//! `XML::NodeSet`. Here it is Ruby over an Array (ARCHITECTURE.md, departures).
+//! `XML::NodeSet`. Here it is Ruby over an Array (docs/departures.md).
 //! Natively there is only the wrapping of a result.
 
 use super::node::{wrap_all, Node};

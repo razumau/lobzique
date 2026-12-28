@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
 module Lobzique
-  # The nokogiri facade defines its own first (plan.md decision 1).
+  # The nokogiri facade defines its own first (docs/architecture.md, "Seams and facade").
   VERSION = "0.1.1" unless const_defined?(:VERSION, false)
 end

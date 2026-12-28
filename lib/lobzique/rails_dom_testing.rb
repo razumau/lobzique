@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# rails-dom-testing on lobzique (plan.md decision 1, seam mode):
+# rails-dom-testing on lobzique (docs/architecture.md, "Seams and facade"):
 #
 #   require "lobzique/rails_dom_testing"
 #

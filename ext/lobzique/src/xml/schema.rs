@@ -126,7 +126,7 @@ fn schema_error(
 
 impl Schema {
     /// The violations in a tree, each with the path and line of its node.
-    /// Without Ruby, as it runs while an arena is borrowed (ARCHITECTURE.md, "Memory
+    /// Without Ruby, as it runs while an arena is borrowed (docs/architecture.md, "Memory
     /// model").
     fn violations(
         schema: &xml::Schema,

@@ -87,7 +87,7 @@ fn create(ruby: &Ruby, args: &[Value], reads_io: bool) -> Result<Obj<Reader>, Er
 
 impl Reader {
     /// What the cursor answers.
-    /// `answer` can't reach Ruby (ARCHITECTURE.md, "Memory model").
+    /// `answer` can't reach Ruby (docs/architecture.md, "Memory model").
     fn with<T>(
         &self,
         ruby: &Ruby,

@@ -95,8 +95,7 @@ module Differential
       calls.map { "sax: #{_1.inspect}" }
     end
 
-    # Nokogiri has nodes for the declarations of a DTD (ARCHITECTURE.md,
-    # Departures).
+    # Nokogiri has nodes for the declarations of a DTD (docs/departures.md).
     def children(node) = (node.type == Nokogiri::XML::Node::DTD_NODE) ? [] : super
 
     # The doctype and the declarations of each element are compared too.

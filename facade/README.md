@@ -1,6 +1,6 @@
-# nokogiri, by lobzique
+# The nokogiri facade
 
-[lobzique](https://github.com/razumau/lobzique) under Nokogiri's name, for
+This gem is [lobzique](https://github.com/razumau/lobzique) under Nokogiri's name, for
 apps that need Nokogiri for HTML and XML. Rails, Loofah, rails-html-sanitizer
 and rails-dom-testing run on it unpatched, and libxml2 leaves the bundle.
 
@@ -19,7 +19,7 @@ RubyGems, and building it needs a Rust toolchain. It reports version
 
 Only if nothing in the bundle needs what lobzique leaves out. Each of these
 raises `NotImplementedError` or `NameError` at the first call, with a message
-that names the facade:
+that names the missing part:
 
 - RELAX NG, XSLT, `HTML4::SAX` and `Slop`. XSD 1.0 schemas work, so ruby-saml and
   samlr do;
@@ -35,13 +35,13 @@ that names the facade:
 `bundle exec ruby -e 'puts Gem.loaded_specs.values.select { |s|
 s.runtime_dependencies.any? { _1.name == "nokogiri" } }.map(&:name)'` lists the
 gems to check. An app with any of them keeps the real nokogiri gem and uses
-lobzique's seams (the main README): a sanitizer vendor, Action Text's
+lobzique's seams (the [main README](../README.md#seams)): a sanitizer vendor, Action Text's
 document classes and rails-dom-testing's parser.
 
 ## Differences from Nokogiri
 
-`Nokogiri::HTML5` behaves as Nokogiri's, apart from the departures listed in
-`ARCHITECTURE.md`. The one most likely to show: markup inside `<select>` is
+`Nokogiri::HTML5` behaves as Nokogiri's, apart from the differences in
+[docs/departures.md](../docs/departures.md). The one most likely to show: markup inside `<select>` is
 kept, as the HTML standard has it since 2025, where Nokogiri's parser drops
 it. Loofah on the facade escapes raw text inside `select`, so sanitized
 output is safe under either set of rules.
@@ -75,11 +75,14 @@ config.dom_testing_default_html_version = :html5
 
 Loofah's `text`/`to_text` and its other entry points work as on Nokogiri.
 
-`Nokogiri::XML` gives Nokogiri's tree for well-formed input, and for the
-malformed input that is common, such as a bare `&` or tags that don't match
-(docs/xml.md has the list). Another fatal error ends the parse, and
-`document.root` has what came before it. Entities declared in the document are always expanded, and the
-parse options other than `RECOVER`, `NOBLANKS` and `HUGE` are ignored.
-`XML::Reader` and `XML::SAX` read an IO in pieces and build no tree, as
-Nokogiri's do. External DTDs and entities are never loaded, so
-`external_subset` is always `nil`.
+For well-formed XML, `Nokogiri::XML` gives the same tree as Nokogiri. It does this also
+for common errors, such as a bare `&` or tags that do not match
+([docs/xml.md](../docs/xml.md#recovery) has the list). Any other fatal error ends the
+parse, and `document.root` has what came before it. In addition:
+
+- entities that the document declares are always expanded;
+- the only parse options that have an effect are `RECOVER`, `STRICT`, `NOBLANKS` and
+  `HUGE`;
+- external DTDs and entities are never loaded, so `external_subset` is always `nil`.
+
+`XML::Reader` and `XML::SAX` read an IO in pieces and build no tree, as in Nokogiri.

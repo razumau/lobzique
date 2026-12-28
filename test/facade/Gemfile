@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# The facade's bundle (plan.md phase 5): nokogiri is lobzique here, and real
+# The facade's bundle (docs/architecture.md, "The nokogiri facade"): nokogiri is lobzique here, and real
 # Nokogiri can't load next to it. The other gems are at the versions of the
 # main Gemfile.lock, so they move with the oracle.
 

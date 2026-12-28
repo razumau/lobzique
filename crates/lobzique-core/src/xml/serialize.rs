@@ -30,7 +30,7 @@ pub struct Output {
 }
 
 /// The options ask for the HTML serializer of libxml2 for an HTML document. Those
-/// have the HTML5 one (plan.md decision 3).
+/// have the HTML5 one (docs/architecture.md, "HTML4 names").
 #[derive(Debug, PartialEq, Eq)]
 pub struct HtmlUnsupported;
 

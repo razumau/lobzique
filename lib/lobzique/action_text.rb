@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Action Text on lobzique (plan.md decision 1, seam mode):
+# Action Text on lobzique (docs/architecture.md, "Seams and facade"):
 #
 #   require "lobzique/action_text"
 #

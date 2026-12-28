@@ -174,7 +174,7 @@ module Differential
     def observe(root, kase)
       doc = root::XML(kase.input, &:strict)
       # libxml2 takes white space in a CDATA section for text that isn't
-      # white space (ARCHITECTURE.md). As text it doesn't.
+      # white space (docs/departures.md). As text it doesn't.
       doc.xpath("//text()").each { |node| node.replace(doc.create_text_node(node.content)) if node.cdata? && node.blank? }
       schema = schema(root, kase.context)
       return {verdict: "no schema", errors: Errors.new(schema)} if schema.is_a?(Array)

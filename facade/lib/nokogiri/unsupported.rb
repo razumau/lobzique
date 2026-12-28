@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # lobzique's own: the entry points of Nokogiri to what lobzique leaves out
-# (plan.md, "Out", and docs/xml.md). Without this file they fail with NoMethodError
+# (docs/departures.md). Without this file they fail with NoMethodError
 # or an uninitialized constant. On the facade, nothing before that says Nokogiri
 # is not there: Bundler, VERSION and uses_libxml? all answer as Nokogiri.
 # These methods raise NotImplementedError, and the constants raise NameError,

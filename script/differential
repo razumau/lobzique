@@ -2,7 +2,7 @@
 # frozen_string_literal: true
 
 # Differential test: parses every corpus case with Nokogiri::HTML5 and with
-# Lobzique and compares the output (plan.md decision 6). Exits non-zero on a
+# Lobzique and compares the output (docs/testing.md). Exits non-zero on a
 # difference that test/differential/known.yml doesn't list.
 #
 #   script/differential                      the fixtures corpus
@@ -10,11 +10,11 @@
 #   script/differential --only 'tests1\.dat' cases whose id matches
 #   script/differential --oracle-only        run Nokogiri alone, to check the corpus loads
 #   script/differential --mode sanitize      sanitize instead of parse (Rails::HTML5 against
-#                                            Lobzique::Sanitizer, plan.md phase 3)
+#                                            Lobzique::Sanitizer)
 #   script/differential --mode action_text   read each case as Action Text content, with
-#                                            Nokogiri's classes and lobzique's (plan.md phase 4)
+#                                            Nokogiri's classes and lobzique's
 #   script/differential --mode html4         parse each document's bytes with the HTML4 names
-#                                            and compare the decoding (plan.md phase 5)
+#                                            and compare the decoding
 #   script/differential --mode xml           parse XML documents: the W3C XML Conformance Test
 #                                            Suite (script/fetch_xmlconf first) and fixtures
 #   script/differential --mode schema        validate SAML messages and random mutations of them

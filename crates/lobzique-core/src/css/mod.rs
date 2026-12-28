@@ -1,5 +1,5 @@
 //! Nokogiri's CSS dialect, compiled to the XPath that the visitor of Nokogiri
-//! would write for it (ARCHITECTURE.md). The tokenizer, the tables
+//! would write for it (docs/architecture.md). The tokenizer, the tables
 //! of the parser and the visitor are ported from Nokogiri. A selector thus
 //! selects what it selects there, quirks included: `a:first` is the first
 //! `a` among its siblings, `node.css("div p")` finds only `div`s inside `node`,

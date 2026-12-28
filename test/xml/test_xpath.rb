@@ -3,8 +3,7 @@
 require "test_helper"
 require "nokogiri"
 
-# XPath strings as Nokogiri evaluates them, run against both (plan.md
-# decision 2).
+# XPath strings as Nokogiri evaluates them, run against both (docs/architecture.md, "XPath").
 module XPathContract
   PAGE = <<~HTML
     <!DOCTYPE html>

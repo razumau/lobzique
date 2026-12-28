@@ -2,7 +2,7 @@
 
 # Adapted from Nokogiri 1.20.0, lib/nokogiri/html4/encoding_reader.rb (MIT, see
 # LICENSE-NOKOGIRI.md). lobzique: adds EncodingReader.decode. It decodes input
-# as libxml2 2.13 does before the HTML5 parser reads it (plan.md decision 3).
+# as libxml2 2.13 does before the HTML5 parser reads it (docs/architecture.md, "HTML4 names").
 
 module Lobzique
   module HTML4
@@ -104,7 +104,7 @@ module Lobzique
 
       # What happens to bytes that are invalid in the encoding of the input:
       # :replacement (U+FFFD) or :latin1 (each byte read as ISO-8859-1). Open,
-      # see docs/html4-invalid-bytes.md.
+      # see https://github.com/razumau/lobzique/issues/14.
       INVALID_BYTES = :replacement
 
       # The built-in decoders of libxml2. They give document.encoding their own

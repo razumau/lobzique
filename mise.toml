@@ -67,14 +67,14 @@ arg "[args]..." help="Passed to script/differential, e.g. --corpus crawl --only 
 run = "bundle exec rake compile && bundle exec ruby -Ilib script/differential {{usage.args | default(value=[]) | join(sep=' ')}}"
 
 [tasks."measure:html4"]
-description = "Run HTML4 users' suites with the HTML4 names on gumbo (plan.md decision 3)"
+description = "Run HTML4 users' suites with the HTML4 names on gumbo"
 usage = '''
 arg "[suites]..." help="Suite names from script/html4/run.rb, default all" var=#true
 '''
 run = "ruby script/html4/run.rb {{usage.suites | default(value=[]) | join(sep=' ')}}"
 
 [tasks."measure:apps"]
-description = "Run public apps' suites on lobzique's seams and on the nokogiri facade (plan.md phases 3 and 5)"
+description = "Run public apps' suites on lobzique's seams and on the nokogiri facade (docs/app-suites.md)"
 usage = '''
 arg "[args]..." help="App names from script/apps/run.rb, default all; --mode seam|facade for one mode" var=#true
 '''
@@ -83,7 +83,7 @@ tools = { ruby = "4.0" }
 run = "ruby script/apps/run.rb {{usage.args | default(value=[]) | join(sep=' ')}}"
 
 [tasks."measure:rails"]
-description = "Run Rails components' suites on Nokogiri and on lobzique (plan.md phase 4)"
+description = "Run Rails components' suites on Nokogiri and on lobzique (docs/app-suites.md)"
 usage = '''
 arg "[suites]..." help="Suite names from script/rails/run.rb, default all" var=#true
 '''

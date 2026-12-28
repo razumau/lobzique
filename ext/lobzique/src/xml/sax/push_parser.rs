@@ -36,7 +36,7 @@ struct PushParser {
 impl magnus::DataTypeFunctions for PushParser {}
 
 impl PushParser {
-    /// `f` can't reach Ruby (ARCHITECTURE.md, "Memory model").
+    /// `f` can't reach Ruby (docs/architecture.md, "Memory model").
     fn with<T>(&self, f: impl FnOnce(&mut SaxParser) -> T + Send) -> T {
         f(&mut self.parser.borrow_mut())
     }

@@ -2,7 +2,7 @@
 
 # Runs the suites of gems that parse with Nokogiri's HTML4 names three times:
 # on libxml2 (baseline), and through shim.rb in each HTML4_MODE. This is the
-# measurement behind plan.md decision 3. Checkouts come from
+# measurement in docs/architecture.md, "HTML4 names". Checkouts come from
 # script/inventory/targets.yml, go into tmp/html4/src, and are bundled into
 # tmp/html4/bundle with the Nokogiri version in our Gemfile.lock and the Ruby
 # running this script. Logs and failing test names go to tmp/html4/out.

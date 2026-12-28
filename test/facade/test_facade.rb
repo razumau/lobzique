@@ -6,7 +6,7 @@ require "rbconfig"
 require "xpath"
 
 # What the facade adds to lobzique: the root's name, and the version
-# answers that Loofah and others read (plan.md decision 1).
+# answers that Loofah and others read (docs/architecture.md, "Seams and facade").
 class TestFacade < Minitest::Test
   def test_lobzique_is_nokogiri
     assert_same Nokogiri, Lobzique

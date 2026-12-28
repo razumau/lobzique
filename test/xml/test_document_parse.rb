@@ -413,7 +413,7 @@ class TestXMLParseLobzique < Minitest::Test
 
   def root = Lobzique
 
-  # Departures (ARCHITECTURE.md)
+  # Departures (docs/departures.md)
 
   def test_recovery_loses_less
     {

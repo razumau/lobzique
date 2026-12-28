@@ -211,7 +211,7 @@ class TestXMLSAXLobzique < Minitest::Test
 
   def root = Lobzique
 
-  # Departures (ARCHITECTURE.md): libxml2 goes on after the error with recovery,
+  # Departures (docs/departures.md): libxml2 goes on after the error with recovery,
   # and leaves entities in attributes as references without replace_entities.
   def test_a_fatal_error_ends_the_parse_with_recovery
     log = events("<a><b></a><c/>") { _1.recovery = true }

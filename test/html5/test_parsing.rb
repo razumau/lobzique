@@ -301,7 +301,7 @@ class TestParsingLobzique < Minitest::Test
   end
 
   # A departure: gumbo makes a CDATA node of a section and the text around
-  # it, which to_html writes raw (ARCHITECTURE.md)
+  # it, which to_html writes raw (docs/departures.md)
   def test_cdata_sections_are_text
     html = "<svg>]]&gt;&lt;img src=x onerror=alert(1)&gt;<![CDATA[a<b]]></svg>"
     svg = root::HTML5.fragment(html).children[0]
@@ -311,7 +311,7 @@ class TestParsingLobzique < Minitest::Test
   end
 
   # A departure: Node#parse parses noscript content as its document did,
-  # where Nokogiri uses libxml2's parser (ARCHITECTURE.md)
+  # where Nokogiri uses libxml2's parser (docs/departures.md)
   def test_node_parse_follows_the_documents_noscript_mode
     escaped = "<noscript>&lt;/noscript&gt;&lt;img src=x&gt;</noscript>"
     doc = Lobzique::HTML5("<body>", parse_noscript_content_as_text: true)
@@ -320,7 +320,7 @@ class TestParsingLobzique < Minitest::Test
   end
 
   # HTML4 documents parse and serialize noscript content as markup
-  # (ARCHITECTURE.md, "HTML4 names")
+  # (docs/architecture.md, "HTML4 names")
   def test_html4_documents_keep_noscript_content_as_markup
     escaped = "<noscript>&lt;/noscript&gt;&lt;img src=x&gt;</noscript>"
     doc = Lobzique::HTML4::Document.new
@@ -330,7 +330,7 @@ class TestParsingLobzique < Minitest::Test
     end
   end
 
-  # A departure: html5ever's messages, not gumbo's (ARCHITECTURE.md)
+  # A departure: html5ever's messages, not gumbo's (docs/departures.md)
   def test_error_messages_are_html5evers
     error = Lobzique::HTML5("<p>", max_errors: 1).errors[0]
     assert_equal "1:0: ERROR: Unexpected token", error.to_s

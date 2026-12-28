@@ -1,8 +1,8 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
-# Downloads the Common Crawl sample for the differential harness (plan.md
-# decision 6) into tmp/crawl/. Pages aren't committed: the repo pins a byte
+# Downloads the Common Crawl sample for the differential harness
+# (docs/testing.md) into tmp/crawl/. Pages aren't committed: the repo pins a byte
 # range of each WARC file plus its SHA-256 in test/differential/crawl.yml.
 #
 #   script/fetch_crawl                                   fetch and verify the pinned sample

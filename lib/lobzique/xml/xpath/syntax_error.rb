@@ -12,7 +12,7 @@ module Lobzique
       end
 
       # lobzique: valid XPath outside the subset that lobzique evaluates
-      # (plan.md decision 2). The message names the construct.
+      # (docs/architecture.md, "XPath"). The message names the construct.
       class UnsupportedError < SyntaxError
       end
     end

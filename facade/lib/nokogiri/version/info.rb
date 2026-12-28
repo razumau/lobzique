@@ -8,7 +8,7 @@ module Nokogiri
   class VersionInfo # :nodoc:
     include Singleton
 
-    # lobzique: JRuby branches dropped (ARCHITECTURE.md, port rule)
+    # lobzique: JRuby branches dropped (docs/architecture.md, "Ruby layer")
     def jruby?
       nil
     end

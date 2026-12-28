@@ -56,7 +56,7 @@ module LoofahSuite
     upstream: {
       /scrubbing shortcuts/ => "Loofah's shortcuts, tested with Minitest 5's MiniTest::Mock"
     },
-    # The copy only: Loofah's document API rather than scrubbing (plan.md phase 3).
+    # The copy only: Loofah's document API rather than scrubbing (docs/architecture.md, "Sanitizer vendor").
     lobzique: {
       /#text/ => "TextBehavior (text, to_text) isn't ported"
     }

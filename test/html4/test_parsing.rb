@@ -5,7 +5,7 @@ require "nokogiri"
 require "stringio"
 require "tempfile"
 
-# The HTML4 names (plan.md decision 3): HTML5's tree, libxml2's encodings.
+# The HTML4 names (docs/architecture.md, "HTML4 names"): HTML5's tree, libxml2's encodings.
 # The trees differ from Nokogiri's, so the shared tests compare what the
 # encoding decides: document.encoding and the decoded text.
 module HTML4ParsingContract
@@ -187,7 +187,7 @@ class TestHTML4ParsingLobzique < Minitest::Test
 
   # What libxml2 does differently, with the reason.
 
-  # docs/html4-invalid-bytes.md: libxml2 keeps the raw byte in text
+  # https://github.com/razumau/lobzique/issues/14: libxml2 keeps the raw byte in text
   def test_invalid_bytes_in_a_declared_encoding
     doc = Lobzique::HTML4("<p>caf\xE9 x</p><p>y</p>".b, nil, "UTF-8")
     assert_equal ["UTF-8", "caf� x"], [doc.encoding, doc.at_css("p").text]

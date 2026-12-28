@@ -21,8 +21,8 @@ UpstreamSuite.skip(
 module SameAsRailsHTML5
   # Left to upstream's own assertions.
   DIFFERENT = {
-    # html5ever parses <select> as customizable select (ARCHITECTURE.md,
-    # departures); gumbo, Nokogiri's parser, doesn't. The vendor gives the
+    # html5ever parses <select> as customizable select
+    # (docs/departures.md); gumbo, Nokogiri's parser, doesn't. The vendor gives the
     # result upstream accepts from libxml2 (EscapeRawTextInSelect).
     "test_combination_of_select_and_style_with_css_payload" => :select,
     "test_combination_of_select_and_style_with_script_payload" => :select,

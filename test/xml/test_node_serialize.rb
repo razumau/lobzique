@@ -217,7 +217,7 @@ class TestNodeSerializeLobzique < Minitest::Test
 
   def root = Lobzique
 
-  # A departure: libxml2 adds the meta to the document too (ARCHITECTURE.md).
+  # A departure: libxml2 adds the meta to the document too (docs/departures.md).
   def test_html_output_does_not_change_the_document
     doc = root.XML("<html><head/></html>")
     doc.to_html(encoding: "UTF-8")

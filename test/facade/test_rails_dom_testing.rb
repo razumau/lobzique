@@ -4,7 +4,7 @@ require_relative "facade_helper"
 require "minitest/mock"
 
 # rails-dom-testing's suites as they are, on the facade. Its default is
-# :html4, which parses as HTML5 here (plan.md decision 3).
+# :html4, which parses as HTML5 here (docs/architecture.md, "HTML4 names").
 $LOAD_PATH.unshift(File.join(FacadeSuite::FIXTURES, "rails-dom-testing"))
 Dir[File.join(FacadeSuite::FIXTURES, "rails-dom-testing/*_test.rb")].sort.each { require _1 }
 

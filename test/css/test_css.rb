@@ -376,7 +376,7 @@ class TestCSSLobzique < Minitest::Test
 
   def root = Lobzique
 
-  # HTML4 parsing comes with the facade (plan.md decision 3)
+  # HTML4 parsing comes with the facade (docs/architecture.md, "HTML4 names")
   def doctypes = [Lobzique::HTML5::Document]
 
   def test_contexts_survive_compaction

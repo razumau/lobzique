@@ -2,7 +2,7 @@
 //! it, so CSS semantics are XPath semantics. The CSS front end (`crate::css`)
 //! builds the [`Expr`]s that the visitor of Nokogiri would write as strings.
 //! [`evaluate`] runs them as libxml2 would. [`parse`] builds the same trees
-//! from XPath strings (plan.md decision 2).
+//! from XPath strings (docs/architecture.md, "XPath").
 
 mod ast;
 pub(crate) mod chars;

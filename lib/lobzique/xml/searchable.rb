@@ -6,7 +6,7 @@ module Lobzique
   module XML
     # The search methods that Node and NodeSet share. CSS selectors compile
     # to CSS::Selector where Nokogiri translates them to XPath strings. They go
-    # through #xpath in the same way (ARCHITECTURE.md).
+    # through #xpath in the same way (docs/architecture.md).
     module Searchable
       LOOKS_LIKE_XPATH = %r{^(\./|/|\.\.|\.$)}
 

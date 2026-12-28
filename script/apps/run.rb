@@ -1,11 +1,10 @@
 # frozen_string_literal: true
 
 # Runs a public app's test suite as checked out (baseline), and then in each
-# of the app's modes (plan.md decision 1):
+# of the app's modes (docs/app-suites.md):
 #   seam    lobzique added to its Gemfile and both sanitizer vendors set to
-#           Lobzique::Sanitizer in config/application.rb, as the README says
-#           (plan.md phase 3);
-#   facade  its nokogiri replaced with the facade gem (plan.md phase 5).
+#           Lobzique::Sanitizer in config/application.rb, as the README says;
+#   facade  its nokogiri replaced with the facade gem.
 # Refs come from script/inventory/apps.tsv. The checkout goes into
 # tmp/apps/src, gems into tmp/apps/bundle, logs and failing test names into
 # tmp/apps/out. Uses the Ruby running this script, and compiles lobzique for

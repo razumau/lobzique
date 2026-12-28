@@ -48,7 +48,7 @@ module Lobzique
         yield options if block_given?
 
         # lobzique: the HTML5 fragment parser, in <body> or in the given context
-        # (plan.md decision 3). Nokogiri parses the input in a document
+        # (docs/architecture.md, "HTML4 names"). Nokogiri parses the input in a document
         # of its own, or as the content of a <div> in the context. The input
         # is decoded as the parse of that document would decode it, after
         # the markup, so a byte order mark is a character.

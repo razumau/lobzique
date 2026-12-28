@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# Runs Rails components' own suites (plan.md phase 4): as checked out
+# Runs Rails components' own suites (docs/app-suites.md): as checked out
 # (baseline), and on lobzique: Lobzique::Sanitizer as the sanitizer vendors,
 # lobzique/action_text and lobzique/rails_dom_testing required, as the README
 # says, and rails-dom-testing on :html5. Rails is checked out at the tag of

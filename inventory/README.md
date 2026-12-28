@@ -88,11 +88,10 @@ bundles, packages, traces, scans and the corpus, about 2 GB in total.
 
 | scope | entries | meaning |
 |---|---:|---|
-| `in` | 152 | the DOM below, plus the HTML4 entry points (10), `xpath`/`at_xpath`, the `Nokogiri::CSS` namespace and `CSS.xpath_for` (Capybara, through the xpath gem) |
+| `in` | 206 | the DOM below, XML, the HTML4 entry points, `xpath`/`at_xpath`, the `Nokogiri::CSS` namespace and `CSS.xpath_for` (Capybara, through the xpath gem) |
 | `stub` | 5 | `VERSION`, `VersionInfo#libxml2?`, `jruby?`, `uses_gumbo?` |
-| `later:xml` | 2 | `XML::Document.parse`, `Nokogiri.XML`; XML comes after the HTML work |
-| `out:xml` | 52 | used only by XML-domain gems |
-| `out:sax` | 7 | SAX; the only HTML user is truncato |
+| `out:xml` | 6 | DTD validation, `Slop` and other API that only XML gems use |
+| `out:sax` | 1 | `HTML4::SAX`; the only HTML user is truncato |
 | `noise` | 5 | name matches whose receivers aren't Nokogiri objects |
 
 The `in` set is the DOM most Rails code would expect: Node and NodeSet
@@ -128,8 +127,8 @@ construction. Some parts are less obvious:
 
 ## Decisions this raised
 
-These were decided in `plan.md` ("Decisions from the inventory"); the
-numbers below follow it. This section keeps the evidence.
+The decisions are in `docs/architecture.md` ("Seams and facade", "HTML4 names",
+"XPath") and `docs/xml.md`. This section keeps the evidence.
 
 1. **Which gem name and constant lobzique occupies.** Decided: a core under
    `Lobzique`, plus a `nokogiri` facade for apps that can drop real
@@ -142,8 +141,9 @@ numbers below follow it. This section keeps the evidence.
      solely through Rails.
    - Discourse would also qualify if sanitize, reverse_markdown and
      ruby-readability run on lobzique.
-   - Maybe and Errbit would qualify once XML parsing lands (decision 4).
-2. **XPath.** Decided: a location-path subset; anything else raises.
+   - Maybe and Errbit would qualify now that XML parsing exists.
+2. **XPath.** Decided: XPath 1.0 as libxml2 evaluates it, without the
+   namespace axis.
    Runtime HTML code uses a small, fixed set of expressions:
 
    | Gem | Expressions |
@@ -155,17 +155,15 @@ numbers below follow it. This section keeps the evidence.
    | roadie | `html`, `html/head`, `html/head/meta` |
    | mechanize | `//head/meta[@http-equiv="Set-Cookie"]`, `string(((/html/head \| /html \| /head \| /)/title)[1])` |
 
-   mechanize is the only HTML gem that needs unions and functions. It stays
-   out of the subset unless it turns out to be runtime in the corpus.
+   mechanize is the only HTML gem that needs unions and functions.
 
-   Two cases need more than the subset:
+   Two cases can need all of XPath 1.0:
    - `Rails::HTML::Sanitizer#remove_xpaths` passes its argument straight to
      `xpath`. It is private, and only rails-html-sanitizer's own tests call
      it, so it is a hook for subclasses.
    - Capybara's rack_test driver needs full XPath 1.0 through the `xpath`
      gem and `Nokogiri::CSS.xpath_for`. Capybara/xpath are in 16 of 19 apps
-     and are test-only in all 16. Facade apps can't keep real Nokogiri next
-     to the facade, so rack_test is unsupported there for now.
+     and are test-only in all 16. It works on the facade.
 3. **HTML4 entry points.** Decided: they keep Nokogiri's names and
    hierarchy but parse and serialize with the HTML5 parser.
    - Rails' own suites go through `HTML4::Document.parse`, because
@@ -177,13 +175,13 @@ numbers below follow it. This section keeps the evidence.
      `load_defaults 7.1`.
    - premailer, roadie, reverse_markdown, html2text, inky-rb, mechanize and
      html-pipeline always use HTML4.
-4. **XML parsing of SVG.** Decided: after the HTML work, starting with
-   inline_svg. inline_svg runs in 5 of 19 apps at runtime. It parses SVG
+4. **XML parsing of SVG.** Decided: XML came after the HTML work. inline_svg runs in 5 of 19 apps at runtime. It parses SVG
    files with `XML::Document.parse` and edits them.
 
 ## Not done yet
 
-- **Tier 2 suites under the recorder.** Run `setup.rb`, then `run_suites.rb`
+- **Tier 2 suites under the recorder**
+  ([#28](https://github.com/razumau/lobzique/issues/28)). Run `setup.rb`, then `run_suites.rb`
   without arguments and `aggregate.rb`. This turns their `*`/`?` evidence
   into recorded calls with receiver types.
 - **Tier 1 suites with known failures**, all unrelated to the recorder:

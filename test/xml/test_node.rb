@@ -324,7 +324,7 @@ class TestNodeLobzique < Minitest::Test
 
   def root = Lobzique
 
-  # A departure: attribute values aren't text nodes (ARCHITECTURE.md)
+  # A departure: attribute values aren't text nodes (docs/departures.md)
   def test_attributes_have_no_children
     id = root::HTML5("<p id=a>").root.children.last.child.attribute_nodes.first
     assert_nil id.child
