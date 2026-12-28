@@ -46,6 +46,28 @@ module ParsingContract
     assert_equal "#fragment", root::HTML5.fragment("</b>", max_errors: 1).errors[0].file
   end
 
+  def test_lines
+    lines = ->(html) { root::HTML5(html).xpath("//node()").reject { _1.type == 14 }.map { [_1.name, _1.line] } }
+
+    assert_equal [["html", 2], ["head", 4], ["body", 4], ["p", 4], ["text", 5], ["comment", 6], ["text", 8], ["i", 8]],
+      lines.call("<!DOCTYPE html>\n<html>\n\n<p\nclass='a'>\nb<!--\n\n-->c<i\n>")
+    assert_equal [["html", 3], ["head", 3], ["body", 3], ["text", 3]], lines.call("\n\nfoo")
+    assert_equal [["html", 3], ["head", 3], ["body", 3]], lines.call("\n\n")
+    assert_equal [["html", 1], ["head", 1], ["body", 1], ["text", 2], ["table", 1], ["tbody", 4], ["tr", 4]],
+      lines.call("<table\n>\nfoo\n<tr>")
+    assert_equal [2, 3], root::HTML5.fragment("\n<p class=a>\n<i>").css("p, i").map(&:line)
+    assert_equal 2, root::HTML5("\n<p class=a>").at_css("p").attribute_nodes.first.line
+  end
+
+  def test_lines_of_cloned_formatting_elements
+    lines = ->(html) { root::HTML5(html).css("b").map(&:line) }
+
+    assert_equal [1, 1, 1], lines.call("<p><b>\n<p>\n<p>x")
+    assert_equal [1, 2, 1, 2], lines.call("<p><b>\n<b>\n<p>x")
+    assert_equal [1, 1], lines.call("<b>\n<p>\n</b>x")
+    assert_equal [1, 1, 2, 1], lines.call("<p><b>\n<p><b>\nx</b>\n<p>y")
+  end
+
   def test_parse_encoding
     utf8 = "<!DOCTYPE html><body><p>おはようございます"
     shift_jis = utf8.encode(Encoding::SHIFT_JIS)
