@@ -10,6 +10,12 @@ on:
       workers:
         type: number
         default: 1
+      core:
+        type: boolean
+        default: true
+      ruby:
+        type: boolean
+        default: true
   workflow_dispatch:
     inputs:
       seconds:
@@ -20,12 +26,21 @@ on:
         description: Parallel libFuzzer processes (-fork); the runner has 4 vCPUs
         type: number
         default: 4
+      core:
+        description: Fuzz the targets in fuzz/fuzz_targets/
+        type: boolean
+        default: true
+      ruby:
+        description: Fuzz the Ruby API
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
 jobs:
   targets:
+    if: inputs.core
     runs-on: ubuntu-latest
     outputs:
       names: ${{ steps.list.outputs.names }}
@@ -134,6 +149,7 @@ jobs:
 
   ruby:
     name: Fuzz the Ruby API (${{ matrix.task }})
+    if: inputs.ruby
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false

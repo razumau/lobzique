@@ -15,7 +15,52 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request replaces its running CI. Other runs finish.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
+  changes:
+    name: Choose jobs
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      test: ${{ steps.jobs.outputs.test }}
+      stress: ${{ steps.jobs.outputs.stress }}
+      miri: ${{ steps.jobs.outputs.miri }}
+      fuzz: ${{ steps.jobs.outputs.fuzz }}
+      fuzz_ruby: ${{ steps.jobs.outputs.fuzz_ruby }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # A pull request is compared with its base. A push to main is compared with
+      # the last commit that passed CI, not with the previous one: otherwise
+      # a docs commit after a failed one would pass, and publish.yml would release it.
+      # Tags and manual runs have no base, so they run everything.
+      - id: jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          base=
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            base=HEAD^1
+          elif [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then
+            passed=$(gh run list --workflow ci.yml --branch main --event push --status success \
+              --limit 20 --json headSha --jq '.[].headSha') || passed=
+            for sha in $passed; do
+              if git merge-base --is-ancestor "$sha" HEAD; then
+                base=$sha
+                break
+              fi
+            done
+          fi
+          script/ci_jobs "$base" >> "$GITHUB_OUTPUT"
+
   lint:
     name: Lint
     runs-on: ubuntu-latest
@@ -45,6 +90,8 @@ jobs:
 
   test:
     name: Ruby ${{ matrix.ruby }}${{ matrix.jit && format(' with {0}', matrix.jit) }}
+    needs: changes
+    if: needs.changes.outputs.test == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -104,6 +151,8 @@ jobs:
 
   gc-stress:
     name: GC.stress on Ruby ${{ matrix.ruby }}
+    needs: changes
+    if: needs.changes.outputs.stress == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -127,6 +176,8 @@ jobs:
 
   miri:
     name: Miri
+    needs: changes
+    if: needs.changes.outputs.miri == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -145,6 +196,8 @@ jobs:
 
   asan:
     name: ASan${{ matrix.gc-stress && ' with GC.stress' || '' }}
+    needs: changes
+    if: needs.changes.outputs.stress == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -189,9 +242,13 @@ jobs:
         run: bundle exec rake test:stress
 
   fuzz:
+    needs: changes
+    if: needs.changes.outputs.fuzz == 'true' || needs.changes.outputs.fuzz_ruby == 'true'
     uses: ./.github/workflows/fuzz.yml
     with:
       seconds: 60
+      core: ${{ needs.changes.outputs.fuzz == 'true' }}
+      ruby: ${{ needs.changes.outputs.fuzz_ruby == 'true' }}
 
   gems:
     if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'

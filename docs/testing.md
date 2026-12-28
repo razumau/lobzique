@@ -40,7 +40,8 @@ some of its tests does not permit us to commit them.
 
 ## Safety checks
 
-CI runs these checks on each pull request and on each push to `main`.
+CI runs these checks on pull requests and on pushes to `main`, if the changes can affect
+their result (see [What CI runs](#what-ci-runs)).
 
 | Check | Command | What it finds |
 | --- | --- | --- |
@@ -57,6 +58,22 @@ The GC.stress and Ruby fuzzing commands leave a special build in `lib/`. Run
 
 `rake test:stress` runs GC.stress on the build that is in `lib/`. Each test file runs in
 its own process, and `STRESS_JOBS` sets how many run at the same time.
+
+## What CI runs
+
+`script/ci_jobs` maps the changed files to jobs. For example, a change in `docs/` runs
+only the lint job, and a change in `lib/` does not run Miri. A file that no rule matches
+runs all the jobs. If a job starts to read more files, update the rules.
+
+A pull request is compared with its base branch. A push to `main` is compared with the
+last commit on `main` that passed CI, so a check that failed runs again on the next push.
+A tag or a manual run (`gh workflow run ci.yml`) runs all the jobs.
+
+To see the jobs for your commits:
+
+```sh
+script/ci_jobs origin/main
+```
 
 ## Fuzzing the core
 
@@ -144,7 +161,7 @@ on a difference that is not in the list, and on an entry that no longer differs.
 | `--mode xml` | the W3C XML conformance suite and fixtures | the tree, `to_xml`, `to_html`, selectors, `XML::Reader`, `XML::SAX` and canonical forms |
 | `--mode schema` | SAML messages, random changes to them, and random schemas with documents | whether the schema can be used, and the verdict |
 
-CI runs all the modes on each pull request and on each push to `main`.
+CI runs all the modes together with the Ruby tests.
 
 `Rails::HTML5` does not give stable output for every input when it sanitizes twice.
 lobzique must be unstable for the same inputs only, apart from the known differences. The

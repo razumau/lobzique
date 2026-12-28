@@ -1,0 +1,89 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Prints which CI jobs the changes since BASE need, as `job=true|false` lines for
+# GITHUB_OUTPUT (.github/workflows/ci.yml). Without BASE, all of them.
+#
+#   script/ci_jobs [BASE [HEAD]]
+
+require "open3"
+
+# test: Ruby tests and script/differential. stress: GC.stress and ASan.
+# fuzz: fuzz/fuzz_targets/. fuzz_ruby: fuzz/ruby/.
+JOBS = %i[test stress miri fuzz fuzz_ruby].freeze
+
+# The first match wins. A path without a match needs all jobs.
+RULES = {
+  "test/fixtures/**" => %i[test stress fuzz fuzz_ruby],
+  "**/*.md" => [],
+  "{docs,bin}/**" => [],
+  "{LICENSE.txt,.gitignore,.standard.yml,deny.toml,mise.toml}" => [],
+
+  ".github/workflows/{deny,differential-crawl,gems,publish}.yml" => [],
+  ".github/workflows/fuzz.yml" => %i[fuzz fuzz_ruby],
+  ".github/asan.supp" => %i[stress],
+
+  "lib/lobzique/version.rb" => %i[test],
+  "{lib,ext}/**" => %i[test stress fuzz_ruby],
+  "{Gemfile,Gemfile.lock,Rakefile,lobzique.gemspec}" => %i[test stress fuzz_ruby],
+  "facade/**" => %i[test],
+
+  "test/facade/**" => %i[test],
+  "test/differential/crawl.yml" => [],
+  "test/differential/**" => %i[test fuzz fuzz_ruby],
+  "test/**" => %i[test stress],
+
+  "fuzz/ruby/**" => %i[fuzz_ruby],
+  "fuzz/{dom,xml}.dict" => %i[fuzz fuzz_ruby],
+  "fuzz/**" => %i[fuzz],
+
+  "inventory/contract.yml" => %i[test],
+  "inventory/**" => [],
+
+  "script/ci_jobs" => JOBS,
+  "script/differential" => %i[test],
+  "script/fetch_xmlconf" => %i[test fuzz fuzz_ruby],
+  "script/schema_seeds" => %i[fuzz],
+  # Lint runs those that CI uses, always.
+  "script/**" => []
+}.freeze
+
+def git(*args)
+  output, status = Open3.capture2("git", *args)
+  abort "git #{args.join(" ")} failed" unless status.success?
+  output
+end
+
+def jobs_for(path)
+  # fnmatch descends into directories only for "**/"
+  RULES.each do |pattern, jobs|
+    pattern += "/*" if pattern.end_with?("/**")
+    return jobs if File.fnmatch?(pattern, path, File::FNM_PATHNAME | File::FNM_EXTGLOB | File::FNM_DOTMATCH)
+  end
+  JOBS
+end
+
+# A release changes our own version in Gemfile.lock.
+def only_own_version?(base, head)
+  changed = git("diff", "-U0", base, head, "--", "Gemfile.lock").lines.grep(/^[+-](?!\+\+ |-- )/)
+  changed.all?(/^[+-]\s+lobzique \(/)
+end
+
+base, head = ARGV
+head ||= "HEAD"
+
+needed =
+  if base.to_s.empty?
+    warn "No base to compare with: all jobs"
+    JOBS
+  else
+    # Without renames, a moved file counts at both paths.
+    paths = git("diff", "--name-only", "--no-renames", "-z", base, head).split("\0")
+    paths.delete("Gemfile.lock") if paths.include?("Gemfile.lock") && only_own_version?(base, head)
+    warn "Changes since #{base}:"
+    paths.flat_map do |path|
+      jobs_for(path).tap { |jobs| warn "  #{path}: #{jobs.empty? ? "-" : jobs.join(", ")}" }
+    end
+  end
+
+JOBS.each { |job| puts "#{job}=#{needed.include?(job)}" }
