@@ -77,6 +77,14 @@ class TestFacade < Minitest::Test
     assert_match(/\A# Nokogiri \(1\.20\.0\)\n/, Nokogiri::VersionInfo.instance.to_markdown)
   end
 
+  def test_gumbo
+    limits = %i[DEFAULT_MAX_ATTRIBUTES DEFAULT_MAX_ERRORS DEFAULT_MAX_TREE_DEPTH]
+    assert_equal [400, 0, 400], limits.map { Nokogiri::Gumbo.const_get(_1) }
+    deep = "<b>" * (Nokogiri::Gumbo::DEFAULT_MAX_TREE_DEPTH + 1)
+    assert_raises(ArgumentError) { Nokogiri::HTML5(deep) }
+    assert Nokogiri::HTML5(deep, max_tree_depth: -1)
+  end
+
   def test_loofah_and_rails_html5
     require "rails-html-sanitizer"
     assert_predicate Loofah, :html5_support?

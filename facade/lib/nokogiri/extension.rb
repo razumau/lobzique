@@ -22,4 +22,7 @@ module Nokogiri
   PACKAGED_LIBRARIES = true
   PRECOMPILED_LIBRARIES = false
   LIBXML2_PATCHES = [].freeze
+
+  # lobzique: the same methods and limits under Nokogiri's name (docs/departures.md)
+  Gumbo = Html5ever
 end

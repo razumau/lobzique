@@ -44,7 +44,7 @@ External entities and external DTDs are never loaded. No option changes this.
 | a namespace whose prefix has no matching definition in scope (`namespace=` where the prefix means something else, or a node moved away from its definition) | a definition further down can be dropped as if it were in scope, and an attribute copied to another document can lose its namespace | the definition and the namespace are kept | the output would have the nodes in another namespace, or in none |
 | `Node#pointer_id` | the libxml2 node's address | the address of the document's data, which doesn't move, and the node id | arena nodes have no address of their own; the value is still unique among live nodes, which is what `==` needs |
 | `Node#line` | of parsed nodes, HTML ones too; of a CDATA section or an entity reference, that of the node before it | in XML the line where the markup of the node ends, as libxml2 has it; 0 in HTML | html5ever reports lines per token, not per node |
-| native parser module | `Gumbo` | `Html5ever` | named after the engine it binds |
+| native parser module | `Gumbo` | `Html5ever`; on the facade also `Gumbo` | named after the engine it binds |
 | threads while parsing | `Timeout` and other threads wait for the parse | interrupts are handled, and threads may switch, between 64 KB chunks; the GVL is held | a long parse stalls neither the process nor `Timeout` ([memory model](architecture.md#memory-model), rule 4) |
 
 ## CSS and XPath
