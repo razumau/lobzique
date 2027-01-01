@@ -1,6 +1,7 @@
 ## [Unreleased]
 
 - On the facade, `gem "nokogiri"` works after the facade is loaded, so the XML part of representable loads (#33).
+- The facade has `Nokogiri::Gumbo`, with `DEFAULT_MAX_TREE_DEPTH` and the other limits (#32).
 
 ## [0.3.0] - 2026-12-28
 
