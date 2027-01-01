@@ -180,13 +180,14 @@ const XML: NamespaceRef<'static> = NamespaceRef {
 };
 
 /// In an HTML document, the prefix of an element that has none, in a namespace
-/// where an element without one is shown with the prefix of gumbo.
+/// where an element without one is shown with the prefix of gumbo, or in no
+/// namespace if it is the one of HTML.
 const NO_PREFIX: &str = "";
 
 impl Document {
     /// The namespace of the node as Nokogiri shows it. In an HTML document that
-    /// is none for HTML elements, and the prefix that gumbo gives each foreign
-    /// namespace. In an XML document it is the one the name was written with.
+    /// is none for HTML elements that were not put in one, and the prefix that gumbo
+    /// gives each foreign namespace. In an XML document it is the one the name was written with.
     pub fn namespace(&self, id: NodeId) -> Option<NamespaceRef<'_>> {
         let (name, is_element) = match self.node_kind(id) {
             NodeKind::Element(element) => (&element.name, true),
@@ -202,10 +203,10 @@ impl Document {
                 href: &name.ns,
             });
         }
-        if name.ns == ns!(html) {
+        let written = name.prefix.as_deref();
+        if is_element && name.ns == ns!(html) && written.is_none() {
             return None;
         }
-        let written = name.prefix.as_deref();
         let prefix = if is_element {
             match written {
                 Some(NO_PREFIX) => None,
@@ -300,11 +301,8 @@ impl Document {
     /// of the namespace if nothing defines its prefix there.
     pub fn set_namespace(&mut self, id: NodeId, namespace: Option<NamespaceDefinition>) {
         let Some(namespace) = namespace else {
-            let href = match self.node_kind(id) {
-                NodeKind::Element(_) => self.default_namespace(),
-                _ => ns!(),
-            };
-            self.put_in_namespace(id, NamespaceDefinition { prefix: None, href });
+            let (prefix, href) = (None, ns!());
+            self.put_in_namespace(id, NamespaceDefinition { prefix, href });
             return;
         };
         self.put_in_namespace(id, namespace.clone());
@@ -332,16 +330,18 @@ impl Document {
         local: LocalName,
     ) -> QualName {
         let NamespaceDefinition { prefix, href } = namespace;
-        if is_element && (href == ns!() || href == self.default_namespace()) {
-            return QualName::new(None, self.default_namespace(), local);
-        }
         if href == ns!() {
-            return QualName::new(None, href, local);
+            let none = if is_element {
+                self.default_namespace()
+            } else {
+                href
+            };
+            return QualName::new(None, none, local);
         }
         let hides_implied = is_element
             && self.kind == DocumentKind::Html
             && prefix.is_none()
-            && element_prefix(&href).is_some();
+            && (href == ns!(html) || element_prefix(&href).is_some());
         let prefix = if hides_implied {
             Some(Prefix::from(NO_PREFIX))
         } else {

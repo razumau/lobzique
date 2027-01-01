@@ -48,6 +48,41 @@ module NodeContract
     assert_nil text.last_element_child
   end
 
+  XHTML = "http://www.w3.org/1999/xhtml"
+
+  def test_an_element_put_in_the_xhtml_namespace_shows_it
+    doc = root::HTML5("<div><p></p></div>")
+    div = doc.at_css("div")
+    assert_nil div.namespace
+
+    default = doc.create_element("xmp", "x")
+    default.add_namespace_definition(nil, XHTML)
+    div << default
+    assert_equal [nil, XHTML], [default.namespace.prefix, default.namespace.href]
+    assert_equal XHTML, div.dup.at_css("xmp").namespace.href
+    assert_equal default, doc.at_xpath("//h:xmp", "h" => XHTML)
+    assert_nil doc.at_xpath("//xmp")
+    assert_equal "<div><p></p><xmp>x</xmp></div>", div.to_html
+
+    child = default.add_child(doc.create_element("b"))
+    assert_equal XHTML, child.namespace.href
+
+    prefixed = doc.create_element("q")
+    definition = prefixed.add_namespace_definition("h", XHTML)
+    assert_nil prefixed.namespace
+    prefixed.namespace = definition
+    assert_equal ["h", XHTML], [prefixed.namespace.prefix, prefixed.namespace.href]
+    prefixed.namespace = nil
+    assert_nil prefixed.namespace
+    assert_nil doc.at_css("p").namespace
+  end
+
+  def test_an_xhtml_element_keeps_its_namespace_in_an_html_document
+    div = root::HTML5("<div></div>").at_css("div")
+    div << root::XML(%(<p xmlns="#{XHTML}"><b/></p>)).root
+    assert_equal [XHTML, XHTML], div.css("p, b").map { _1.namespace.href }
+  end
+
   def test_document_children
     doc = document
     assert_instance_of root::XML::DTD, doc.child

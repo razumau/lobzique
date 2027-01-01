@@ -445,7 +445,9 @@ assemble it.
 - In an HTML document an `svg` or `math` element without a prefix is shown with
   gumbo's, as the parser made it. One that `create_element`, `namespace=` or a
   copy from an XML document put in a default namespace has the empty prefix,
-  which stands for none.
+  which stands for none. An element that one of these put in the XHTML namespace has
+  a prefix or the empty one too, and shows its namespace. Other HTML elements
+  have no prefix and show no namespace.
 
 ## XPath
 

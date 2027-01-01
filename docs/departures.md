@@ -94,6 +94,7 @@ External entities and external DTDs are never loaded. No option changes this.
 | what | Nokogiri | lobzique | why |
 |---|---|---|---|
 | libxml2's HTML output of HTML documents | save options that ask for it along with XML | `NotImplementedError` | HTML documents use the HTML5 serializer |
+| an element of an HTML document that was put in the XHTML namespace | written as an element that is not HTML: `<br></br>`, and the text of a `script` escaped | written as HTML | it is the same namespace |
 | `to_html` in an XML document with `html` and `head` elements | adds a `Content-Type` `<meta>` to the document, or changes the one there, and then writes it | writes the same and leaves the document alone | writing shouldn't edit |
 | output encodings for `to_xml` and `to_xhtml` | libxml2's encoding handlers and names; output stops at invalid UTF-8 | Ruby's transcoders and encoding names, with `&#NNN;` for characters the encoding lacks, as libxml2 writes them; invalid UTF-8 is replaced; a name Ruby doesn't know writes nothing, as one libxml2 doesn't know does | the core has no transcoders; names differ only outside the common ones |
 | `native_write_to` writes | one `io.write` per 4 KB | one `io.write` | only an IO object that counts its calls can tell |
