@@ -80,7 +80,10 @@ class Suite
       "BUNDLE_APP_CONFIG" => File.join(TMP, "config", @name),
       "BUNDLE_PATH" => File.join(TMP, "bundle"),
       "BUNDLE_WITHOUT" => @options["without"],
-      "BUNDLER_VERSION" => Bundler::VERSION
+      "BUNDLER_VERSION" => Bundler::VERSION,
+      # Some suites have other gems or tests on CI.
+      "CI" => nil,
+      **@options.fetch("env", {})
     }
   end
 
@@ -169,8 +172,7 @@ class Suite
       "HOME" => home,
       "RUBYOPT" => "-r#{File.join(__dir__, "preload.rb")}",
       "SUITE_NOKOGIRI_LOG" => used,
-      "SEED" => "1", # Minitest
-      **@options.fetch("env", {})
+      "SEED" => "1" # Minitest
     )
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     status = spawn_suite(vars, commands(json), log)
@@ -201,7 +203,7 @@ class Suite
   end
 
   def spawn_suite(vars, commands, log)
-    command = [*BUNDLE, "exec", "sh", "-c", commands]
+    command = [*BUNDLE, "exec", "bash", "-c", commands]
     dir = File.join(@src, @options.fetch("dir", "."))
     pid = spawn(SuiteRunner.env(vars), *command, chdir: dir, out: log, err: [:child, :out], in: File::NULL,
       unsetenv_others: true, pgroup: true)

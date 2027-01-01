@@ -8,9 +8,9 @@
 
 require "open3"
 
-# test: Ruby tests and script/differential. suites: script/gems/run.rb. stress: GC.stress and ASan.
+# test: Ruby tests and script/differential. stress: GC.stress and ASan.
 # fuzz: fuzz/fuzz_targets/. fuzz_ruby: fuzz/ruby/.
-JOBS = %i[test suites stress miri fuzz fuzz_ruby].freeze
+JOBS = %i[test stress miri fuzz fuzz_ruby].freeze
 
 # The first match wins. A path without a match needs all jobs.
 RULES = {
@@ -19,14 +19,14 @@ RULES = {
   "{docs,bin}/**" => [],
   "{LICENSE.txt,.gitignore,.standard.yml,deny.toml,mise.toml}" => [],
 
-  ".github/workflows/{deny,differential-crawl,gems,publish}.yml" => [],
+  ".github/workflows/{deny,differential-crawl,gem-suites,gems,publish}.yml" => [],
   ".github/workflows/fuzz.yml" => %i[fuzz fuzz_ruby],
   ".github/asan.supp" => %i[stress],
 
   "lib/lobzique/version.rb" => %i[test],
-  "{lib,ext}/**" => %i[test suites stress fuzz_ruby],
-  "{Gemfile,Gemfile.lock,Rakefile,lobzique.gemspec}" => %i[test suites stress fuzz_ruby],
-  "facade/**" => %i[test suites],
+  "{lib,ext}/**" => %i[test stress fuzz_ruby],
+  "{Gemfile,Gemfile.lock,Rakefile,lobzique.gemspec}" => %i[test stress fuzz_ruby],
+  "facade/**" => %i[test],
 
   "test/facade/**" => %i[test],
   "test/differential/crawl.yml" => [],
@@ -44,7 +44,6 @@ RULES = {
   "script/differential" => %i[test],
   "script/fetch_xmlconf" => %i[test fuzz fuzz_ruby],
   "script/schema_seeds" => %i[fuzz],
-  "script/{suite_runner.rb,gems/**/*}" => %i[suites],
   # Lint runs those that CI uses, always.
   "script/**" => []
 }.freeze

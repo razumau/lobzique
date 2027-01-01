@@ -182,8 +182,8 @@ page shows a difference, write a small case for `cases.yml`. Do not copy the pag
 ## Suites of apps and gems
 
 `mise run test:gems` runs the suites of the gems that most often bring Nokogiri into a
-bundle, on Nokogiri and on the facade. CI runs it too. [gem-suites.md](gem-suites.md)
-describes it.
+bundle, on Nokogiri and on the facade. A workflow that starts only by hand runs it too.
+[gem-suites.md](gem-suites.md) describes it.
 
 CI does not run these:
 

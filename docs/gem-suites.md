@@ -1,7 +1,8 @@
 # Test suites of gems on lobzique
 
 `mise run test:gems` takes gems that depend on `nokogiri`, puts `lobzique-nokogiri` in its
-place, and runs the tests of each gem. CI does the same when the library changes.
+place, and runs the tests of each gem. The `Suites of gems` workflow does the same on
+Linux. It starts only by hand: `gh workflow run gem-suites.yml`.
 
 The gems come from the
 [reverse dependencies of nokogiri](https://rubygems.org/gems/nokogiri/reverse_dependencies),
@@ -22,11 +23,12 @@ The run fails if:
 - a suite does not finish, or the two runs have different numbers of tests
 - a process of the suite loads the wrong Nokogiri, or none does
 
-Logs and the names of failing tests are in `tmp/gems/out/<gem>/`. In CI, they are an
-artifact of the failed job.
+Logs and the names of failing tests are in `tmp/gems/out/<gem>/`. In the workflow,
+they are an artifact of the failed job.
 
 Gem versions are in `script/gems/locks/`, and each checkout has a fixed commit. So a new
-release of another gem cannot fail our CI.
+release of another gem cannot make a run fail. The locks must work on macOS and Linux: if
+a gem is in the bundle on only one of them, set it to `false` in `gems`.
 
 ## Commands
 

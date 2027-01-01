@@ -77,4 +77,4 @@ Nokogiri with HTML5. Compare lobzique with that column. Results on Rails 8.1.4.1
 
 ## Gems
 
-The suites of gems run in CI. See [gem-suites.md](gem-suites.md).
+The suites of gems have their own workflow, which starts by hand. See [gem-suites.md](gem-suites.md).
