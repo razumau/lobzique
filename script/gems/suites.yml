@@ -74,11 +74,6 @@ suites:
       - Malicious HTML::unsafe libxml2 server-side includes in attributes#test_0015_should not escape characters unnecessarily
       https://github.com/razumau/lobzique/issues/31:
       - Sanitize::Transformers::CleanElement::Custom configs#test_0025_always removes elements in namespaces other than HTML, MathML, and SVG
-      https://github.com/razumau/lobzique/issues/32:
-      - Sanitize::instance methods::#document::when html body exceeds Nokogiri::Gumbo::DEFAULT_MAX_TREE_DEPTH#test_0001_raises an ArgumentError exception
-      - Sanitize::instance methods::#document::when html body exceeds Nokogiri::Gumbo::DEFAULT_MAX_TREE_DEPTH::and :max_tree_depth of -1 is supplied in :parser_options#test_0001_does not raise an ArgumentError exception
-      - Sanitize::instance methods::#fragment::when html body exceeds Nokogiri::Gumbo::DEFAULT_MAX_TREE_DEPTH#test_0001_raises an ArgumentError exception
-      - Sanitize::instance methods::#fragment::when html body exceeds Nokogiri::Gumbo::DEFAULT_MAX_TREE_DEPTH::and :max_tree_depth of -1 is supplied in :parser_options#test_0001_does not raise an ArgumentError exception
   twilio-ruby:
     repo: twilio/twilio-ruby
     ref: 940e6de6f37575ea5350c4236fec2c3656c16250
