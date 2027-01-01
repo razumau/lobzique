@@ -68,6 +68,15 @@ pub(super) struct Sources<'a> {
     /// By text and namespace. The main document may have no path, and a file can have
     /// copies.
     texts: HashMap<(String, String), Vec<Loaded>>,
+    /// The main document and the first import of each other namespace. As in libxml2, later
+    /// imports of a namespace are not loaded, which the specification allows.
+    imported: HashMap<String, Imported>,
+}
+
+struct Imported {
+    location: Location,
+    /// None while the document is being loaded
+    index: Option<usize>,
 }
 
 struct Loaded {
@@ -101,6 +110,14 @@ impl Location {
         }
     }
 
+    fn is_same_file(&self, other: &Location, files: &dyn SchemaFiles) -> bool {
+        let (Location::File(own), Location::File(other)) = (self, other) else {
+            return false;
+        };
+        let canonical = |path: &Path| files.canonicalize(path).ok();
+        own == other || canonical(own).is_some_and(|own| canonical(other) == Some(own))
+    }
+
     fn is_beside(&self, other: &Location, files: &dyn SchemaFiles) -> bool {
         let (own, other) = (self.directory(), other.directory());
         let canonical = |directory: Option<&Path>| {
@@ -125,6 +142,7 @@ impl<'a> Sources<'a> {
             built_in: Vec::new(),
             loaded: HashMap::new(),
             texts: HashMap::new(),
+            imported: HashMap::new(),
         };
         let working_directory = Location::File(PathBuf::new());
         let base = location(base.unwrap_or_default(), &working_directory, files);
@@ -172,6 +190,16 @@ impl<'a> Sources<'a> {
         let is_chameleon = own_target.is_none() && including.is_some_and(|ns| !ns.is_empty());
         let target = own_target.or(including.map(str::to_owned));
         let target = target.unwrap_or_default();
+
+        if including.is_none() {
+            self.imported.insert(
+                target.clone(),
+                Imported {
+                    location: base.clone(),
+                    index: None,
+                },
+            );
+        }
 
         let key = (text(&document, root), target.clone());
         let files = self.files;
@@ -285,6 +313,20 @@ impl<'a> Sources<'a> {
         let failure = match location {
             None => None,
             Some(location) => {
+                if let Some(first) = self.imported.get(namespace) {
+                    let index = first.index;
+                    let same = self::location(location, base, self.files);
+                    if !same.is_same_file(&first.location, self.files) {
+                        let file = first.location.file();
+                        let message = format!(
+                            "Skipping the import of '{location}': the namespace '{namespace}' \
+                             already has the schema '{}'",
+                            file.as_deref().unwrap_or("in_memory_buffer")
+                        );
+                        self.warnings.push(at_import(message));
+                    }
+                    return Ok(index);
+                }
                 let found = self.file(location, base, namespace, |sources, document, found| {
                     let root = document.element_children(NodeId::DOCUMENT).next();
                     let target =
@@ -298,7 +340,12 @@ impl<'a> Sources<'a> {
                     sources.add(document, found, None, depth + 1)
                 })?;
                 match found {
-                    Ok(index) => return Ok(index),
+                    Ok(index) => {
+                        if let Some(first) = self.imported.get_mut(namespace) {
+                            first.index = index;
+                        }
+                        return Ok(index);
+                    }
                     Err(reason) => Some(reason),
                 }
             }
