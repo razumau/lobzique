@@ -247,9 +247,6 @@ suites:
     repo: activemerchant/active_merchant
     ref: a0214be588f12b03ca2cf5b6cf989730f5baa227
     test: rake test:units
-    known:
-      https://github.com/razumau/lobzique/issues/30:
-      - 'test_structure_correct(PaypalExpressTest): Nokogiri::XML::SyntaxError: 5:0: ERROR: Element ''simpleType'' (in ''AccountStateCodeType'')'
   jekyll-feed:
     repo: jekyll/jekyll-feed
     ref: 61a0447d10cb263b639c8fd13468676c278f89a6

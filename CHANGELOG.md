@@ -1,6 +1,7 @@
 ## [Unreleased]
 
 - On the facade, `gem "nokogiri"` works after the facade is loaded, so the XML part of representable loads (#33).
+- `XML::Schema` loads only the first schema that is imported for a namespace, and the main one for its own, as Nokogiri does. A later import is a warning. Before, two copies of a schema made it raise (#30).
 
 ## [0.3.0] - 2026-12-28
 

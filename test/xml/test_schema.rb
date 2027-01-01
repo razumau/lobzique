@@ -144,6 +144,52 @@ module SchemaTests
     end
   end
 
+  # b.xsd reads the main schema again, as a file whose own import leads nowhere (#30).
+  def test_an_import_of_the_main_schema_from_another_directory
+    first = <<~XSD
+      <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:b="b" targetNamespace="a">
+        <xs:import namespace="b" schemaLocation="schemas/b.xsd"/>
+        <xs:element name="r" type="b:t"/>
+        <xs:simpleType name="s"><xs:restriction base="xs:int"/></xs:simpleType>
+      </xs:schema>
+    XSD
+    second = <<~XSD
+      <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:a="a" targetNamespace="b">
+        <xs:import namespace="a" schemaLocation="a.xsd"/>
+        <xs:simpleType name="t"><xs:restriction base="a:s"/></xs:simpleType>
+      </xs:schema>
+    XSD
+    in_files("schemas/a.xsd" => first, "schemas/b.xsd" => second) do
+      schema = root::XML::Schema(first)
+      assert schema.valid?(root::XML('<r xmlns="a">1</r>'))
+      refute schema.valid?(root::XML('<r xmlns="a">x</r>'))
+    end
+  end
+
+  def test_only_the_first_import_of_a_namespace_counts
+    schema = ->(content) { %(<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" targetNamespace="b">#{content}</xs:schema>) }
+    type = ->(name, base) { %(<xs:simpleType name="#{name}"><xs:restriction base="xs:#{base}"/></xs:simpleType>) }
+    main = ->(second, name) do
+      <<~XSD
+        <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:b="b" targetNamespace="a">
+          <xs:import namespace="b" schemaLocation="one.xsd"/>
+          <xs:import namespace="b" schemaLocation="#{second}"/>
+          <xs:element name="r" type="b:#{name}"/>
+        </xs:schema>
+      XSD
+    end
+    in_files("one.xsd" => schema[type["t", "int"]], "two.xsd" => schema[type["t", "string"] + type["u", "string"]]) do
+      imported = root::XML::Schema(main["two.xsd", "t"])
+      assert_equal 1, imported.errors.size
+      assert imported.errors.first.warning?
+      assert_match(/Skipping .*two\.xsd.*one\.xsd/, imported.errors.first.message)
+      assert imported.valid?(root::XML('<r xmlns="a">1</r>'))
+      refute imported.valid?(root::XML('<r xmlns="a">x</r>'))
+      assert_raises(root::XML::SyntaxError) { root::XML::Schema(main["two.xsd", "u"]) }
+      assert_empty root::XML::Schema(main["one.xsd", "t"]).errors
+    end
+  end
+
   # Without the second one, the declaration of y would be missing, and so anything valid.
   def test_equal_documents_with_other_neighbours
     schema = ->(content) { %(<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">#{content}</xs:schema>) }
