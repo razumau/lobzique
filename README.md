@@ -165,10 +165,12 @@ Many of these inputs are deliberately strange, so these are not rates for normal
 documents.
 
 **We run the tests of other projects.** Test suites from Nokogiri, Loofah,
-rails-html-sanitizer and rails-dom-testing run on lobzique in CI. So do the suites of
-[the gems with the most downloads that depend on Nokogiri](docs/gem-suites.md), such as
-Capybara, roo and ruby-saml, on the facade. Tests that we leave out have a written reason. We also ran these by hand:
+rails-html-sanitizer and rails-dom-testing run on lobzique in CI. Tests that we leave out have
+a written reason. We also ran these by hand:
 
+- the suites of
+  [the gems with the most downloads that depend on Nokogiri](docs/gem-suites.md), such as
+  Capybara, roo and ruby-saml, on the facade
 - the suites of Campfire, Fizzy, Loomio and Lobsters, with
   [the same results as on Nokogiri](docs/app-suites.md)
 - the suites of Action Text, Action View and Action Pack, with five more failures than

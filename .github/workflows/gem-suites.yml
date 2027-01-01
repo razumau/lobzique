@@ -1,0 +1,48 @@
+name: Suites of gems
+
+# Runs the suites of gems that depend on nokogiri on Nokogiri and on
+# lobzique-nokogiri (docs/gem-suites.md).
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  suites:
+    name: Shard ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1/3, 2/3, 3/3]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # The Ruby version comes from .ruby-version.
+      - name: Set up Ruby & Rust
+        uses: oxidize-rb/actions/setup-ruby-and-rust@v1
+        with:
+          bundler-cache: true
+          cargo-cache: true
+      - name: Compile
+        run: bundle exec rake compile
+      # strategy.job-index, because a key can't have a comma and a shard has a slash.
+      - uses: actions/cache@v6
+        with:
+          path: tmp/gems/bundle
+          key: gem-suites-${{ strategy.job-index }}-${{ hashFiles('script/gems/suites.yml', 'script/gems/locks/*', '.ruby-version') }}
+          restore-keys: gem-suites-${{ strategy.job-index }}-
+      - name: Run the suites on Nokogiri and on lobzique-nokogiri
+        run: bundle exec ruby script/gems/run.rb --jobs 4 --shard "$SHARD"
+        env:
+          SHARD: ${{ matrix.shard }}
+      - name: Upload the logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: gem-suites-${{ strategy.job-index }}
+          path: tmp/gems/out

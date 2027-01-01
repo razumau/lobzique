@@ -7,7 +7,7 @@
 #   rspec        arguments for rspec, "" for all specs. A suite can have both
 #   gems         gems of its bundle to pin, or to leave out (false), so that an old suite
 #                runs on a current Ruby
-#   env          environment variables
+#   env          environment variables, for Bundler too
 #   submodules   true to fetch them
 #   known        tests that fail only on the facade, by reason
 #   unstable     tests whose result is ignored, by reason
@@ -17,6 +17,9 @@ suites:
     repo: rails/sprockets
     ref: 49d9f20c00ac7d9a7ee57db058961edcccd86699
     test: rake test
+    env:
+      # GCC 14 rejects its C code
+      BUNDLE_BUILD__JSMINC: "--with-cflags=-Wno-error=incompatible-pointer-types"
     known:
       HTML4 names parse and write HTML5 (facade/README.md):
       - TestCachedEnvironment#test_"find html builder asset"
@@ -88,6 +91,13 @@ suites:
     ref: 5a7f419d8a905534c42fc1dc5c894ff1e165d22f
     test: rake test
     rspec: ''
+    gems:
+      # Only in its Gemfile on macOS
+      terminal-notifier-guard: false
+    unstable:
+      downloads from examples.com:
+      - TestRooOpenOffice#test_download_uri_with_invalid_host
+      - TestRworkbookExcelx#test_download_uri_with_invalid_host
   premailer-rails:
     repo: fphilipe/premailer-rails
     ref: 33287e89f7a330e1a2c55d15a59ab8ebab72d92f
@@ -128,6 +138,9 @@ suites:
     repo: sparklemotion/license_finder
     ref: 13fe5d6f9e944ba57204bc17d868e05be95b4746
     rspec: ''
+    gems:
+      # Only in its gemspec on macOS
+      cocoapods: false
   asciidoctor:
     repo: asciidoctor/asciidoctor
     ref: 0b99b39c9df884d4aec13bba45f03cdbab505769
@@ -207,6 +220,9 @@ suites:
     ref: 00b41a0e6421211b8600d3fcd2ef28885a3edd62
     test: rake test
     rspec: ''
+    gems:
+      # Only in its Gemfile on macOS
+      terminal-notifier-guard: false
   rbvmomi:
     repo: vmware/rbvmomi
     ref: 96545d9d65a7ace03c60cb1b196a29f0d4f6410e
