@@ -67,5 +67,6 @@ elsif !::Lobzique.equal?(Nokogiri)
 end
 
 require_relative "nokogiri/version"
+require_relative "nokogiri/kernel_gem"
 require_relative "nokogiri/unsupported"
 require_relative "nokogiri/loofah"

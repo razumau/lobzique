@@ -198,6 +198,12 @@ scrubbing each child. Loofah requires nokogiri before it defines anything,
 so one `const_added` hook on `Object` waits for `Loofah`, opens the module
 ahead of Loofah and removes itself.
 
+`facade/lib/nokogiri/kernel_gem.rb` prepends to `Kernel#gem`, so that
+`gem "nokogiri", "> 1.10.8"` is checked against `Nokogiri::VERSION`. Bundler's
+own `Kernel#gem` knows only the names in the bundle and raises. Bundler gives a
+gem no way to run code before it is required, so a call before the facade loads
+still raises.
+
 Its tests run in their own bundle (`test/facade/Gemfile`, `rake
 test:facade`), with no real Nokogiri to compare against: the facade's own,
 and Loofah's, rails-html-sanitizer's and rails-dom-testing's suites from

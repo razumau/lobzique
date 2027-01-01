@@ -24,6 +24,11 @@ suites:
       HTML4 names parse and write HTML5 (facade/README.md):
       - TestCachedEnvironment#test_"find html builder asset"
       - TestEnvironment#test_"find html builder asset"
+  representable:
+    repo: trailblazer/representable
+    ref: e73fe82c382fa6f23fb2437e91243d7a9cbe161e
+    # It calls gem "nokogiri", which works only after the facade is loaded (facade/README.md)
+    test: RUBYOPT="$RUBYOPT -rnokogiri" rake test
   capybara:
     repo: teamcapybara/capybara
     ref: a210c6e57872416ca689091614e65163e2886694
@@ -500,7 +505,6 @@ not_run:
   actionpack: runs on the seams (docs/app-suites.md)
   actiontext: runs on the seams (docs/app-suites.md)
   # Do not work on the facade
-  representable: calls gem "nokogiri", https://github.com/razumau/lobzique/issues/33
   metainspector: needs HTML4::SAX, https://github.com/razumau/lobzique/issues/24
   truncato: needs HTML4::SAX, https://github.com/razumau/lobzique/issues/24
   nokogumbo: a C extension that links to Nokogiri's

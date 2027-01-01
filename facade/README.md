@@ -34,8 +34,12 @@ you override continue to list it as a dependency.
 - If a gem in the list is not in your bundle, Bundler shows a warning.
 - Do not add `gem "lobzique"` to the same Gemfile. The facade has to load first, and
   installs lobzique itself.
-- There is no gem named `nokogiri` in the bundle. Code that calls `gem "nokogiri"` or reads
+- There is no gem named `nokogiri` in the bundle, so code that reads
   `Gem.loaded_specs["nokogiri"]` does not work.
+- Code that calls `gem "nokogiri"`, as `representable/xml` does, works only after the facade
+  is loaded. `Bundler.require` loads gems in the order of the Gemfile, so put
+  `gem "lobzique-nokogiri"` before the gems that make this call. Without `Bundler.require`, add
+  `require "nokogiri"` before you load them.
 
 `Nokogiri::VERSION` is 1.20.0, the Nokogiri whose Ruby layer lobzique ports, and `Nokogiri` and
 `Lobzique` are the same module: classes are named `Nokogiri::…`, and

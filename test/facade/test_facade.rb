@@ -35,6 +35,26 @@ class TestFacade < Minitest::Test
     refute_includes Gem.loaded_specs, "nokogiri"
   end
 
+  # facade/lib/nokogiri/kernel_gem.rb
+  def test_kernel_gem
+    assert gem("nokogiri")
+    assert gem("nokogiri", "> 1.10.8", "< 2")
+    assert gem("nokogiri", "~> 1.11", require: false)
+    assert Kernel.send(:gem, "nokogiri", "> 1.10.8")
+    assert gem(Gem::Dependency.new("nokogiri", "> 1.10.8"))
+    assert gem("loofah")
+    assert_includes Kernel.private_instance_methods, :gem
+  end
+
+  def test_kernel_gem_raises
+    error = assert_raises(Gem::LoadError) { gem "nokogiri", "< 1.10" }
+    assert_equal "nokogiri", error.name
+    assert_equal Gem::Requirement.new("< 1.10"), error.requirement
+    assert_match(/lobzique-nokogiri is in its place as nokogiri-1\.20\.0/, error.message)
+    error = assert_raises(Gem::LoadError) { gem "not-in-the-bundle" }
+    assert_equal "not-in-the-bundle", error.name
+  end
+
   def test_bundler_require
     lib = File.expand_path("../../lib", __dir__)
     facade = File.expand_path("../../facade/lib", __dir__)

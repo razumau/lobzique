@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+- On the facade, `gem "nokogiri"` works after the facade is loaded, so the XML part of representable loads (#33).
+
 ## [0.3.0] - 2026-12-28
 
 - The facade is on RubyGems.org as `lobzique-nokogiri`. It replaces the `nokogiri` gem through Bundler's `override`, needs Bundler 4.1 and does not need a Rust toolchain (`facade/README.md`).
