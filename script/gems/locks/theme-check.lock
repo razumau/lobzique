@@ -1,0 +1,254 @@
+PATH
+  remote: .
+  specs:
+    theme-check (1.15.0)
+      liquid (>= 5.4.0)
+      nokogiri (>= 1.12)
+      parser (~> 3)
+
+GEM
+  remote: https://rubygems.org/
+  specs:
+    ast (2.4.3)
+    bigdecimal (4.1.4)
+    byebug (13.0.0)
+      reline (>= 0.6.0)
+    coderay (1.1.3)
+    drb (2.3.2)
+    ffi (1.17.4)
+    ffi (1.17.4-aarch64-linux-gnu)
+    ffi (1.17.4-aarch64-linux-musl)
+    ffi (1.17.4-arm-linux-gnu)
+    ffi (1.17.4-arm-linux-musl)
+    ffi (1.17.4-arm64-darwin)
+    ffi (1.17.4-x86-linux-gnu)
+    ffi (1.17.4-x86-linux-musl)
+    ffi (1.17.4-x86_64-darwin)
+    ffi (1.17.4-x86_64-linux-gnu)
+    ffi (1.17.4-x86_64-linux-musl)
+    formatador (1.2.3)
+      reline
+    guard (2.21.0)
+      formatador (>= 0.2.4)
+      listen (>= 2.7, < 4.0)
+      logger (~> 1.6)
+      lumberjack (>= 1.0.12, < 2.0)
+      nenv (~> 0.1)
+      notiffany (~> 0.0)
+      pry (>= 0.13.0)
+      shellany (~> 0.0)
+      thor (>= 0.18.1)
+    guard-compat (1.2.1)
+    guard-minitest (3.0.0)
+      guard-compat (~> 1.2)
+      minitest (>= 5.0.4, < 7.0)
+    io-console (0.9.6)
+    liquid (5.14.1)
+      bigdecimal
+      strscan (>= 3.1.1)
+    listen (3.10.1)
+      logger
+      rb-fsevent (~> 0.10, >= 0.10.3)
+      rb-inotify (~> 0.9, >= 0.9.10)
+    logger (1.7.0)
+    lumberjack (1.4.2)
+    method_source (1.1.0)
+    mini_portile2 (2.8.9)
+    minitest (6.1.0)
+      drb (~> 2.0)
+      prism (>= 1.5, < 3)
+    minitest-focus (1.4.1)
+      minitest (> 5.0)
+    mocha (4.0.0)
+    nenv (0.3.0)
+    nokogiri (1.20.0)
+      mini_portile2 (~> 2.8.2)
+      racc (~> 1.4)
+    nokogiri (1.20.0-aarch64-linux-gnu)
+      racc (~> 1.4)
+    nokogiri (1.20.0-aarch64-linux-musl)
+      racc (~> 1.4)
+    nokogiri (1.20.0-arm-linux-gnu)
+      racc (~> 1.4)
+    nokogiri (1.20.0-arm-linux-musl)
+      racc (~> 1.4)
+    nokogiri (1.20.0-arm64-darwin)
+      racc (~> 1.4)
+    nokogiri (1.20.0-x86_64-darwin)
+      racc (~> 1.4)
+    nokogiri (1.20.0-x86_64-linux-gnu)
+      racc (~> 1.4)
+    nokogiri (1.20.0-x86_64-linux-musl)
+      racc (~> 1.4)
+    notiffany (0.1.3)
+      nenv (~> 0.1)
+      shellany (~> 0.0)
+    parallel (1.28.0)
+    parser (3.3.14.0)
+      ast (~> 2.4.1)
+      racc
+    prism (2.3.0)
+    prism (2.3.0-aarch64-linux-gnu)
+    prism (2.3.0-aarch64-linux-musl)
+    prism (2.3.0-arm-linux-gnu)
+    prism (2.3.0-arm-linux-musl)
+    prism (2.3.0-arm64-darwin)
+    prism (2.3.0-x86_64-darwin)
+    prism (2.3.0-x86_64-linux-gnu)
+    prism (2.3.0-x86_64-linux-musl)
+    pry (0.16.1)
+      coderay (~> 1.1)
+      method_source (~> 1.0)
+      reline (>= 0.6.0)
+    pry-byebug (3.12.0)
+      byebug (~> 13.0)
+      pry (>= 0.13, < 0.17)
+    racc (1.8.1)
+    rainbow (3.1.1)
+    rake (13.4.2)
+    rb-fsevent (0.11.2)
+    rb-inotify (0.11.1)
+      ffi (~> 1.0)
+    regexp_parser (2.14.2)
+    reline (0.8.0)
+      io-console (~> 0.9)
+    rexml (3.5.3)
+    rubocop (1.12.1)
+      parallel (~> 1.10)
+      parser (>= 3.0.0.0)
+      rainbow (>= 2.2.2, < 4.0)
+      regexp_parser (>= 1.8, < 3.0)
+      rexml
+      rubocop-ast (>= 1.2.0, < 2.0)
+      ruby-progressbar (~> 1.7)
+      unicode-display_width (>= 1.4.0, < 3.0)
+    rubocop-ast (1.54.0)
+      ast (~> 2.4)
+      parser (>= 3.3.7.2)
+      prism (>= 1.7)
+      racc
+    rubocop-minitest (0.11.1)
+      rubocop (>= 0.90, < 2.0)
+    rubocop-performance (1.10.2)
+      rubocop (>= 0.90.0, < 2.0)
+      rubocop-ast (>= 0.4.0)
+    rubocop-rake (0.5.1)
+      rubocop
+    rubocop-shopify (1.0.7)
+      rubocop (~> 1.4)
+    ruby-progressbar (1.13.0)
+    shellany (0.0.1)
+    strscan (3.2.1)
+    thor (1.5.0)
+    unicode-display_width (2.6.0)
+
+PLATFORMS
+  aarch64-linux-gnu
+  aarch64-linux-musl
+  arm-linux-gnu
+  arm-linux-musl
+  arm64-darwin
+  arm64-darwin-24
+  ruby
+  x86-linux-gnu
+  x86-linux-musl
+  x86_64-darwin
+  x86_64-linux
+  x86_64-linux-gnu
+  x86_64-linux-musl
+
+DEPENDENCIES
+  guard
+  guard-minitest
+  minitest
+  minitest-focus
+  mocha
+  nokogiri (= 1.20.0)
+  pry-byebug
+  rake
+  rubocop (~> 1.12.0)
+  rubocop-minitest (~> 0.11.0)
+  rubocop-performance (~> 1.10.2)
+  rubocop-rake (~> 0.5.1)
+  rubocop-shopify (~> 1.0.7)
+  theme-check!
+
+CHECKSUMS
+  ast (2.4.3) sha256=954615157c1d6a382bc27d690d973195e79db7f55e9765ac7c481c60bdb4d383
+  bigdecimal (4.1.4) sha256=786b23cdc1f7d300c68400d618781cf8c812a5eceb657e7792774569a8cae593
+  bundler (4.1.0) sha256=d7b7a797b988e544a0677a9c6ed78146f2f63d05ae1af8bc7d9426cf88b46377
+  byebug (13.0.0) sha256=d2263efe751941ca520fa29744b71972d39cbc41839496706f5d9b22e92ae05d
+  coderay (1.1.3) sha256=dc530018a4684512f8f38143cd2a096c9f02a1fc2459edcfe534787a7fc77d4b
+  drb (2.3.2) sha256=14c535ddc25c0a3eebace5b61d30697bd55762d6accf53fa95bca18109e318ef
+  ffi (1.17.4) sha256=bcd1642e06f0d16fc9e09ac6d49c3a7298b9789bcb58127302f934e437d60acf
+  ffi (1.17.4-aarch64-linux-gnu) sha256=b208f06f91ffd8f5e1193da3cae3d2ccfc27fc36fba577baf698d26d91c080df
+  ffi (1.17.4-aarch64-linux-musl) sha256=9286b7a615f2676245283aef0a0a3b475ae3aae2bb5448baace630bb77b91f39
+  ffi (1.17.4-arm-linux-gnu) sha256=d6dbddf7cb77bf955411af5f187a65b8cd378cb003c15c05697f5feee1cb1564
+  ffi (1.17.4-arm-linux-musl) sha256=9d4838ded0465bef6e2426935f6bcc93134b6616785a84ffd2a3d82bc3cf6f95
+  ffi (1.17.4-arm64-darwin) sha256=19071aaf1419251b0a46852abf960e77330a3b334d13a4ab51d58b31a937001b
+  ffi (1.17.4-x86-linux-gnu) sha256=38e150df5f4ca555e25beca4090823ae09657bceded154e3c52f8631c1ed72cf
+  ffi (1.17.4-x86-linux-musl) sha256=fbeec0fc7c795bcf86f623bb18d31ea1820f7bd580e1703a3d3740d527437809
+  ffi (1.17.4-x86_64-darwin) sha256=aa70390523cf3235096cf64962b709b4cfbd5c082a2cb2ae714eb0fe2ccda496
+  ffi (1.17.4-x86_64-linux-gnu) sha256=9d3db14c2eae074b382fa9c083fe95aec6e0a1451da249eab096c34002bc752d
+  ffi (1.17.4-x86_64-linux-musl) sha256=3fdf9888483de005f8ef8d1cf2d3b20d86626af206cbf780f6a6a12439a9c49e
+  formatador (1.2.3) sha256=19fa898133c2c26cdbb5d09f6998c1e137ad9427a046663e55adfe18b950d894
+  guard (2.21.0) sha256=60d815d294753d16a07fd70e57eb21f884a4aada51ddde05dbce9c2b71d246cd
+  guard-compat (1.2.1) sha256=3ad21ab0070107f92edfd82610b5cdc2fb8e368851e72362ada9703443d646fe
+  guard-minitest (3.0.0) sha256=0c418e62a4081a429e4e66ad094a3b66f113423542b43ad7b2df0c87f19d5728
+  io-console (0.9.6) sha256=1df4aee1622ab6666cd0a5ae5ad9ccc77bddd32d6c3a325fa452011ef1e4b9c1
+  liquid (5.14.1) sha256=b75119f149a67a667593587119cd6ec19926a198ef714bd49d859768d505d42c
+  listen (3.10.1) sha256=4c3f32855657f348747da4dd2372ff3790d90a6b1d3e4f21a3706adb2d04783c
+  logger (1.7.0) sha256=196edec7cc44b66cfb40f9755ce11b392f21f7967696af15d274dde7edff0203
+  lumberjack (1.4.2) sha256=40de5ae46321380c835031bcc1370f13bba304d29f2b5f5bb152061a5a191b95
+  method_source (1.1.0) sha256=181301c9c45b731b4769bc81e8860e72f9161ad7d66dd99103c9ab84f560f5c5
+  mini_portile2 (2.8.9) sha256=0cd7c7f824e010c072e33f68bc02d85a00aeb6fce05bb4819c03dfd3c140c289
+  minitest (6.1.0) sha256=ff373595aa8888631e8a5463986a76b3845346ae6d7fa46e139c1633d418076e
+  minitest-focus (1.4.1) sha256=394517cbe2dcb2d992d8ffc41a3b2b6315777a4daa69239de4fefe7110dd810e
+  mocha (4.0.0) sha256=910e9668b91503e790863b1af0ea67321d3339e75406dc6cfd234a4127951c51
+  nenv (0.3.0) sha256=d9de6d8fb7072228463bf61843159419c969edb34b3cef51832b516ae7972765
+  nokogiri (1.20.0) sha256=7bf9df9f77579df2bb055b9dbf047ab1cdf3a5bc5e4d344f88c0b525959aea9e
+  nokogiri (1.20.0-aarch64-linux-gnu) sha256=373f9d2e4cae6369758d952cde1b148152d1f154870a8e0ca9e7d642c02dab26
+  nokogiri (1.20.0-aarch64-linux-musl) sha256=938630a907919a08f255e8781bed570ee63cc4bc8facfd2037e432d64d1da411
+  nokogiri (1.20.0-arm-linux-gnu) sha256=a0e279c9489d0cbc034765fd6ca4ec13828c31fca915c64e3b31e8d02edc3e40
+  nokogiri (1.20.0-arm-linux-musl) sha256=cad69eb9d9004451534323e6178b2d843df0649df2cc87e08a125194671d2f8b
+  nokogiri (1.20.0-arm64-darwin) sha256=754e5efe015fe36479de7199f6d52d9c4a8fe948307bdb132079bdae74c7a56a
+  nokogiri (1.20.0-x86_64-darwin) sha256=c1a2e40200ff7b4537e183afe944ecd175afc4b743cb3e3f1adcb01d7f9f3f79
+  nokogiri (1.20.0-x86_64-linux-gnu) sha256=541725837c5a65f43346eb557b2df7b4dbb5f30957c8b8d762fdcb2c1e513f56
+  nokogiri (1.20.0-x86_64-linux-musl) sha256=f42b6175627c577541b600f120265ab380bc3a71884a1d659caa2bb0918962d9
+  notiffany (0.1.3) sha256=d37669605b7f8dcb04e004e6373e2a780b98c776f8eb503ac9578557d7808738
+  parallel (1.28.0) sha256=33e6de1484baf2524792d178b0913fc8eb94c628d6cfe45599ad4458c638c970
+  parser (3.3.14.0) sha256=62f8f76af7b919425ee2d811880e9dcb8011ab40bfd59970dfb583141697e58f
+  prism (2.3.0) sha256=1a12f07cfc8627ae13036759d3b02347752badaadd596a2e98b88d12f38d3ad3
+  prism (2.3.0-aarch64-linux-gnu) sha256=ff27b3b05bed81018e58ea5f2ecf581105e1e674364317e917546146d559a4d6
+  prism (2.3.0-aarch64-linux-musl) sha256=db53559b8d4ae4c750155a6a5832ebab2ed8ca39733b7aadf8faeab87688ba70
+  prism (2.3.0-arm-linux-gnu) sha256=d44b027baa19e08054759e30b31aff621e369d38c8f4e17653c782c965f1915f
+  prism (2.3.0-arm-linux-musl) sha256=63dbff22557be6207a279a521569f9a1eeac9b75bf65492405cf63df3df6ce5a
+  prism (2.3.0-arm64-darwin) sha256=eb3e9d3553ab777df9551da6f98490b5235f3823ad42dc8704a58c007bd32c04
+  prism (2.3.0-x86_64-darwin) sha256=0d4c420f30979e0f4596f154627b8b869df1e0a01676887059185c227463ab78
+  prism (2.3.0-x86_64-linux-gnu) sha256=c8773b11d91c60c8dd93d5933fe964cea754b0450dfa968456fa559bb8653839
+  prism (2.3.0-x86_64-linux-musl) sha256=e431e11aa598aef88563449db6f58bb60217634be1721f662af8d8a3e4d4261c
+  pry (0.16.1) sha256=d92d82c86e7f2dc34beec6d2892d5cf5ea517eea22eed3ceabb38ee62a98accc
+  pry-byebug (3.12.0) sha256=594e094ae8a8390a7ad4c7b36ae36e13304ed02664c67417d108dc5f7213d1b7
+  racc (1.8.1) sha256=4a7f6929691dbec8b5209a0b373bc2614882b55fc5d2e447a21aaa691303d62f
+  rainbow (3.1.1) sha256=039491aa3a89f42efa1d6dec2fc4e62ede96eb6acd95e52f1ad581182b79bc6a
+  rake (13.4.2) sha256=cb825b2bd5f1f8e91ca37bddb4b9aaf345551b4731da62949be002fa89283701
+  rb-fsevent (0.11.2) sha256=43900b972e7301d6570f64b850a5aa67833ee7d87b458ee92805d56b7318aefe
+  rb-inotify (0.11.1) sha256=a0a700441239b0ff18eb65e3866236cd78613d6b9f78fea1f9ac47a85e47be6e
+  regexp_parser (2.14.2) sha256=a4b88f2b4b13ecdda4d5a508abcb509cf7ae1bb0a9a09c38e6aef2bb160e140b
+  reline (0.8.0) sha256=20788797551cb692dfb7a6b7e2b7e4de8560f31ba96c13582b359c5851f59837
+  rexml (3.5.3) sha256=ba00c7031849b0b8a9f5d950da713c806fef2aee7e74e8f44f1320d9b261d510
+  rubocop (1.12.1) sha256=2963dc4b3b8e9b2b2d39e8986e5bacbb0246bfb439da03ba4fca5365d4602242
+  rubocop-ast (1.54.0) sha256=11f7cadec54e593e905b1bb78f2b28bdd4b8e13b34cb82fe49c876e3dd5008c1
+  rubocop-minitest (0.11.1) sha256=40be34914c4e0370aac37807c4e94d96d99ce9ed022d2609b7633db409c69768
+  rubocop-performance (1.10.2) sha256=25582c91f87efe4b4b3656d0f51793fef5ab8c1d99d7caa552a945bdab9f831d
+  rubocop-rake (0.5.1) sha256=bc5b38151a9debede471e204c4ae32266ca402611d03afb007a77e8b93c20313
+  rubocop-shopify (1.0.7) sha256=b51dde8baf7a05694f36ad58b1e7d6ad7e12b928a77df60517a3da7566dae36e
+  ruby-progressbar (1.13.0) sha256=80fc9c47a9b640d6834e0dc7b3c94c9df37f08cb072b7761e4a71e22cff29b33
+  shellany (0.0.1) sha256=0e127a9132698766d7e752e82cdac8250b6adbd09e6c0a7fbbb6f61964fedee7
+  strscan (3.2.1) sha256=4cc1ca69281dbf5d2c217ae3398757e6e9b85dc454dd123cbe06323d07d58895
+  theme-check (1.15.0)
+  thor (1.5.0) sha256=e3a9e55fe857e44859ce104a84675ab6e8cd59c650a49106a05f55f136425e73
+  unicode-display_width (2.6.0) sha256=12279874bba6d5e4d2728cef814b19197dbb10d7a7837a869bab65da943b7f5a
+
+BUNDLED WITH
+  4.1.0

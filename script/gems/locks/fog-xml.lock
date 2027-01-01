@@ -1,0 +1,196 @@
+PATH
+  remote: .
+  specs:
+    fog-xml (0.1.5)
+      fog-core
+      nokogiri (>= 1.5.11, < 2.0.0)
+
+GEM
+  remote: https://rubygems.org/
+  specs:
+    bigdecimal (4.1.4)
+    builder (3.3.0)
+    coderay (1.1.3)
+    coveralls (0.8.23)
+      json (>= 1.8, < 3)
+      simplecov (~> 0.16.1)
+      term-ansicolor (~> 1.3)
+      thor (>= 0.19.4, < 2.0)
+      tins (~> 1.6)
+    docile (1.4.1)
+    drb (2.3.2)
+    erb (6.1.0)
+    excon (1.26.0)
+    fog-core (2.7.0)
+      builder
+      excon (~> 1.10)
+      formatador (>= 0.2, < 2.0)
+      mime-types
+    formatador (1.2.3)
+      reline
+    io-console (0.9.6)
+    irb (1.19.0)
+      pp (>= 0.6.0)
+      prism (>= 1.3.0)
+      rdoc (>= 4.0.0)
+      reline (>= 0.4.2)
+    json (2.21.2)
+    logger (1.7.0)
+    method_source (1.1.0)
+    mime-types (3.7.1)
+      logger
+      mime-types-data (~> 3.2025, >= 3.2025.0507)
+    mime-types-data (3.2026.1229)
+    mini_portile2 (2.8.9)
+    minitest (6.1.0)
+      drb (~> 2.0)
+      prism (>= 1.5, < 3)
+    mize (0.8.0)
+    nokogiri (1.20.0)
+      mini_portile2 (~> 2.8.2)
+      racc (~> 1.4)
+    nokogiri (1.20.0-aarch64-linux-gnu)
+      racc (~> 1.4)
+    nokogiri (1.20.0-aarch64-linux-musl)
+      racc (~> 1.4)
+    nokogiri (1.20.0-arm-linux-gnu)
+      racc (~> 1.4)
+    nokogiri (1.20.0-arm-linux-musl)
+      racc (~> 1.4)
+    nokogiri (1.20.0-arm64-darwin)
+      racc (~> 1.4)
+    nokogiri (1.20.0-x86_64-darwin)
+      racc (~> 1.4)
+    nokogiri (1.20.0-x86_64-linux-gnu)
+      racc (~> 1.4)
+    nokogiri (1.20.0-x86_64-linux-musl)
+      racc (~> 1.4)
+    pp (0.6.4)
+      prettyprint
+    prettyprint (0.2.1)
+    prism (2.3.0)
+    prism (2.3.0-aarch64-linux-gnu)
+    prism (2.3.0-aarch64-linux-musl)
+    prism (2.3.0-arm-linux-gnu)
+    prism (2.3.0-arm-linux-musl)
+    prism (2.3.0-arm64-darwin)
+    prism (2.3.0-x86_64-darwin)
+    prism (2.3.0-x86_64-linux-gnu)
+    prism (2.3.0-x86_64-linux-musl)
+    pry (0.16.1)
+      coderay (~> 1.1)
+      method_source (~> 1.0)
+      reline (>= 0.6.0)
+    racc (1.8.1)
+    rake (13.4.2)
+    rbs (4.4.1)
+      logger
+      prism (>= 1.6.0)
+      tsort
+    rdoc (8.2.0)
+      erb
+      prism (>= 1.6.0)
+      rbs (>= 4.0.0)
+      tsort
+    readline (0.0.4)
+      reline
+    reline (0.8.0)
+      io-console (~> 0.9)
+    simplecov (0.16.1)
+      docile (~> 1.1)
+      json (>= 1.8, < 3)
+      simplecov-html (~> 0.10.0)
+    simplecov-html (0.10.2)
+    sync (0.5.0)
+    term-ansicolor (1.13.0)
+      tins (~> 1)
+    thor (1.5.0)
+    tins (1.63.0)
+      bigdecimal
+      irb
+      mize (~> 0.6)
+      readline
+      sync
+    tsort (0.2.0)
+
+PLATFORMS
+  aarch64-linux-gnu
+  aarch64-linux-musl
+  arm-linux-gnu
+  arm-linux-musl
+  arm64-darwin
+  arm64-darwin-24
+  ruby
+  x86_64-darwin
+  x86_64-linux
+  x86_64-linux-gnu
+  x86_64-linux-musl
+
+DEPENDENCIES
+  coveralls
+  fog-xml!
+  minitest
+  nokogiri (= 1.20.0)
+  pry
+  rake
+
+CHECKSUMS
+  bigdecimal (4.1.4) sha256=786b23cdc1f7d300c68400d618781cf8c812a5eceb657e7792774569a8cae593
+  builder (3.3.0) sha256=497918d2f9dca528fdca4b88d84e4ef4387256d984b8154e9d5d3fe5a9c8835f
+  bundler (4.1.0) sha256=d7b7a797b988e544a0677a9c6ed78146f2f63d05ae1af8bc7d9426cf88b46377
+  coderay (1.1.3) sha256=dc530018a4684512f8f38143cd2a096c9f02a1fc2459edcfe534787a7fc77d4b
+  coveralls (0.8.23) sha256=ac63872cc7ace7274f26f29caf4edabba6eb0bb3970627d83a1e76478b7564d7
+  docile (1.4.1) sha256=96159be799bfa73cdb721b840e9802126e4e03dfc26863db73647204c727f21e
+  drb (2.3.2) sha256=14c535ddc25c0a3eebace5b61d30697bd55762d6accf53fa95bca18109e318ef
+  erb (6.1.0) sha256=23b3069b7da84f36519eb4a18f40bb8e79b98efa9afacdaaf19e39eff350037b
+  excon (1.26.0) sha256=bfdb936dcd37cd09a0538118f7d168564873e035c9a3823f92bbcabd2b9433b3
+  fog-core (2.7.0) sha256=c2fcff2e2523d6db88c328f63890f8dfbe0802062f568b597d943489b6a25fdb
+  fog-xml (0.1.5)
+  formatador (1.2.3) sha256=19fa898133c2c26cdbb5d09f6998c1e137ad9427a046663e55adfe18b950d894
+  io-console (0.9.6) sha256=1df4aee1622ab6666cd0a5ae5ad9ccc77bddd32d6c3a325fa452011ef1e4b9c1
+  irb (1.19.0) sha256=55ee56acbdd6c9fe06a2e6909f46a24e5c41f45f16906bab04e8049cf46f1d27
+  json (2.21.2) sha256=1f1d3b7cf2b3ba1a69beca0bb6db13d5438b80bff3cd54cdaaa620b9b07c1c6a
+  logger (1.7.0) sha256=196edec7cc44b66cfb40f9755ce11b392f21f7967696af15d274dde7edff0203
+  method_source (1.1.0) sha256=181301c9c45b731b4769bc81e8860e72f9161ad7d66dd99103c9ab84f560f5c5
+  mime-types (3.7.1) sha256=9b985a987dc09f3ff2c6ad9ca61a8f4eea7b75ff33c55c101ae7251198590064
+  mime-types-data (3.2026.1229) sha256=204e13d7165c323ffdf34427c9bdc46ff645c3901a7b1d3093353d77b8b3538c
+  mini_portile2 (2.8.9) sha256=0cd7c7f824e010c072e33f68bc02d85a00aeb6fce05bb4819c03dfd3c140c289
+  minitest (6.1.0) sha256=ff373595aa8888631e8a5463986a76b3845346ae6d7fa46e139c1633d418076e
+  mize (0.8.0) sha256=0ecfe6aba0f0a42bfcb771c12e085703e797da6e5446a1f2cd8dc90d6fba87c0
+  nokogiri (1.20.0) sha256=7bf9df9f77579df2bb055b9dbf047ab1cdf3a5bc5e4d344f88c0b525959aea9e
+  nokogiri (1.20.0-aarch64-linux-gnu) sha256=373f9d2e4cae6369758d952cde1b148152d1f154870a8e0ca9e7d642c02dab26
+  nokogiri (1.20.0-aarch64-linux-musl) sha256=938630a907919a08f255e8781bed570ee63cc4bc8facfd2037e432d64d1da411
+  nokogiri (1.20.0-arm-linux-gnu) sha256=a0e279c9489d0cbc034765fd6ca4ec13828c31fca915c64e3b31e8d02edc3e40
+  nokogiri (1.20.0-arm-linux-musl) sha256=cad69eb9d9004451534323e6178b2d843df0649df2cc87e08a125194671d2f8b
+  nokogiri (1.20.0-arm64-darwin) sha256=754e5efe015fe36479de7199f6d52d9c4a8fe948307bdb132079bdae74c7a56a
+  nokogiri (1.20.0-x86_64-darwin) sha256=c1a2e40200ff7b4537e183afe944ecd175afc4b743cb3e3f1adcb01d7f9f3f79
+  nokogiri (1.20.0-x86_64-linux-gnu) sha256=541725837c5a65f43346eb557b2df7b4dbb5f30957c8b8d762fdcb2c1e513f56
+  nokogiri (1.20.0-x86_64-linux-musl) sha256=f42b6175627c577541b600f120265ab380bc3a71884a1d659caa2bb0918962d9
+  pp (0.6.4) sha256=dfcb0fce700c41456265922884f9fe195d7fbb0674a3578e6c0f69588e82b570
+  prettyprint (0.2.1) sha256=d555d57ea6d7cf001d4774b693546a6bd88bec1e778ddffb5c60b68ceec4b7d4
+  prism (2.3.0) sha256=1a12f07cfc8627ae13036759d3b02347752badaadd596a2e98b88d12f38d3ad3
+  prism (2.3.0-aarch64-linux-gnu) sha256=ff27b3b05bed81018e58ea5f2ecf581105e1e674364317e917546146d559a4d6
+  prism (2.3.0-aarch64-linux-musl) sha256=db53559b8d4ae4c750155a6a5832ebab2ed8ca39733b7aadf8faeab87688ba70
+  prism (2.3.0-arm-linux-gnu) sha256=d44b027baa19e08054759e30b31aff621e369d38c8f4e17653c782c965f1915f
+  prism (2.3.0-arm-linux-musl) sha256=63dbff22557be6207a279a521569f9a1eeac9b75bf65492405cf63df3df6ce5a
+  prism (2.3.0-arm64-darwin) sha256=eb3e9d3553ab777df9551da6f98490b5235f3823ad42dc8704a58c007bd32c04
+  prism (2.3.0-x86_64-darwin) sha256=0d4c420f30979e0f4596f154627b8b869df1e0a01676887059185c227463ab78
+  prism (2.3.0-x86_64-linux-gnu) sha256=c8773b11d91c60c8dd93d5933fe964cea754b0450dfa968456fa559bb8653839
+  prism (2.3.0-x86_64-linux-musl) sha256=e431e11aa598aef88563449db6f58bb60217634be1721f662af8d8a3e4d4261c
+  pry (0.16.1) sha256=d92d82c86e7f2dc34beec6d2892d5cf5ea517eea22eed3ceabb38ee62a98accc
+  racc (1.8.1) sha256=4a7f6929691dbec8b5209a0b373bc2614882b55fc5d2e447a21aaa691303d62f
+  rake (13.4.2) sha256=cb825b2bd5f1f8e91ca37bddb4b9aaf345551b4731da62949be002fa89283701
+  rbs (4.4.1) sha256=8a2a1d5c601d2e20561d3a9925a9eb8cdca6480fde5b6ed022e4c325cf3c539a
+  rdoc (8.2.0) sha256=c5dd59a5bec8d5eb2fda9e1de9fa9613576039ee42eaf73d209e2fb6cc67d70c
+  readline (0.0.4) sha256=6138eef17be2b98298b672c3ea63bf9cb5158d401324f26e1e84f235879c1d6a
+  reline (0.8.0) sha256=20788797551cb692dfb7a6b7e2b7e4de8560f31ba96c13582b359c5851f59837
+  simplecov (0.16.1) sha256=8724f0911bbb2b7a3c11155e6d57987cad311f9e5ce7b305b1e2e67fdc73dee9
+  simplecov-html (0.10.2) sha256=f65306e2695913c007ddc8d31d6318f37ae074f2ee1cea1647b3bf4c94ca30d2
+  sync (0.5.0) sha256=668356cc07c59ac7ed9ecf34fec3929831f179c07adb1f3e1c3b7a1609a638fd
+  term-ansicolor (1.13.0) sha256=b64246d9ceda29734d67dc492fa13c484b12125a1611bb445f0709dc77f3b6d6
+  thor (1.5.0) sha256=e3a9e55fe857e44859ce104a84675ab6e8cd59c650a49106a05f55f136425e73
+  tins (1.63.0) sha256=bb83cca3974b358d2f5c4dedce18ac1cfe7bda62316ec4cbb0601889b472eab0
+  tsort (0.2.0) sha256=9650a793f6859a43b6641671278f79cfead60ac714148aabe4e3f0060480089f
+
+BUNDLED WITH
+  4.1.0

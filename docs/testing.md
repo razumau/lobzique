@@ -181,7 +181,11 @@ page shows a difference, write a small case for `cases.yml`. Do not copy the pag
 
 ## Suites of apps and gems
 
-These need checkouts of other projects, so CI does not run them:
+`mise run test:gems` runs the suites of the gems that most often bring Nokogiri into a
+bundle, on Nokogiri and on the facade. CI runs it too. [gem-suites.md](gem-suites.md)
+describes it.
+
+CI does not run these:
 
 - `mise run measure:apps`: public Rails apps, on the seams and on the facade
 - `mise run measure:rails`: Action Text, Action View and Action Pack

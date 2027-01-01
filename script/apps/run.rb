@@ -15,7 +15,6 @@
 
 require "bundler"
 require "fileutils"
-require "json"
 require "optparse"
 require_relative "../suite_runner"
 
@@ -113,10 +112,8 @@ def use_facade(dir, root)
   raise "nokogiri has options in #{gemfile}" if source.match?(/^\s*gem\W+nokogiri["']/)
   lockfile = "#{gemfile}.lock"
   lock = File.read(lockfile)
-  dependents = Bundler::LockfileParser.new(lock).specs
-    .select { |spec| spec.dependencies.any? { _1.name == "nokogiri" } }.map(&:name).uniq
-  overrides = dependents.map { %(override "nokogiri", with: "lobzique-nokogiri", in: "#{_1}"\n) }
-  File.write(gemfile, source + %(\ngem "lobzique-nokogiri", path: "#{root}"\n#{overrides.join}))
+  overrides = SuiteRunner.nokogiri_overrides(lock)
+  File.write(gemfile, source + %(\ngem "lobzique-nokogiri", path: "#{root}"\n#{overrides}))
   bundled_with = /(?<=^BUNDLED WITH\n).+/
   File.write(lockfile, lock.sub(bundled_with, File.read(File.join(root, "Gemfile.lock"))[bundled_with]))
 end
@@ -134,22 +131,9 @@ def start_service(name)
   abort "#{name} isn't ready"
 end
 
-# Both return {summary:, failed:}, with no summary for a suite that did
-# not finish.
 def minitest_result(log)
   failed = SuiteRunner.read(log).scan(/^(\S+#test_.+?)(?: \[[^\]]+\])?:$/).flatten.uniq
   {summary: SuiteRunner.minitest_summary(log), failed:}
-end
-
-# Descriptions repeat within a file. Ids do not. A file that fails to load
-# leaves its examples out of the report, so that run did not finish either.
-def rspec_result(json)
-  report = JSON.parse(File.read(json))
-  failed = report["examples"].select { _1["status"] == "failed" }.map { "#{_1["id"]} #{_1["full_description"]}" }
-  loaded = report.dig("summary", "errors_outside_of_examples_count").zero?
-  {summary: (report["summary_line"] if loaded), failed:}
-rescue Errno::ENOENT, JSON::ParserError
-  {summary: nil, failed: []}
 end
 
 only = nil
@@ -195,7 +179,7 @@ results = names.map do |name|
     suite = app[:suite]
     suite += ["--format", "progress", "--format", "json", "--out", json] if rspec
     status = SuiteRunner.run_suite(app_env, suite, chdir: dir, log:)
-    result = rspec ? rspec_result(json) : minitest_result(log)
+    result = rspec ? SuiteRunner.rspec_result(json) : minitest_result(log)
     File.write(File.join(out, "#{mode}.failures"), result[:failed].sort.map { "#{_1}\n" }.join)
     [mode, {**result, status:, log:}]
   end

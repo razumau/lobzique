@@ -1,0 +1,129 @@
+PATH
+  remote: .
+  specs:
+    omniauth-cas3 (1.1.4)
+      addressable (~> 2.3)
+      nokogiri (~> 1.7, >= 1.7.1)
+      omniauth (~> 1.2)
+
+GEM
+  remote: https://rubygems.org/
+  specs:
+    addressable (2.10.0)
+      public_suffix (>= 2.0.2, < 8.0)
+    awesome_print (1.9.2)
+    bigdecimal (4.1.4)
+    crack (1.0.1)
+      bigdecimal
+      rexml
+    diff-lcs (1.6.2)
+    hashdiff (1.3.0)
+    hashie (6.1.0)
+      logger
+    logger (1.7.0)
+    mini_portile2 (2.8.9)
+    nokogiri (1.20.0)
+      mini_portile2 (~> 2.8.2)
+      racc (~> 1.4)
+    nokogiri (1.20.0-aarch64-linux-gnu)
+      racc (~> 1.4)
+    nokogiri (1.20.0-aarch64-linux-musl)
+      racc (~> 1.4)
+    nokogiri (1.20.0-arm-linux-gnu)
+      racc (~> 1.4)
+    nokogiri (1.20.0-arm-linux-musl)
+      racc (~> 1.4)
+    nokogiri (1.20.0-arm64-darwin)
+      racc (~> 1.4)
+    nokogiri (1.20.0-x86_64-darwin)
+      racc (~> 1.4)
+    nokogiri (1.20.0-x86_64-linux-gnu)
+      racc (~> 1.4)
+    nokogiri (1.20.0-x86_64-linux-musl)
+      racc (~> 1.4)
+    omniauth (1.9.2)
+      hashie (>= 3.4.6)
+      rack (>= 1.6.2, < 3)
+    public_suffix (7.1.0)
+    racc (1.8.1)
+    rack (2.2.26)
+    rack-test (0.8.3)
+      rack (>= 1.0, < 3)
+    rake (10.5.0)
+    rexml (3.5.3)
+    rspec (3.1.0)
+      rspec-core (~> 3.1.0)
+      rspec-expectations (~> 3.1.0)
+      rspec-mocks (~> 3.1.0)
+    rspec-core (3.1.7)
+      rspec-support (~> 3.1.0)
+    rspec-expectations (3.1.2)
+      diff-lcs (>= 1.2.0, < 2.0)
+      rspec-support (~> 3.1.0)
+    rspec-mocks (3.1.3)
+      rspec-support (~> 3.1.0)
+    rspec-support (3.1.2)
+    webmock (3.42.0)
+      addressable (>= 2.8.0)
+      crack (>= 0.3.2)
+      hashdiff (>= 0.4.0, < 2.0.0)
+
+PLATFORMS
+  aarch64-linux-gnu
+  aarch64-linux-musl
+  arm-linux-gnu
+  arm-linux-musl
+  arm64-darwin
+  arm64-darwin-24
+  ruby
+  x86_64-darwin
+  x86_64-linux
+  x86_64-linux-gnu
+  x86_64-linux-musl
+
+DEPENDENCIES
+  awesome_print
+  nokogiri (= 1.20.0)
+  omniauth-cas3!
+  rack-test (~> 0.6)
+  rake (~> 10.0)
+  rspec (~> 3.1.0)
+  webmock (~> 3.0)
+
+CHECKSUMS
+  addressable (2.10.0) sha256=5e13b9c001adf01dd65ad6e0d2a91d2bc07885c0ff2b83f48cbcd95e08d9de62
+  awesome_print (1.9.2) sha256=e99b32b704acff16d768b3468680793ced40bfdc4537eb07e06a4be11133786e
+  bigdecimal (4.1.4) sha256=786b23cdc1f7d300c68400d618781cf8c812a5eceb657e7792774569a8cae593
+  bundler (4.1.0) sha256=d7b7a797b988e544a0677a9c6ed78146f2f63d05ae1af8bc7d9426cf88b46377
+  crack (1.0.1) sha256=ff4a10390cd31d66440b7524eb1841874db86201d5b70032028553130b6d4c7e
+  diff-lcs (1.6.2) sha256=9ae0d2cba7d4df3075fe8cd8602a8604993efc0dfa934cff568969efb1909962
+  hashdiff (1.3.0) sha256=0b6724b8f3fef3961acc09489b175698ce0b7fd22c9cc5aa559d280cc6b65649
+  hashie (6.1.0) sha256=21977b474571c697bbefae8053f8346013bcbf4e777b33d8a725a7dd6732b86d
+  logger (1.7.0) sha256=196edec7cc44b66cfb40f9755ce11b392f21f7967696af15d274dde7edff0203
+  mini_portile2 (2.8.9) sha256=0cd7c7f824e010c072e33f68bc02d85a00aeb6fce05bb4819c03dfd3c140c289
+  nokogiri (1.20.0) sha256=7bf9df9f77579df2bb055b9dbf047ab1cdf3a5bc5e4d344f88c0b525959aea9e
+  nokogiri (1.20.0-aarch64-linux-gnu) sha256=373f9d2e4cae6369758d952cde1b148152d1f154870a8e0ca9e7d642c02dab26
+  nokogiri (1.20.0-aarch64-linux-musl) sha256=938630a907919a08f255e8781bed570ee63cc4bc8facfd2037e432d64d1da411
+  nokogiri (1.20.0-arm-linux-gnu) sha256=a0e279c9489d0cbc034765fd6ca4ec13828c31fca915c64e3b31e8d02edc3e40
+  nokogiri (1.20.0-arm-linux-musl) sha256=cad69eb9d9004451534323e6178b2d843df0649df2cc87e08a125194671d2f8b
+  nokogiri (1.20.0-arm64-darwin) sha256=754e5efe015fe36479de7199f6d52d9c4a8fe948307bdb132079bdae74c7a56a
+  nokogiri (1.20.0-x86_64-darwin) sha256=c1a2e40200ff7b4537e183afe944ecd175afc4b743cb3e3f1adcb01d7f9f3f79
+  nokogiri (1.20.0-x86_64-linux-gnu) sha256=541725837c5a65f43346eb557b2df7b4dbb5f30957c8b8d762fdcb2c1e513f56
+  nokogiri (1.20.0-x86_64-linux-musl) sha256=f42b6175627c577541b600f120265ab380bc3a71884a1d659caa2bb0918962d9
+  omniauth (1.9.2) sha256=02940201b7a2c44b3dc4a4aa2ef5e6b983d9022507cb2dd462fdc0424991c9ca
+  omniauth-cas3 (1.1.4)
+  public_suffix (7.1.0) sha256=065ce917c650e71ed3b79f29f950cc64bcec8bf360baf664e0d850a8f3d79db9
+  racc (1.8.1) sha256=4a7f6929691dbec8b5209a0b373bc2614882b55fc5d2e447a21aaa691303d62f
+  rack (2.2.26) sha256=a0106d3ffa60a7c260ab5c6877d2c07f735c6d281a310335f027dc454c2fc2db
+  rack-test (0.8.3) sha256=2fec9a98d366017788dbcddb60430d58c4fec9733d6a695c8a216fee7f1a3292
+  rake (10.5.0) sha256=2b55a1ad44b5c945719d8a97c302a316af770b835187d12143e83069df5a8a49
+  rexml (3.5.3) sha256=ba00c7031849b0b8a9f5d950da713c806fef2aee7e74e8f44f1320d9b261d510
+  rspec (3.1.0) sha256=a8cfd7ac8416089e3fbf470402760b2d913904ea27d5b3b520b89ac668defee5
+  rspec-core (3.1.7) sha256=89e1aed9b8b1c22d4bc0cbed25e163c10075731df87e2ea9736f1863e9e66a05
+  rspec-expectations (3.1.2) sha256=f0db34c6b7f351031880e08e59c8902f0f037b0e0f7e52345b978667b9190d55
+  rspec-mocks (3.1.3) sha256=f9d76c70a9c38171cdce7a64b871739cf73ec8647d6b70adfe44453a072fb33f
+  rspec-support (3.1.2) sha256=2b5fc899bb71019b7ed956105e8492c90f077641309d9c7c0e09669a72dac693
+  webmock (3.42.0) sha256=5479f4613b184727767b0b35e4d490b09de85caa4e04d7e5f7256917514877e2
+
+BUNDLED WITH
+  4.1.0

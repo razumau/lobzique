@@ -77,14 +77,4 @@ Nokogiri with HTML5. Compare lobzique with that column. Results on Rails 8.1.4.1
 
 ## Gems
 
-We ran the suites of these XML gems by hand on the facade, one time each. No script
-repeats this yet ([#25](https://github.com/razumau/lobzique/issues/25)).
-
-- Same results as on Nokogiri: inline_svg, creek, roo, rubyXL, nori, multi_xml,
-  sax-machine, simple_xlsx_reader, fog-xml, akami, ruby-saml, samlr, caxlsx, and the
-  Nokogiri backends of ActiveSupport's `XmlMini`
-- representable: one more failure, a test that parses XML with end tags that do not match
-- saml_idp: the same results with schema validation turned off on both sides. We have not
-  run it again since `XML::Schema` was added
-- activemerchant (CyberSource tests): the same results, except for 10 tests that validate
-  against an XSD. We have not run these again since `XML::Schema` was added
+The suites of gems run in CI. See [gem-suites.md](gem-suites.md).

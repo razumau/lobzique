@@ -1,0 +1,177 @@
+PATH
+  remote: .
+  specs:
+    asciidoctor (2.0.26)
+
+GEM
+  remote: https://rubygems.org/
+  specs:
+    asciimath (2.0.6)
+    backports (3.25.3)
+    builder (3.3.0)
+    coderay (1.1.3)
+    concurrent-ruby (1.1.10)
+    cucumber (3.1.2)
+      builder (>= 2.1.2)
+      cucumber-core (~> 3.2.0)
+      cucumber-expressions (~> 6.0.1)
+      cucumber-wire (~> 0.0.1)
+      diff-lcs (~> 1.3)
+      gherkin (~> 5.1.0)
+      multi_json (>= 1.7.5, < 2.0)
+      multi_test (>= 0.1.2)
+    cucumber-core (3.2.1)
+      backports (>= 3.8.0)
+      cucumber-tag_expressions (~> 1.1.0)
+      gherkin (~> 5.0)
+    cucumber-expressions (6.0.1)
+    cucumber-tag_expressions (1.1.1)
+    cucumber-wire (0.0.1)
+    date (3.7.1)
+    diff-lcs (1.6.2)
+    docile (1.4.1)
+    erubi (1.10.0)
+    gherkin (5.1.0)
+    haml (6.3.1)
+      temple (>= 0.8.2)
+      thor
+      tilt
+    json (2.21.2)
+    mini_portile2 (2.8.9)
+    minitest (5.22.3)
+    multi_json (1.21.2)
+    multi_test (2.0.0)
+    net-ftp (0.3.9)
+      net-protocol
+      time
+    net-protocol (0.4.0)
+      timeout
+    nokogiri (1.20.0)
+      mini_portile2 (~> 2.8.2)
+      racc (~> 1.4)
+    nokogiri (1.20.0-aarch64-linux-gnu)
+      racc (~> 1.4)
+    nokogiri (1.20.0-aarch64-linux-musl)
+      racc (~> 1.4)
+    nokogiri (1.20.0-arm-linux-gnu)
+      racc (~> 1.4)
+    nokogiri (1.20.0-arm-linux-musl)
+      racc (~> 1.4)
+    nokogiri (1.20.0-arm64-darwin)
+      racc (~> 1.4)
+    nokogiri (1.20.0-x86_64-darwin)
+      racc (~> 1.4)
+    nokogiri (1.20.0-x86_64-linux-gnu)
+      racc (~> 1.4)
+    nokogiri (1.20.0-x86_64-linux-musl)
+      racc (~> 1.4)
+    open-uri-cached (1.0.0)
+    racc (1.8.1)
+    rake (12.3.3)
+    rouge (3.30.0)
+    simplecov (0.16.1)
+      docile (~> 1.1)
+      json (>= 1.8, < 3)
+      simplecov-html (~> 0.10.0)
+    simplecov-html (0.10.2)
+    slim (4.1.0)
+      temple (>= 0.7.6, < 0.9)
+      tilt (>= 2.0.6, < 2.1)
+    temple (0.8.2)
+    thor (1.5.0)
+    tilt (2.0.11)
+    time (0.5.0)
+      date
+    timeout (0.6.1)
+    tomparse (0.5.0)
+    yard (0.9.49)
+    yard-tomdoc (0.8.0)
+      tomparse (>= 0.4.0)
+      yard (>= 0.9)
+
+PLATFORMS
+  aarch64-linux-gnu
+  aarch64-linux-musl
+  arm-linux-gnu
+  arm-linux-musl
+  arm64-darwin
+  arm64-darwin-24
+  ruby
+  x86_64-darwin
+  x86_64-linux
+  x86_64-linux-gnu
+  x86_64-linux-musl
+
+DEPENDENCIES
+  asciidoctor!
+  asciimath (~> 2.0)
+  coderay (~> 1.1.0)
+  concurrent-ruby (~> 1.1.0)
+  cucumber (~> 3.1.0)
+  erubi (~> 1.10.0)
+  haml (~> 6.3.0)
+  minitest (~> 5.22.0)
+  net-ftp
+  nokogiri (= 1.20.0)
+  open-uri-cached (~> 1.0.0)
+  rake (~> 12.3.0)
+  rouge (~> 3.0)
+  simplecov (~> 0.16.0)
+  slim (~> 4.1.0)
+  tilt (~> 2.0.0)
+  yard
+  yard-tomdoc
+
+CHECKSUMS
+  asciidoctor (2.0.26)
+  asciimath (2.0.6) sha256=98fe63b25aead9d9b2186618f9a5eb6de1778d6328f057d024d225ad7631b02c
+  backports (3.25.3) sha256=94298d32dc3c40ca15633b54e282780b49e2db0c045f602ea1907e4f63a17235
+  builder (3.3.0) sha256=497918d2f9dca528fdca4b88d84e4ef4387256d984b8154e9d5d3fe5a9c8835f
+  bundler (4.1.0) sha256=d7b7a797b988e544a0677a9c6ed78146f2f63d05ae1af8bc7d9426cf88b46377
+  coderay (1.1.3) sha256=dc530018a4684512f8f38143cd2a096c9f02a1fc2459edcfe534787a7fc77d4b
+  concurrent-ruby (1.1.10) sha256=244cb1ca0d91ec2c15ca2209507c39fb163336994428e16fbd3f465c87bd8e68
+  cucumber (3.1.2) sha256=72dc1b68008f0a8e6e6ad7177df9ddf542df472727bdc7a08788aa9bb5ce4be8
+  cucumber-core (3.2.1) sha256=6c4c94dfd7c80eef8b5cd7acb6425e2cb6978a3080cfbb24e534490c11a45bc5
+  cucumber-expressions (6.0.1) sha256=bcdde980879bd2edd557dea3b9ea16bd439932e3b01517d0dce97bfba1d9957f
+  cucumber-tag_expressions (1.1.1) sha256=6c0f88abbb4947cd5e89364c89680120e397f276c7d0a0e5c740f3e5255d7533
+  cucumber-wire (0.0.1) sha256=4ea8ca3f772d80876eb50533ab10521b383d866419bd6e838b822f0d16ded527
+  date (3.7.1) sha256=43ee12d968755d823e88b146f226e4d82895988d213aeb3bba7b2583b5e9ded7
+  diff-lcs (1.6.2) sha256=9ae0d2cba7d4df3075fe8cd8602a8604993efc0dfa934cff568969efb1909962
+  docile (1.4.1) sha256=96159be799bfa73cdb721b840e9802126e4e03dfc26863db73647204c727f21e
+  erubi (1.10.0) sha256=543802c294f917653feb650e0e77cbc33018cdb2da7910294aa80220c7a78826
+  gherkin (5.1.0) sha256=ba4887550e5878ccb44de9d4253bcc1746d23097d911327506a136ce216becb1
+  haml (6.3.1) sha256=870da0174e73ffd234434db9620539fad2f08975fad78d2dbc3f7c5415ea3e0c
+  json (2.21.2) sha256=1f1d3b7cf2b3ba1a69beca0bb6db13d5438b80bff3cd54cdaaa620b9b07c1c6a
+  mini_portile2 (2.8.9) sha256=0cd7c7f824e010c072e33f68bc02d85a00aeb6fce05bb4819c03dfd3c140c289
+  minitest (5.22.3) sha256=ea84676290cb5e2b4f31f25751af6050aa90d3e43e4337141c3e3e839611981e
+  multi_json (1.21.2) sha256=245531eaf54bdba57aba515ff08b4503505c5e09911daa89c5a561e2f85bea8e
+  multi_test (2.0.0) sha256=5fe1bf72a3b6f65ebeb0ee5c62c6fbd4cf4e180f06e7213f02ac60847ca094e7
+  net-ftp (0.3.9) sha256=307817ccf7f428f79d083f7e36dbb46a9d1d375e0d23027824de1866f0b13b65
+  net-protocol (0.4.0) sha256=f9f90c8c6f64794a45160bf422177a336db12809de3beeeaa26b88fcd2e8c853
+  nokogiri (1.20.0) sha256=7bf9df9f77579df2bb055b9dbf047ab1cdf3a5bc5e4d344f88c0b525959aea9e
+  nokogiri (1.20.0-aarch64-linux-gnu) sha256=373f9d2e4cae6369758d952cde1b148152d1f154870a8e0ca9e7d642c02dab26
+  nokogiri (1.20.0-aarch64-linux-musl) sha256=938630a907919a08f255e8781bed570ee63cc4bc8facfd2037e432d64d1da411
+  nokogiri (1.20.0-arm-linux-gnu) sha256=a0e279c9489d0cbc034765fd6ca4ec13828c31fca915c64e3b31e8d02edc3e40
+  nokogiri (1.20.0-arm-linux-musl) sha256=cad69eb9d9004451534323e6178b2d843df0649df2cc87e08a125194671d2f8b
+  nokogiri (1.20.0-arm64-darwin) sha256=754e5efe015fe36479de7199f6d52d9c4a8fe948307bdb132079bdae74c7a56a
+  nokogiri (1.20.0-x86_64-darwin) sha256=c1a2e40200ff7b4537e183afe944ecd175afc4b743cb3e3f1adcb01d7f9f3f79
+  nokogiri (1.20.0-x86_64-linux-gnu) sha256=541725837c5a65f43346eb557b2df7b4dbb5f30957c8b8d762fdcb2c1e513f56
+  nokogiri (1.20.0-x86_64-linux-musl) sha256=f42b6175627c577541b600f120265ab380bc3a71884a1d659caa2bb0918962d9
+  open-uri-cached (1.0.0) sha256=99c705eaef1a0570faaa20771eb0131038b81c49533e699aa56c6d2a878b600f
+  racc (1.8.1) sha256=4a7f6929691dbec8b5209a0b373bc2614882b55fc5d2e447a21aaa691303d62f
+  rake (12.3.3) sha256=f7694adb4fe638da35452300cee6c545e9c377a0e3190018ac04d590b3c26ab3
+  rouge (3.30.0) sha256=a3d353222aa72e49e2c86726c0bcfd719f82592f57d494474655f48e669eceb6
+  simplecov (0.16.1) sha256=8724f0911bbb2b7a3c11155e6d57987cad311f9e5ce7b305b1e2e67fdc73dee9
+  simplecov-html (0.10.2) sha256=f65306e2695913c007ddc8d31d6318f37ae074f2ee1cea1647b3bf4c94ca30d2
+  slim (4.1.0) sha256=d60cfb94e489a781d834e5ed7ab60182accd747ca72d31dec70231821e185d3e
+  temple (0.8.2) sha256=c12071214346c606dbd219b4117276d04a9f2c20d65e66a66b2c4ec18efc1f18
+  thor (1.5.0) sha256=e3a9e55fe857e44859ce104a84675ab6e8cd59c650a49106a05f55f136425e73
+  tilt (2.0.11) sha256=7b180fc472cbdeb186c85d31c0f2d1e61a2c0d77e1d9fd0ca28482a9d972d6a0
+  time (0.5.0) sha256=abea008a7c3e8d2727f95f6fab334b7862004c514fbb4b3315285910e8d1650f
+  timeout (0.6.1) sha256=78f57368a7e7bbadec56971f78a3f5ecbcfb59b7fcbb0a3ed6ddc08a5094accb
+  tomparse (0.5.0) sha256=e824dbeff64a39a05a3f062b0962e63518d04b9cfb96aaee72d0a941281fc74f
+  yard (0.9.49) sha256=f231d927b3349e42271b0fc76d8458df9ff14ff40f0bae28ad13d960a43a147d
+  yard-tomdoc (0.8.0) sha256=32f15df7c8761286fed8ef646f8366959d76acec1b3409b19610be02bed18e51
+
+BUNDLED WITH
+  4.1.0

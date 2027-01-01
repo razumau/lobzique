@@ -1,0 +1,124 @@
+PATH
+  remote: .
+  specs:
+    awesome_print (1.9.2)
+
+GEM
+  remote: https://rubygems.org/
+  specs:
+    appraisal (2.5.0)
+      bundler
+      rake
+      thor (>= 0.14.0)
+    diff-lcs (1.6.2)
+    fakefs (3.6.0)
+    mini_portile2 (2.8.9)
+    nokogiri (1.20.0)
+      mini_portile2 (~> 2.8.2)
+      racc (~> 1.4)
+    nokogiri (1.20.0-aarch64-linux-gnu)
+      racc (~> 1.4)
+    nokogiri (1.20.0-aarch64-linux-musl)
+      racc (~> 1.4)
+    nokogiri (1.20.0-arm-linux-gnu)
+      racc (~> 1.4)
+    nokogiri (1.20.0-arm-linux-musl)
+      racc (~> 1.4)
+    nokogiri (1.20.0-arm64-darwin)
+      racc (~> 1.4)
+    nokogiri (1.20.0-x86_64-darwin)
+      racc (~> 1.4)
+    nokogiri (1.20.0-x86_64-linux-gnu)
+      racc (~> 1.4)
+    nokogiri (1.20.0-x86_64-linux-musl)
+      racc (~> 1.4)
+    racc (1.8.1)
+    rake (13.4.2)
+    rspec (3.13.2)
+      rspec-core (~> 3.13.0)
+      rspec-expectations (~> 3.13.0)
+      rspec-mocks (~> 3.13.0)
+    rspec-core (3.13.8)
+      rspec-support (~> 3.13.0)
+    rspec-expectations (3.13.7)
+      diff-lcs (>= 1.2.0, < 2.0)
+      rspec-support (~> 3.13.0)
+    rspec-mocks (3.13.10)
+      diff-lcs (>= 1.2.0, < 2.0)
+      rspec-support (~> 3.13.0)
+    rspec-support (3.13.9)
+    sqlite3 (2.12.0)
+      mini_portile2 (~> 2.8.0)
+    sqlite3 (2.12.0-aarch64-linux-gnu)
+    sqlite3 (2.12.0-aarch64-linux-musl)
+    sqlite3 (2.12.0-arm-linux-gnu)
+    sqlite3 (2.12.0-arm-linux-musl)
+    sqlite3 (2.12.0-arm64-darwin)
+    sqlite3 (2.12.0-x86-linux-gnu)
+    sqlite3 (2.12.0-x86-linux-musl)
+    sqlite3 (2.12.0-x86_64-darwin)
+    sqlite3 (2.12.0-x86_64-linux-gnu)
+    sqlite3 (2.12.0-x86_64-linux-musl)
+    thor (1.5.0)
+
+PLATFORMS
+  aarch64-linux-gnu
+  aarch64-linux-musl
+  arm-linux-gnu
+  arm-linux-musl
+  arm64-darwin
+  arm64-darwin-24
+  ruby
+  x86-linux-gnu
+  x86-linux-musl
+  x86_64-darwin
+  x86_64-linux
+  x86_64-linux-gnu
+  x86_64-linux-musl
+
+DEPENDENCIES
+  appraisal
+  awesome_print!
+  fakefs (>= 0.2.1)
+  nokogiri (= 1.20.0)
+  rspec (>= 3.0.0)
+  sqlite3
+
+CHECKSUMS
+  appraisal (2.5.0) sha256=36989221be127913b0dba8d114da2001e6b2dceea7bd4951200eaba764eed3ce
+  awesome_print (1.9.2)
+  bundler (4.1.0) sha256=d7b7a797b988e544a0677a9c6ed78146f2f63d05ae1af8bc7d9426cf88b46377
+  diff-lcs (1.6.2) sha256=9ae0d2cba7d4df3075fe8cd8602a8604993efc0dfa934cff568969efb1909962
+  fakefs (3.6.0) sha256=e73d31d6fd8b102725fa435c43e3095f40b9a8d61bea333a277799e94a0bb910
+  mini_portile2 (2.8.9) sha256=0cd7c7f824e010c072e33f68bc02d85a00aeb6fce05bb4819c03dfd3c140c289
+  nokogiri (1.20.0) sha256=7bf9df9f77579df2bb055b9dbf047ab1cdf3a5bc5e4d344f88c0b525959aea9e
+  nokogiri (1.20.0-aarch64-linux-gnu) sha256=373f9d2e4cae6369758d952cde1b148152d1f154870a8e0ca9e7d642c02dab26
+  nokogiri (1.20.0-aarch64-linux-musl) sha256=938630a907919a08f255e8781bed570ee63cc4bc8facfd2037e432d64d1da411
+  nokogiri (1.20.0-arm-linux-gnu) sha256=a0e279c9489d0cbc034765fd6ca4ec13828c31fca915c64e3b31e8d02edc3e40
+  nokogiri (1.20.0-arm-linux-musl) sha256=cad69eb9d9004451534323e6178b2d843df0649df2cc87e08a125194671d2f8b
+  nokogiri (1.20.0-arm64-darwin) sha256=754e5efe015fe36479de7199f6d52d9c4a8fe948307bdb132079bdae74c7a56a
+  nokogiri (1.20.0-x86_64-darwin) sha256=c1a2e40200ff7b4537e183afe944ecd175afc4b743cb3e3f1adcb01d7f9f3f79
+  nokogiri (1.20.0-x86_64-linux-gnu) sha256=541725837c5a65f43346eb557b2df7b4dbb5f30957c8b8d762fdcb2c1e513f56
+  nokogiri (1.20.0-x86_64-linux-musl) sha256=f42b6175627c577541b600f120265ab380bc3a71884a1d659caa2bb0918962d9
+  racc (1.8.1) sha256=4a7f6929691dbec8b5209a0b373bc2614882b55fc5d2e447a21aaa691303d62f
+  rake (13.4.2) sha256=cb825b2bd5f1f8e91ca37bddb4b9aaf345551b4731da62949be002fa89283701
+  rspec (3.13.2) sha256=206284a08ad798e61f86d7ca3e376718d52c0bc944626b2349266f239f820587
+  rspec-core (3.13.8) sha256=668c4355ef6a5c85401f3225a5248b3eadc652453c783f3dbd0b0b265e5dd2de
+  rspec-expectations (3.13.7) sha256=5d27f8f77540204876255fa5d8079bd16107648424c07c1798663521e68570c8
+  rspec-mocks (3.13.10) sha256=796198507c4c6e466192ac2ec2820eb250ae8ab3064ba9ac4a25c8c86ef5c371
+  rspec-support (3.13.9) sha256=942b5319ecb5495e0d0e90a6a21f74907020d5d1641bc9a4a12d559a391e93e1
+  sqlite3 (2.12.0) sha256=7ab9cba9abd35ad1348d0c7f873041f2a7867c1f46dda295218556e75063207c
+  sqlite3 (2.12.0-aarch64-linux-gnu) sha256=15f7856beb54b7783e4d601e965531a4bfa3c09b7c21d8e6d42110865bed25e6
+  sqlite3 (2.12.0-aarch64-linux-musl) sha256=8bc7ab94d8fa9fadf0acb335586b85625d2ebd746dfbe774edea342cc1128b63
+  sqlite3 (2.12.0-arm-linux-gnu) sha256=8fe965e851e6b992b26b599df51be494a42011d6fe7386b8981702ed0e55eabf
+  sqlite3 (2.12.0-arm-linux-musl) sha256=2d38edc26b66223d0939c323953e4c085c68c0ff0efd9006b6dce516e8eb79ee
+  sqlite3 (2.12.0-arm64-darwin) sha256=bee31d95e0e0f6192d541a0d88fcca33d73840b234de71484faf67434c8dea3a
+  sqlite3 (2.12.0-x86-linux-gnu) sha256=a84c846de599219c2e9c0a1459f2f240595958c9e5449bf10372bc1a36a3d969
+  sqlite3 (2.12.0-x86-linux-musl) sha256=3d51dff11d585906f9e4b094e546f2ff25c11bdcafd37ebb30db929df3f2a91a
+  sqlite3 (2.12.0-x86_64-darwin) sha256=c30f82fe46134f159ad4311667a153c41c5f1238cf8b60822b246bdb1c7bc573
+  sqlite3 (2.12.0-x86_64-linux-gnu) sha256=95c728187866c98ac05ecf1883fac013a9804b6809bc89f34267a3425510515b
+  sqlite3 (2.12.0-x86_64-linux-musl) sha256=c40d69cf945b942beb46e611b1b26aa15af1ba3c93fb61ef410da0e2e22aaf32
+  thor (1.5.0) sha256=e3a9e55fe857e44859ce104a84675ab6e8cd59c650a49106a05f55f136425e73
+
+BUNDLED WITH
+  4.1.0

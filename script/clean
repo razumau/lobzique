@@ -24,10 +24,10 @@ Group = Struct.new(:about, :globs, :optional)
 GROUPS = {
   "builds" => Group.new("Cargo and rake-compiler output, packaged gems",
     %w[target fuzz/target pkg tmp/rb-sys-dock tmp/*-{darwin,linux}* mkmf.log ext/**/mkmf.log]),
-  "checkouts" => Group.new("test apps, Rails and gems of measure:*, with their bundles",
-    %w[tmp/{apps,html4,rails}/{src,bundle}]),
-  "logs" => Group.new("logs and results of measure:* and of the inventory suites",
-    %w[tmp/{apps,html4,rails}/out tmp/rails/*.txt inventory/raw/logs logs_ci]),
+  "checkouts" => Group.new("test apps, Rails and gems of measure:* and test:gems, with their bundles",
+    %w[tmp/{apps,html4,rails}/{src,bundle} tmp/gems/{src,bundle,home,config}]),
+  "logs" => Group.new("logs and results of measure:*, test:gems and the inventory suites",
+    %w[tmp/{apps,gems,html4,rails}/out tmp/rails/*.txt inventory/raw/logs logs_ci]),
   "junk" => Group.new(".DS_Store files", []),
   "inventory" => Group.new("inventory checkouts, bundles and packages (setup.rb and fetch_gems get them again)",
     %w[inventory/raw/{src,bundle,gems,unpacked}], true),
@@ -38,7 +38,8 @@ GROUPS = {
 
 # Large or third-party trees, not searched for .DS_Store.
 SKIP = %w[.git target fuzz/target fuzz/corpus inventory/raw test/fixtures
-  tmp/apps/src tmp/apps/bundle tmp/html4/src tmp/html4/bundle tmp/rails/src tmp/rails/bundle].freeze
+  tmp/apps/src tmp/apps/bundle tmp/html4/src tmp/html4/bundle tmp/rails/src tmp/rails/bundle
+  tmp/gems/src tmp/gems/bundle tmp/gems/home].freeze
 
 def ds_stores
   found = []

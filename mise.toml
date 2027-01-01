@@ -82,6 +82,13 @@ arg "[args]..." help="App names from script/apps/run.rb, default all; --mode sea
 tools = { ruby = "4.0" }
 run = "ruby script/apps/run.rb {{usage.args | default(value=[]) | join(sep=' ')}}"
 
+[tasks."test:gems"]
+description = "Run the suites of gems that depend on nokogiri on Nokogiri and on the facade (docs/gem-suites.md)"
+usage = '''
+arg "[args]..." help="Gem names from script/gems/suites.yml, default all; --jobs N, --lock" var=#true
+'''
+run = "bundle exec rake compile && bundle exec ruby script/gems/run.rb {{usage.args | default(value=[]) | join(sep=' ')}}"
+
 [tasks."measure:rails"]
 description = "Run Rails components' suites on Nokogiri and on lobzique (docs/app-suites.md)"
 usage = '''

@@ -165,14 +165,14 @@ Many of these inputs are deliberately strange, so these are not rates for normal
 documents.
 
 **We run the tests of other projects.** Test suites from Nokogiri, Loofah,
-rails-html-sanitizer and rails-dom-testing run on lobzique in CI. Tests that we leave
-out have a written reason. We also ran these by hand:
+rails-html-sanitizer and rails-dom-testing run on lobzique in CI. So do the suites of
+[the gems with the most downloads that depend on Nokogiri](docs/gem-suites.md), such as
+Capybara, roo and ruby-saml, on the facade. Tests that we leave out have a written reason. We also ran these by hand:
 
 - the suites of Campfire, Fizzy, Loomio and Lobsters, with
   [the same results as on Nokogiri](docs/app-suites.md)
 - the suites of Action Text, Action View and Action Pack, with five more failures than
   on Nokogiri, all from tests that check for `Nokogiri::` classes
-- the suites of XML gems, such as ruby-saml, roo and nori, on the facade
 
 **We look for memory errors.** The core library is Rust code that forbids `unsafe`.
 The binding to Ruby has a small amount of `unsafe` code, in one file. Some dependencies
@@ -208,6 +208,7 @@ runs by hand.
 - [Differences from Nokogiri](docs/departures.md)
 - [Testing](docs/testing.md), with the setup for development
 - [Results of app test suites](docs/app-suites.md)
+- [Test suites of gems](docs/gem-suites.md)
 - [Architecture](docs/architecture.md)
 - [XML](docs/xml.md): parsing, error recovery and schemas
 - [API inventory](inventory/README.md): which parts of Nokogiri gems use

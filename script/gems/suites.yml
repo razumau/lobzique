@@ -1,0 +1,533 @@
+# Gems whose test suites run on Nokogiri and on lobzique-nokogiri (script/gems/run.rb,
+# docs/gem-suites.md), in the order of their downloads.
+#
+# Keys of a suite:
+#   repo, ref    the GitHub repository, and the commit to test
+#   test         a command that runs Minitest or test-unit
+#   rspec        arguments for rspec, "" for all specs. A suite can have both
+#   gems         gems of its bundle to pin, or to leave out (false), so that an old suite
+#                runs on a current Ruby
+#   env          environment variables
+#   submodules   true to fetch them
+#   known        tests that fail only on the facade, by reason
+#   unstable     tests whose result is ignored, by reason
+
+suites:
+  sprockets:
+    repo: rails/sprockets
+    ref: 49d9f20c00ac7d9a7ee57db058961edcccd86699
+    test: rake test
+    known:
+      HTML4 names parse and write HTML5 (facade/README.md):
+      - TestCachedEnvironment#test_"find html builder asset"
+      - TestEnvironment#test_"find html builder asset"
+  capybara:
+    repo: teamcapybara/capybara
+    ref: a210c6e57872416ca689091614e65163e2886694
+    rspec: spec/{rack_test,result,selector,basic_node,dsl,minitest,minitest_spec,rspec,rspec_matchers,filter_set,css_builder,css_splitter,xpath_builder}_spec.rb spec/rspec/*_spec.rb
+    gems:
+      rack: "~> 2.2"
+      sinatra: "~> 3.0"
+      rackup: false
+      minitest: "~> 5.0"
+    known:
+      HTML4 names parse and write HTML5 (facade/README.md):
+      - "./lib/capybara/spec/spec_helper.rb[1:23:6:2:16] Capybara::Session RackTest #click_button with value given on a submit button on an HTML4 form should convert lf to cr/lf in submitted textareas"
+      - "./lib/capybara/spec/spec_helper.rb[1:91:7:2] Capybara::Session RackTest node #value should not swallow extra newlines in textarea"
+      - "./lib/capybara/spec/spec_helper.rb[2:23:6:2:16] Capybara::Session DSL #click_button with value given on a submit button on an HTML4 form should convert lf to cr/lf in submitted textareas"
+      - "./lib/capybara/spec/spec_helper.rb[2:91:7:2] Capybara::Session DSL node #value should not swallow extra newlines in textarea"
+      - "./spec/basic_node_spec.rb[1:1:16] Capybara.string can disable use of HTML5 parsing"
+  xpath:
+    repo: teamcapybara/xpath
+    ref: 279b184f521432cc02dd94393398178ca47de599
+    rspec: ''
+  awesome_print:
+    repo: awesome-print/awesome_print
+    ref: 9ae56ba413b9159c826285f31e45fe5002af253a
+    rspec: ''
+  rspec_junit_formatter:
+    repo: sj26/rspec_junit_formatter
+    ref: 79ba17b5a54652009fc75defe25d7be15e5c173a
+    rspec: ''
+  CFPropertyList:
+    repo: ckruse/CFPropertyList
+    ref: 35c1f5a9adf59aa87d89bf9b89f0a5d59f78c7b6
+    test: rake test
+  fog-xml:
+    repo: fog/fog-xml
+    ref: 1f6fbd0650fcd255fc668cbed7335c5073134319
+    test: rake test
+  sanitize:
+    repo: rgrove/sanitize
+    ref: 7ad92b24bef767f68be5b1b064a78064b8533318
+    test: rake test
+    known:
+      HTML4 names parse and write HTML5 (facade/README.md):
+      - Malicious HTML::unsafe libxml2 server-side includes in attributes#test_0015_should not escape characters unnecessarily
+      https://github.com/razumau/lobzique/issues/31:
+      - Sanitize::Transformers::CleanElement::Custom configs#test_0025_always removes elements in namespaces other than HTML, MathML, and SVG
+      https://github.com/razumau/lobzique/issues/32:
+      - Sanitize::instance methods::#document::when html body exceeds Nokogiri::Gumbo::DEFAULT_MAX_TREE_DEPTH#test_0001_raises an ArgumentError exception
+      - Sanitize::instance methods::#document::when html body exceeds Nokogiri::Gumbo::DEFAULT_MAX_TREE_DEPTH::and :max_tree_depth of -1 is supplied in :parser_options#test_0001_does not raise an ArgumentError exception
+      - Sanitize::instance methods::#fragment::when html body exceeds Nokogiri::Gumbo::DEFAULT_MAX_TREE_DEPTH#test_0001_raises an ArgumentError exception
+      - Sanitize::instance methods::#fragment::when html body exceeds Nokogiri::Gumbo::DEFAULT_MAX_TREE_DEPTH::and :max_tree_depth of -1 is supplied in :parser_options#test_0001_does not raise an ArgumentError exception
+  twilio-ruby:
+    repo: twilio/twilio-ruby
+    ref: 940e6de6f37575ea5350c4236fec2c3656c16250
+    rspec: ''
+  ruby-saml:
+    repo: saml-toolkits/ruby-saml
+    ref: 8c395b5d75a2c4cd5516a705171b16a80cf19c35
+    test: rake test
+  nori:
+    repo: savonrb/nori
+    ref: b209ee8876b2c33393f7d24c20f114bba780ab9e
+    rspec: ''
+  roo:
+    repo: roo-rb/roo
+    ref: 5a7f419d8a905534c42fc1dc5c894ff1e165d22f
+    test: rake test
+    rspec: ''
+  premailer-rails:
+    repo: fphilipe/premailer-rails
+    ref: 33287e89f7a330e1a2c55d15a59ab8ebab72d92f
+    rspec: ''
+  wasabi:
+    repo: savonrb/wasabi
+    ref: 74b585750e46331a2b29d7ad5ba79151cfe80334
+    rspec: ''
+  reverse_markdown:
+    repo: xijo/reverse_markdown
+    ref: 4fe8a1004b951c6820ffe8cba7d57b1f8c6f1c3e
+    rspec: ''
+    known:
+      https://github.com/razumau/lobzique/issues/14:
+      - "./spec/lib/reverse_markdown_spec.rb[1:5:3:1] ReverseMarkdown#config force_encoding option raises invalid byte sequence in UTF-8 exception"
+      - "./spec/lib/reverse_markdown_spec.rb[1:5:3:2] ReverseMarkdown#config force_encoding option handles invalid byte sequence if option is set"
+  akami:
+    repo: savonrb/akami
+    ref: c873afa8f8877e96abeaf6145af11c1116ce439d
+    rspec: ''
+  savon:
+    repo: savonrb/savon
+    ref: 347ba601b33586f384f3128d2691bff3c2eacff9
+    rspec: ''
+  cucumber:
+    repo: cucumber/cucumber-ruby
+    ref: d9ab625683d7665ff880dc245f152d5af21cab62
+    rspec: ''
+  simplecov-cobertura:
+    repo: jessebs/simplecov-cobertura
+    ref: 486909815abbe414db4cb01f167f9fca50df2017
+    test: rake test
+  caxlsx:
+    repo: caxlsx/caxlsx
+    ref: 617d3bed115c54dea7f08b7d259535750448a55b
+    test: rake test
+  license_finder:
+    repo: sparklemotion/license_finder
+    ref: 13fe5d6f9e944ba57204bc17d868e05be95b4746
+    rspec: ''
+  asciidoctor:
+    repo: asciidoctor/asciidoctor
+    ref: 0b99b39c9df884d4aec13bba45f03cdbab505769
+    test: rake test:all
+    known:
+      HTML4 names parse and write HTML5 (facade/README.md):
+      - Minitest::Test::TestBlocks::TestImages#test_should_not_throw_exception_if_SVG_to_inline_contains_an_incomplete_start_tag_and_explicit_width_is_specified
+      - Minitest::Test::TestDescriptionListsDlist::TestSpecialLists#test_should_convert_bibliography_list_with_proper_semantics_to_DocBook
+      - Minitest::Test::TestDescriptionListsDlist::TestSpecialLists#test_should_convert_horizontal_list_in_docbook_with_proper_markup
+      - Minitest::Test::TestDescriptionListsDlist::TestSpecialLists#test_should_convert_horizontal_list_with_proper_markup
+      - Minitest::Test::TestDescriptionListsDlist::TestSpecialLists#test_should_set_col_widths_of_item_and_label_in_docbook_if_specified
+      - Minitest::Test::TestTables::TestPSV#test_table_with_header_and_footer_docbook
+  rubyXL:
+    repo: weshatheleopard/rubyXL
+    ref: fdd94b38768929aaeff8d359b47bf4f70c82b22f
+    rspec: ''
+  mechanize:
+    repo: sparklemotion/mechanize
+    ref: 51052481ab999641ae703beef12cef5027117f48
+    test: rake test
+    known:
+      HTML4 names parse and write HTML5 (facade/README.md), framesets included:
+      - TestMechanize#test_click
+      - TestMechanize#test_click_hpricot_style
+      - TestMechanizeLink#test_click
+      - TestMechanizeLink#test_click_bang
+      - TestMechanizeLink#test_resolving_full_uri
+      HTML4::NamedCharacters, https://github.com/razumau/lobzique/issues/24:
+      - TestMechanize#test_post_entity
+      - TestMechanizeForm#test_action
+      - TestMechanizeFormField#test_name_entity
+      - TestMechanizeFormField#test_raw_value
+      - TestMechanizeFormField#test_value_entity
+      - TestMechanizeFormFileUpload#test_file_name_entity
+      - TestMechanizeUtil#test_self_html_unescape_entity
+  html2text:
+    repo: soundasleep/html2text_ruby
+    ref: 17774eb4a2ffb7d965bbe03de8c51136ac285676
+    rspec: ''
+    known:
+      HTML4 names parse and write HTML5 (facade/README.md):
+      - "./spec/examples_spec.rb[1:1:12:2] Html2Text#convert ./spec/examples/msoffice.html converts to text"
+      - "./spec/examples_spec.rb[1:1:17:2] Html2Text#convert ./spec/examples/pre.html converts to text"
+      - "./spec/examples_spec.rb[1:1:6:2] Html2Text#convert ./spec/examples/huge-msoffice.html converts to text"
+      https://github.com/razumau/lobzique/issues/14:
+      - "./spec/examples_spec.rb[1:1:22:2] Html2Text#convert ./spec/examples/windows-1252-example.html converts to text"
+  webrobots:
+    repo: knu/webrobots
+    ref: f1c7c8cb8ca62edee13d95ada8d267ff6bb51a74
+    test: rake test
+  asciidoctor-plantuml:
+    repo: hsanson/asciidoctor-plantuml
+    ref: 3e55b47bbc13f378a49027a7df99a30f2133a0a1
+    test: rake test
+  html2haml:
+    repo: haml/html2haml
+    ref: f30811f255b0f063fb02f34a86d701c15a919100
+    test: rake test
+    env:
+      MT_COMPAT: '1'
+    gems:
+      minitest: "~> 5.0"
+    known:
+      HTML4 names parse and write HTML5 (facade/README.md):
+      - ErbTest#test_erb_in_style
+      - ErbTest#test_silent_inside_block_inside_tag
+      - ErbTest#test_tag_inside_block
+      - Html2HamlTest#test_doctype
+      - Html2HamlTest#test_html_document_without_doctype
+      - Html2HamlTest#test_script_tag_with_cdata
+      - Html2HamlTest#test_script_tag_with_html_escaped_javascript
+      - Html2HamlTest#test_should_have_attributes_without_values
+      - Html2HamlTest#test_style_to_css_filter_with_following_content
+      - Html2HamlTest#test_xhtml_strict_doctype
+  roo-xls:
+    repo: roo-rb/roo-xls
+    ref: 00b41a0e6421211b8600d3fcd2ef28885a3edd62
+    test: rake test
+    rspec: ''
+  rbvmomi:
+    repo: vmware/rbvmomi
+    ref: 96545d9d65a7ace03c60cb1b196a29f0d4f6410e
+    test: rake test
+  roadie:
+    repo: Mange/roadie
+    ref: 6c962f27c544e2d6fc9f9bd568225f532997a2e3
+    rspec: ''
+    known:
+      HTML4 names parse and write HTML5 (facade/README.md):
+      - "./spec/integration_spec.rb[1:1:1] Roadie functionality on full documents adds missing structure"
+  inline_svg:
+    repo: jamesmartin/inline_svg
+    ref: 2d5c4d1be8601ec078d86db1f665cd3dcb9428fb
+    rspec: ''
+  activemerchant:
+    repo: activemerchant/active_merchant
+    ref: a0214be588f12b03ca2cf5b6cf989730f5baa227
+    test: rake test:units
+    known:
+      https://github.com/razumau/lobzique/issues/30:
+      - 'test_structure_correct(PaypalExpressTest): Nokogiri::XML::SyntaxError: 5:0: ERROR: Element ''simpleType'' (in ''AccountStateCodeType'')'
+  jekyll-feed:
+    repo: jekyll/jekyll-feed
+    ref: 61a0447d10cb263b639c8fd13468676c278f89a6
+    rspec: ''
+  creek:
+    repo: pythonicrubyist/creek
+    ref: 39bffae1cb8d2cf803614a999c488d0a110edb45
+    rspec: ''
+  roxml:
+    repo: Empact/roxml
+    ref: bfe41f5df026339778be59f5b39831e65b59938f
+    test: rake test
+    gems:
+      rake: "~> 13.0"
+  rspec-html-matchers:
+    repo: kucaahbe/rspec-html-matchers
+    ref: 54e99fba653d4b712fd83c87c1bffbe68726f51b
+    rspec: ''
+  saml_idp:
+    repo: saml-idp/saml_idp
+    ref: 60e1f5a09d3654f7fc897febda1eb197b25e6ea1
+    rspec: ''
+    gems:
+      appraisal: false
+  docx:
+    repo: chrahunt/docx
+    ref: b7d2b39e1d7409e67ef1fb4756f64fe8aa84a5bd
+    rspec: ''
+  xmlenc:
+    repo: digidentity/xmlenc
+    ref: 7ccbbd7cf9bee741325292ae2d5c79e70dff06d8
+    rspec: ''
+  omniauth-cas3:
+    repo: tduehr/omniauth-cas3
+    ref: ac412cf4403fd0a22cf287dc98529c6a2be5310a
+    rspec: ''
+    gems:
+      webmock: "~> 3.0"
+  xmlmapper:
+    repo: digidentity/xmlmapper
+    ref: 59866917f5dd45eda1b6e09820e13c6a59a41f07
+    rspec: ''
+    gems:
+      rspec: "~> 3.0"
+  omniauth_crowd:
+    repo: robdimarco/omniauth_crowd
+    ref: ab91ca93779b84b65323682a625e087058756fd7
+    rspec: ''
+  jenkins_api_client:
+    repo: arangamani/jenkins_api_client
+    ref: 4b78ebdd7691143d4efe116775c99549b935544f
+    rspec: spec/unit_tests
+  inky-rb:
+    repo: foundation/inky-rb
+    ref: 1c583765eacf6ed4f5b189e151c9cb69467c58e9
+    rspec: ''
+    known:
+      HTML4 names parse and write HTML5 (facade/README.md):
+      - "./spec/components_spec.rb[1:3] Center applies the class float-center to <item> elements"
+      - "./spec/components_spec.rb[3:1] Menu creates a menu with item tags inside"
+      - ./spec/components_spec.rb[3:2] Menu creates a menu with items tags inside, containing target="_blank" attribute
+      - "./spec/components_spec.rb[3:4] Menu works without using an item tag"
+      - "./spec/components_spec.rb[7:1] raw creates a wrapper that ignores anything inside"
+      - "./spec/grid_spec.rb[2:10] Grid assigns small as full width and large as half width if neither is defined and there are two columns"
+      - "./spec/grid_spec.rb[2:11] Grid supports nested grids"
+      - "./spec/grid_spec.rb[2:5] Grid creates two columns, one first, one last"
+      - "./spec/grid_spec.rb[2:6] Grid creates 3+ columns, first is first, last is last"
+      - "./spec/grid_spec.rb[2:8] Grid automatically assigns large columns if no large attribute is assigned"
+      - "./spec/grid_spec.rb[2:9] Grid automatically assigns small columns as full width if only large defined"
+      - "./spec/inky_spec.rb[1:3] Inky#release_the_kraken works on US-ASCII text"
+      - "./spec/test_app/spec/features/inky_spec.rb[1:4] Rails works for an .inky layout"
+  simple_xlsx_reader:
+    repo: woahdae/simple_xlsx_reader
+    ref: 22d783c88a7531ad8016a4420082535c3a062655
+    # Its temporary files have no references, so the GC can delete them during a test.
+    # The benchmark takes gigabytes without GC.
+    test: ruby -Ilib:test -e 'GC.disable; (Dir["./test/**/*_test.rb"] - ["./test/performance_test.rb"]).sort.each { require _1 }'
+    gems:
+      rubyzip: "~> 2.0"
+      minitest: "~> 5.0"
+  deface:
+    repo: spree/deface
+    ref: 6bf18df76715ee3eb3d0cd1b6eda822817ace91c
+    rspec: ''
+    known:
+      HTML4 names parse and write HTML5 (facade/README.md):
+      - "./spec/deface/override_spec.rb[1:15:1] Deface::Override with :copy should not change original parsed source"
+      - "./spec/deface/override_spec.rb[1:16:1] Deface::Override with :copy using :start and :end should not change original parsed source"
+      - "./spec/deface/override_spec.rb[1:17:1] Deface::Override with :cut should remove cut element from original parsed source"
+      - "./spec/deface/override_spec.rb[1:18:1] Deface::Override with :cut using :start and :end should remove cut element from original parsed source"
+      - "./spec/deface/override_spec.rb[1:22:1] Deface::Override#source_element should return escaped source"
+      - "./spec/deface/override_spec.rb[1:5:2] Deface::Override#original_source should return parsed nokogiri document when present"
+      - "./spec/deface/override_spec.rb[1:7:1] Deface::Override#validate_original when :original is present should return true when input contains similar (ignoring whitespace)"
+      - "./spec/deface/override_spec.rb[1:7:2] Deface::Override#validate_original when :original is present should return true when input is an array"
+      - "./spec/deface/parser_spec.rb[1:1:2] Deface::Parser#convert should parse html document"
+      - "./spec/deface/parser_spec.rb[1:1:3] Deface::Parser#convert should parse html document with erb in the head"
+  rsolr:
+    repo: rsolr/rsolr
+    ref: 75ddb7e5bf72b794e8630c788c51b430ecdf7382
+    rspec: ''
+  rack-pjax:
+    repo: eval/rack-pjax
+    ref: df8dca44172f648d8692913d369d10cf802f6338
+    rspec: ''
+    gems:
+      rack: "~> 2.0"
+  rack-livereload:
+    repo: onesupercoder/rack-livereload
+    ref: 60747a48648c6009ae79358f6fc5f345e55b26dd
+    rspec: ''
+  xmldsig:
+    repo: benoist/xmldsig
+    ref: c8c9b37e2f7e1f783764372bbae22777f7072065
+    rspec: ''
+    known:
+      the namespace axis of XPath, https://github.com/razumau/lobzique/issues/20:
+      - "./spec/lib/xmldsig/transforms/xpath_spec.rb[1:2] Xmldsig::Transforms::XPath filters out the nodes matching the xpath expression"
+      - "./spec/lib/xmldsig_spec.rb[1:1:8:1] Xmldsig Sign unsigned documents spec/fixtures/unsigned/with_xpath_algorithm.xml should be signable an validateable"
+      - "./spec/lib/xmldsig_spec.rb[1:1:8:2] Xmldsig Sign unsigned documents spec/fixtures/unsigned/with_xpath_algorithm.xml should have at least 1 signature element"
+  equivalent-xml:
+    repo: mbklein/equivalent-xml
+    ref: 148535ff68aeebb27d44121349dd49542882d7e1
+    rspec: ''
+  html-proofer:
+    repo: gjtorikian/html-proofer
+    ref: 6cc42cf82864ec2942ef870eeca4081cc1e081ce
+    rspec: ''
+    known:
+      Node#line is 0 in HTML, https://github.com/razumau/lobzique/issues/21:
+      - "./spec/html-proofer/cache_spec.rb[1:2:1] Cache with version 2 knows how to write to cache"
+      - "./spec/html-proofer/cache_spec.rb[1:2:2] Cache with version 2 internal cache is disabled w/o internal timeframe"
+      - "./spec/html-proofer/cache_spec.rb[1:2:3] Cache with version 2 external cache is disabled w/o external timeframe"
+      - "./spec/html-proofer/cache_spec.rb[1:2:4] Cache with version 2 internal/external cache is disabled w/o internal/external timeframe"
+      - "./spec/html-proofer/cache_spec.rb[1:2:7:2] Cache with version 2 when checking internal links and including dates does write file if timestamp is not within date"
+      - "./spec/html-proofer/cache_spec.rb[1:2:8:1] Cache with version 2 when checking internal links and new internal url added does write file if a new relative URL 200 is added"
+      - "./spec/html-proofer/cache_spec.rb[1:2:8:2] Cache with version 2 when checking internal links and new internal url added does write file if a new relative URL 404 is added"
+      - "./spec/html-proofer/cache_spec.rb[1:2:9:3] Cache with version 2 when rechecking failures does recheck internal failures, regardless of cache"
+      - "./spec/html-proofer/check_spec.rb[1:1] Check supports a custom check"
+      - "./spec/html-proofer/proofer_spec.rb[1:1:1] Proofer #failed_checks is an array of Failures"
+    unstable:
+      a signal can interrupt opening a named pipe (EINTR):
+      - "./spec/html-proofer/utils_spec.rb[1:1:4] Utils ::create_nokogiri reads named pipes"
+  nokogiri-happymapper:
+    repo: mvz/happymapper
+    ref: e5d10b20ee2d9e1185f439c60fe50a964a0c1b4d
+    rspec: ''
+  theme-check:
+    repo: Shopify/theme-check
+    ref: 357e904ae673184a097e3e900adae78deea4e387
+    test: rake test
+    gems:
+      ruby-prof: false
+      ruby-prof-flamegraph: false
+      solargraph: false
+    known:
+      Node#line is 0 in HTML, https://github.com/razumau/lobzique/issues/21:
+      - AssetPreloadTest#test_reports_general_preloading
+      - AssetPreloadTest#test_reports_image_preloading
+      - AssetPreloadTest#test_reports_stylesheet_preloading
+      - DeprecateBgsizesTest#test_reports_data_bgset
+      - ParserBlockingJavaScriptTest#test_parser_blocking_script_over_multiple_lines
+      - ParserBlockingJavaScriptTest#test_parser_blocking_script_tag
+      - ParserBlockingJavaScriptTest#test_repeated_offenses_are_correctly_reported
+      - ThemeCheck::AssetSizeCSSTest#test_css_bundles_bigger_than_threshold
+      - ThemeCheck::AssetSizeJavaScriptTest#test_js_bundles_bigger_than_threshold
+      - ThemeCheck::DeprecateLazysizesTest#test_reports_data_sizes
+      - ThemeCheck::DeprecateLazysizesTest#test_reports_data_srcset
+      - ThemeCheck::DeprecateLazysizesTest#test_reports_sizes_auto
+      - ThemeCheck::HtmlNodeTest#test_line_numbers
+      - ThemeCheck::ImgLazyLoadingTest#test_prefer_lazy_to_auto
+      - ThemeCheck::ImgLazyLoadingTest#test_reports_missing_loading_lazy_attribute
+      - ThemeCheck::ImgWidthAndHeightTest#test_missing_width_and_height
+      - ThemeCheck::ImgWidthAndHeightTest#test_units_in_img_width_or_height
+      - ThemeCheck::RemoteAssetTest#test_flag_use_of_image_drops_without_img_url_filter
+      - ThemeCheck::RemoteAssetTest#test_flag_use_of_remote_stylesheet
+      - ThemeCheck::RemoteAssetTest#test_flag_use_of_scripts_to_remote_domains
+  ahoy_email:
+    repo: ankane/ahoy_email
+    ref: 116dbfdac90c16ab59c48a4a9fa669307d6a10f8
+    test: rake test
+    known:
+      HTML4 names parse and write HTML5 (facade/README.md):
+      - UtmParamsTest#test_nested_table_html4
+  quickbooks-ruby:
+    repo: ruckus/quickbooks-ruby
+    ref: 67335f4b1871025c6f807dac436a2bfb8aa98aa2
+    rspec: ''
+  html_to_plain_text:
+    repo: bdurand/html_to_plain_text
+    ref: 42cf0754553c7ac7cf08e2134c118542a54869e0
+    rspec: ''
+    known:
+      HTML4 names parse and write HTML5 (facade/README.md):
+      - "./spec/html_to_plain_text_spec.rb[1:20:2] HtmlToPlainText tables does not add bars to a layout table"
+      - "./spec/html_to_plain_text_spec.rb[1:20:6] HtmlToPlainText tables does not add bars to a table without a border, thead, or tbody"
+      - "./spec/html_to_plain_text_spec.rb[1:35:29] HtmlToPlainText markdown does not leave a stray backslash when a <br> tag precedes a code block"
+      - "./spec/html_to_plain_text_spec.rb[1:35:34] HtmlToPlainText markdown does not format layout tables"
+      - "./spec/html_to_plain_text_spec.rb[1:35:37] HtmlToPlainText markdown does not escape pipes in layout table cells"
+  eu_central_bank:
+    repo: RubyMoney/eu_central_bank
+    ref: 881186093d9a668180abd4cf1a2b0c410a105580
+    rspec: ''
+  recog:
+    repo: rapid7/recog-ruby
+    ref: 20272d6244d5f063ca5f0629d9d6e40c0aa25033
+    rspec: ''
+    submodules: true
+  signer:
+    repo: ebeigarts/signer
+    ref: 7a38d6323eed3c99dc88b0d465120c676a446142
+    rspec: ''
+  ruby-oembed:
+    repo: ruby-oembed/ruby-oembed
+    ref: 6eb987fb7b1b858c4680b2ba63cef94ac4dfc380
+    rspec: ''
+  test_xml:
+    repo: alovak/test_xml
+    ref: 1d7e04fb50b072ccffe0bc7191f02c9c54aa4c32
+    test: rake test
+    rspec: ''
+  offsite_payments:
+    repo: activemerchant/offsite_payments
+    ref: 6976a8d13ee124a8e59905a23d3998dcb07ce4d0
+    test: rake test
+  multi_xml:
+    repo: sferik/multi_xml
+    ref: 52a03525397b1b0b1a3bd49ec7bee09fdd7154c9
+    test: rake test
+  samlr:
+    repo: zendesk/samlr
+    ref: 540d37d7e89d32e32da0c06ad0040b9dfdb1a213
+    test: rake test
+    env:
+      TESTOPTS: "--exclude=/CLI/"
+  sax-machine:
+    repo: pauldix/sax-machine
+    ref: 6d193af3b139215d6946b2db050501024820fa89
+    rspec: ''
+    env:
+      HANDLER: nokogiri
+    gems:
+      activerecord: "~> 7.0"
+      oga: false
+      ox: false
+      coveralls: false
+
+# Looked at, and left out
+not_run:
+  # Covered by other checks
+  loofah: runs in test/facade
+  rails-html-sanitizer: runs in test/facade
+  rails-dom-testing: runs in test/facade
+  actionpack: runs on the seams (docs/app-suites.md)
+  actiontext: runs on the seams (docs/app-suites.md)
+  # Do not work on the facade
+  representable: calls gem "nokogiri", https://github.com/razumau/lobzique/issues/33
+  metainspector: needs HTML4::SAX, https://github.com/razumau/lobzique/issues/24
+  truncato: needs HTML4::SAX, https://github.com/razumau/lobzique/issues/24
+  nokogumbo: a C extension that links to Nokogiri's
+  # Need a browser, a service, an account or other software
+  aws-sdk-v1: the repository is gone
+  azure: old, needs Azure
+  azure-storage: needs Azure; a dependency is not on RubyGems.org any more
+  cloudinary: needs a Cloudinary account
+  appium_lib: needs Appium
+  authorizenet: needs an Authorize.Net account
+  fluent-plugin-cloudwatch-logs: needs AWS
+  google_drive: needs a Google account
+  grover: needs Chrome and Puppeteer
+  w3c_validators: needs the W3C validator
+  webdrivers: downloads drivers
+  watir: needs a browser; its unit tests do not load Nokogiri
+  slather: needs Xcode
+  jasmine: needs a browser
+  chromedriver-helper: downloads drivers
+  dependabot-common: needs the package managers of many languages
+  aliyun-sdk: needs its C extension
+  mimemagic: needs the MIME database of the system
+  # Do not use Nokogiri in tests, or only load it
+  carrierwave-aws: never calls Nokogiri
+  countries: never loads Nokogiri
+  iso_country_codes: never loads Nokogiri
+  telephone_number: never loads Nokogiri
+  zip_kit: never calls Nokogiri
+  github-pages: starts processes that do not use the bundle
+  mime-types-data: has no tests
+  angularjs-rails: has no tests
+  # Not tried yet
+  paperclip: needs ImageMagick
+  sequel: only one of its extensions uses Nokogiri
+  google-ads-savon: a part of a larger repository
+  logstash-filter-xml: needs Logstash on JRuby
+  gitlab-markup: on GitLab, as the other gitlab-* gems are
+  # Do not run on a current Ruby without changes
+  axlsx: replaced by caxlsx
+  azure-core: old
+  wikicloth: old, most tests fail on Nokogiri too
+  rbovirt: old, most tests fail on Nokogiri too
+  cocoon: old
+  junit_merge: old
+  minitest-ci: old
+  rspec_api_documentation: old

@@ -1,8 +1,10 @@
 # frozen_string_literal: true
 
-# Checkouts and suite runs shared by script/html4/run.rb and script/apps/run.rb.
+# Checkouts and suite runs shared by script/{apps,gems,html4,rails}/run.rb.
 
+require "bundler"
 require "fileutils"
+require "json"
 require "rbconfig"
 
 module SuiteRunner
@@ -47,6 +49,44 @@ module SuiteRunner
   # minitest-reporters prints "N tests", not "N runs".
   def minitest_summary(log)
     read(log).scan(/^\d+ (?:runs|tests), .*$/).last
+  end
+
+  # Gemfile lines that put lobzique-nokogiri in place of nokogiri for every gem
+  # in the lockfile that depends on it.
+  def nokogiri_overrides(lock)
+    dependents = Bundler::LockfileParser.new(lock).specs
+      .select { |spec| spec.dependencies.any? { _1.name == "nokogiri" } }.map(&:name).uniq
+    dependents.map { %(override "nokogiri", with: "lobzique-nokogiri", in: "#{_1}"\n) }.join
+  end
+
+  # The results of both are {summary:, total:, failed:}, with no summary for
+  # a suite that did not finish.
+
+  # Descriptions repeat within a file. Ids do not. A file that fails to load
+  # leaves its examples out of the report, so that run did not finish either.
+  def rspec_result(json)
+    report = JSON.parse(File.read(json))
+    failed = report["examples"].select { _1["status"] == "failed" }.map { "#{_1["id"]} #{_1["full_description"]}" }
+    loaded = report.dig("summary", "errors_outside_of_examples_count").to_i.zero?
+    {summary: (report["summary_line"] if loaded), total: report["examples"].size, failed:}
+  rescue Errno::ENOENT, JSON::ParserError
+    {summary: nil, total: nil, failed: []}
+  end
+
+  FAILED_TEST = Regexp.union(
+    /^ *\d+\) (?:Failure|Error):\n(\S.*?)(?: \[[^\]\n]+\])?:$/, # Minitest
+    /^(?:Failure|Error): (test.*\(.+?\))(?=[:\n])/, # test-unit
+    /^ *(?:FAIL|ERROR) (\S+#test_.+?) \(\d/ # minitest-reporters
+  )
+
+  # A command can run several suites. A count of failures that differs from the
+  # names found means that the names are in a format not known here.
+  def test_unit_result(log)
+    text = read(log).gsub(/\e\[[\d;]*m/, "")
+    summaries = text.scan(/^(\d+) (?:runs|tests), \d+ assertions, (\d+) failures, (\d+) errors.*$/)
+    failed = text.scan(FAILED_TEST).flatten.compact
+    complete = summaries.any? && summaries.sum { |_, failures, errors| failures.to_i + errors.to_i } == failed.size
+    {summary: ("#{summaries.size} suites" if complete), total: summaries.sum { _1.first.to_i }, failed: failed.uniq}
   end
 
   # result: {summary:, status:, log:}
