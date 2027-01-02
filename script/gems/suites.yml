@@ -18,8 +18,8 @@ suites:
     ref: 49d9f20c00ac7d9a7ee57db058961edcccd86699
     test: rake test
     env:
-      # GCC 14 rejects its C code
-      BUNDLE_BUILD__JSMINC: "--with-cflags=-Wno-error=incompatible-pointer-types"
+      # GCC 15 defaults to C23, which rejects its C code. Its extconf.rb overrides cflags.
+      BUNDLE_BUILD__JSMINC: "--with-cppflags=-std=gnu17"
     known:
       HTML4 names parse and write HTML5 (facade/README.md):
       - TestCachedEnvironment#test_"find html builder asset"
@@ -135,7 +135,8 @@ suites:
   license_finder:
     repo: sparklemotion/license_finder
     ref: 13fe5d6f9e944ba57204bc17d868e05be95b4746
-    rspec: ''
+    # These run mvn, which downloads its plugins
+    rspec: --example-matches '^(?!LicenseFinder::Maven\.project_root\? when dealing with)'
     gems:
       # Only in its gemspec on macOS
       cocoapods: false
