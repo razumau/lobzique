@@ -32,11 +32,24 @@ impl Document {
     /// A detached copy of a node of this document. Documents and doctypes
     /// are not copied as nodes, so there is no copy for them.
     pub fn copy(&mut self, id: NodeId, depth: CopyDepth) -> Option<NodeId> {
-        self.copy_from(None, id, depth)
+        self.copy_from(None, id, depth, None, |_, _| false)
     }
 
     pub fn import(&mut self, source: &Document, id: NodeId, depth: CopyDepth) -> Option<NodeId> {
-        self.copy_from(Some(source), id, depth)
+        self.copy_from(Some(source), id, depth, None, |_, _| false)
+    }
+
+    /// Appends a deep copy of `id` to `parent`. `root` is the element at or above
+    /// `parent` that takes the namespace definitions that the copy needs.
+    /// Descendants that are `excluded` are left out.
+    pub(crate) fn append_copy(
+        &mut self,
+        id: NodeId,
+        parent: NodeId,
+        root: NodeId,
+        excluded: impl Fn(&Document, NodeId) -> bool,
+    ) -> Option<NodeId> {
+        self.copy_from(None, id, CopyDepth::Deep, Some((parent, root)), excluded)
     }
 
     /// `xmlCopyDoc`: the encoding and version. With `deep`, the whole tree.
@@ -70,17 +83,24 @@ impl Document {
         source: Option<&Document>,
         id: NodeId,
         depth: CopyDepth,
+        placement: Option<(NodeId, NodeId)>,
+        excluded: impl Fn(&Document, NodeId) -> bool,
     ) -> Option<NodeId> {
-        let root = self.copy_node(source, id, depth, None)?;
+        let top = self.copy_node(source, id, depth, placement)?;
         if depth != CopyDepth::Deep {
-            return Some(root);
+            return Some(top);
         }
+        let root = placement.map_or(top, |(_, root)| root);
         // Each source node whose children are being copied, with its copy.
-        let mut open = vec![(id, root)];
+        let mut open = vec![(id, top)];
         let mut next = source.unwrap_or(self).first_child(id);
         while let Some(node) = next {
             let &(_, parent) = open.last().expect("the root stays open until the end");
-            let copy = self.copy_node(source, node, depth, Some((parent, root)));
+            let copy = if excluded(source.unwrap_or(self), node) {
+                None
+            } else {
+                self.copy_node(source, node, depth, Some((parent, root)))
+            };
             let first_child = source.unwrap_or(self).first_child(node);
             if let (Some(copy), Some(first_child)) = (copy, first_child) {
                 open.push((node, copy));
@@ -99,12 +119,12 @@ impl Document {
                 finished = parent;
             };
         }
-        Some(root)
+        Some(top)
     }
 
     /// Copies one node with its attributes and appends it to `parent`,
-    /// the first of `placement`. The second is the root of the copy,
-    /// where the namespaces that the copy needs are defined.
+    /// the first of `placement`. The second is the root of the copy or an element
+    /// above it, where the namespaces that the copy needs are defined.
     fn copy_node(
         &mut self,
         source: Option<&Document>,

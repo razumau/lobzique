@@ -1,7 +1,8 @@
 //! html5ever's tree builder writes into the arena. Limits and output follow
 //! Nokogiri's gumbo binding (`ext/nokogiri/gumbo.c`).
 
-use super::{is_html, VOID_ELEMENTS};
+use super::is_void;
+use super::selectedcontent::{self, GUMBO_ATTRIBUTE_BYTES, GUMBO_NODE_BYTES};
 use crate::dom::{CopyDepth, Doctype, Document, DocumentKind, NodeId, NodeKind, QualName};
 use html5ever::tendril::StrTendril;
 use html5ever::tokenizer::{
@@ -116,12 +117,13 @@ impl DocumentParser {
     }
 
     pub fn finish(self) -> Result<(Document, Parsed), LimitError> {
-        let (mut document, parsed) = self.0.finish()?;
-        let roots: Vec<_> = document.element_children(NodeId::DOCUMENT).collect();
-        for root in roots {
-            define_namespaces(&mut document, root);
-        }
-        Ok((document, parsed))
+        // The copies in `<selectedcontent>` need the definitions in scope.
+        self.0.finish(|document| {
+            let roots: Vec<_> = document.element_children(NodeId::DOCUMENT).collect();
+            for root in roots {
+                define_namespaces(document, root);
+            }
+        })
     }
 }
 
@@ -342,7 +344,7 @@ impl FragmentParser {
     }
 
     pub fn finish(self) -> Result<ParsedFragment, LimitError> {
-        let (scratch, parsed) = self.0.finish()?;
+        let (scratch, parsed) = self.0.finish(|_| {})?;
         Ok(ParsedFragment { scratch, parsed })
     }
 }
@@ -501,7 +503,11 @@ impl Run {
         true
     }
 
-    fn finish(mut self) -> Result<(Document, Parsed), LimitError> {
+    /// `complete` runs on the parsed tree before `<selectedcontent>` is filled.
+    fn finish(
+        mut self,
+        complete: impl FnOnce(&mut Document),
+    ) -> Result<(Document, Parsed), LimitError> {
         while self.step() {}
         self.tokenizer.end();
 
@@ -510,21 +516,27 @@ impl Run {
             return Err(error);
         }
         let sink = tokens.builder.sink;
+        let mut document = sink.document.into_inner();
+        complete(&mut document);
+        if sink.has_selectedcontent.get() {
+            let limits = selectedcontent::Limits {
+                max_tree_depth: sink.max_tree_depth,
+                max_cloned_bytes: tokens.max_cloned_bytes,
+                cloned_bytes: sink.cloned_bytes.get(),
+            };
+            selectedcontent::fill(&mut document, limits)?;
+        }
         let parsed = Parsed {
             quirks_mode: sink.quirks_mode.get(),
             errors: sink.errors.into_inner(),
         };
-        Ok((sink.document.into_inner(), parsed))
+        Ok((document, parsed))
     }
 }
 
 /// Gumbo's `kClonedBytesAllowance` and `kClonedBytesPerInputByte`
 const CLONED_BYTES_ALLOWANCE: usize = 32 * 1024 * 1024;
 const CLONED_BYTES_PER_INPUT_BYTE: usize = 128;
-/// `sizeof(GumboNode)` and `sizeof(GumboAttribute)` on 64-bit platforms, so that
-/// the limit is where Nokogiri has it
-const GUMBO_NODE_BYTES: usize = 160;
-const GUMBO_ATTRIBUTE_BYTES: usize = 152;
 
 /// What gumbo's `clone_node` counts for an element
 fn gumbo_bytes(attributes: &[Attribute]) -> usize {
@@ -636,6 +648,7 @@ struct Sink {
     /// The size of the last formatting element that the current token made
     last_formatting_bytes: Cell<usize>,
     integration_points: RefCell<HashSet<NodeId>>,
+    has_selectedcontent: Cell<bool>,
 }
 
 impl Sink {
@@ -651,6 +664,7 @@ impl Sink {
             cloned_bytes: Cell::new(0),
             last_formatting_bytes: Cell::new(0),
             integration_points: RefCell::default(),
+            has_selectedcontent: Cell::new(false),
         }
     }
 
@@ -669,7 +683,7 @@ impl Sink {
         let NodeKind::Element(element) = document.node_kind(child) else {
             return;
         };
-        if is_html(&element.name) && VOID_ELEMENTS.contains(&&*element.name.local) {
+        if is_void(&element.name) {
             return;
         }
         let depth = std::iter::once(parent)
@@ -791,6 +805,9 @@ impl TreeSink for Sink {
             let bytes = gumbo_bytes(&attributes);
             self.last_formatting_bytes.set(bytes);
             self.cloned_bytes.set(self.cloned_bytes.get() + bytes);
+        }
+        if &*name.local == "selectedcontent" {
+            self.has_selectedcontent.set(true);
         }
         let mut document = self.document.borrow_mut();
         let element = document.create_element(name);

@@ -2,6 +2,7 @@
 //! arena DOM.
 
 mod parse;
+mod selectedcontent;
 mod serialize;
 #[cfg(test)]
 mod tests;
@@ -20,6 +21,10 @@ const VOID_ELEMENTS: &[&str] = &[
     "area", "base", "basefont", "bgsound", "br", "col", "embed", "frame", "hr", "img", "input",
     "keygen", "link", "meta", "param", "source", "track", "wbr",
 ];
+
+fn is_void(name: &QualName) -> bool {
+    is_html(name) && VOID_ELEMENTS.contains(&&*name.local)
+}
 
 /// Whether an element counts as HTML for Nokogiri. Nokogiri gives HTML elements
 /// no namespace: they are in the HTML namespace or in none.

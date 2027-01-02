@@ -414,6 +414,7 @@ assemble it.
 | `dom::copy` | `xmlDocCopyNode` at Nokogiri's three `dup` levels, `xmlCopyDoc`; a copy defines the foreign namespaces it uses on its root |
 | `dom::text` | content, `native_content=` (`xmlNodeSetContent`); `blank?`, `encode_special_chars` |
 | `html5::parse` | html5ever `TreeSink` into the arena: documents, fragments with a context node (appended to a fragment, or unlinked for `in_context`, whose context the core finds from the node; a fragment is parsed in a scratch document and copied in), a chunk of input at a time (`DocumentParser`, `FragmentParser`), `max_tree_depth`/`max_attributes` and gumbo's limit on cloned formatting elements, quirks mode, errors; adjacent text in one node, as gumbo collects it |
+| `html5::selectedcontent` | copies the selected option into `<selectedcontent>` after the parse, which html5ever leaves to the sink |
 | `html5::serialize` | `html_standard_serialize`, byte for byte with Nokogiri::HTML5 |
 | `xml::input`, `xml::tokenizer`, `xml::lookup`, `xml::dtd` | the XML parser (`docs/xml.md`): encoding detection and decoding, a pull parser that checks well-formedness and namespaces and expands entities, the search for the end of markup in input that comes in pieces, the internal subset |
 | `xml::parse` | the tokenizer's events into the arena, a chunk at a time: documents (`DocumentParser`) and content in the scope of a node (`FragmentParser`, in a scratch document) |
