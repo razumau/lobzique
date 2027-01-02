@@ -566,3 +566,173 @@ fn parsers_stop_stepping_past_a_limit() {
     assert!(!parser.step());
     assert_eq!(parser.finish().err(), Some(LimitError::TreeTooDeep));
 }
+
+/// The contents of each `<selectedcontent>` in `input`, which goes after
+/// `<button><selectedcontent></button>` in a select with `attributes`.
+fn selected_content(attributes: &str, options: &str) -> String {
+    let document = parse(&format!(
+        "<select {attributes}><button><selectedcontent></button>{options}</select>"
+    ));
+    inner_html(&document, find(&document, "selectedcontent"))
+}
+
+fn inner_html(document: &Document, id: NodeId) -> String {
+    document.children(id).map(|id| html(document, id)).collect()
+}
+
+fn body(input: &str) -> String {
+    let document = parse(input);
+    inner_html(&document, find(&document, "body"))
+}
+
+/// The first four are webkit02.dat#45 to #48 in wpt-parsing.
+#[test]
+fn selectedcontent_gets_the_selected_option() {
+    for (options, expected) in [
+        ("<option>X", "X"),
+        ("<option>x<i>i<b>ib</i>b", "x<i>i<b>ib</b></i><b>b</b>"),
+        ("<option>X<option>Y", "X"),
+        ("<option>X<option selected>Y", "Y"),
+        ("<option selected>X<option selected>Y<option>Z", "Y"),
+        ("<option disabled>X<option>Y", "Y"),
+        ("<option disabled selected>X<option>Y", "X"),
+        ("<optgroup disabled><option>X</optgroup><option>Y", "Y"),
+        ("<optgroup><option>X</optgroup><option>Y", "X"),
+        ("<datalist><option>X</datalist><option>Y", "Y"),
+        ("<template><option selected>X</template><option>Y", "Y"),
+        ("<option id=a class=b>X", "X"),
+        ("<option>", ""),
+        ("", ""),
+    ] {
+        assert_eq!(selected_content("", options), expected, "{options}");
+    }
+}
+
+#[test]
+fn a_select_with_a_display_size_has_no_default_option() {
+    for (attributes, expected) in [
+        ("size=1", "X"),
+        ("size=' +01px'", "X"),
+        ("size=x", "X"),
+        ("size=-4", "X"),
+        ("size=4", ""),
+        ("size=0", ""),
+    ] {
+        assert_eq!(
+            selected_content(attributes, "<option>X"),
+            expected,
+            "{attributes}"
+        );
+    }
+    assert_eq!(
+        selected_content("size=4", "<option>X<option selected>Y"),
+        "Y"
+    );
+}
+
+#[test]
+fn selectedcontent_of_a_multiple_select_gets_every_option() {
+    assert_eq!(
+        selected_content(
+            "multiple",
+            "<option id=x>X<script>1</script><optgroup><option selected>Y"
+        ),
+        "<option id=\"x\">X</option><option selected=\"\">Y</option>"
+    );
+}
+
+#[test]
+fn selectedcontent_leaves_out_scripts_and_embedded_content() {
+    assert_eq!(
+        selected_content(
+            "",
+            "<option><script>1</script>a<p><iframe></iframe>b<object>c</object><embed><i>d</i></p>\
+             <svg><script>2</script><g></g></svg>"
+        ),
+        "a<p>b<i>d</i></p><svg><g></g></svg>"
+    );
+}
+
+#[test]
+fn every_selectedcontent_is_filled_unless_nested() {
+    assert_eq!(
+        body(
+            "<select><selectedcontent>old</selectedcontent><option>X</option>\
+             <div><selectedcontent></selectedcontent></div></select>"
+        ),
+        "<select><selectedcontent>X</selectedcontent><option>X</option>\
+         <div><selectedcontent>X</selectedcontent></div></select>"
+    );
+    let unfilled = "<select><option>X<selectedcontent></selectedcontent></option></select>\
+                    <selectedcontent></selectedcontent>";
+    assert_eq!(body(unfilled), unfilled);
+    let template = "<p></p><template><select><selectedcontent></selectedcontent><option>X</option></select></template>";
+    assert_eq!(
+        body(template),
+        template.replace("<selectedcontent>", "<selectedcontent>X")
+    );
+}
+
+#[test]
+fn filling_selectedcontent_again_changes_nothing() {
+    for attributes in ["", " multiple"] {
+        let once = body(&format!(
+            "<select{attributes}><button><selectedcontent></button><option>a<b>b</b><option selected>c"
+        ));
+        assert_eq!(body(&once), once);
+    }
+}
+
+#[test]
+fn selectedcontent_in_fragments_has_namespaces_on_the_top_level_node() {
+    let input = "<select><button><selectedcontent></selectedcontent></button>\
+                 <option><svg></svg></option></select>";
+    let definitions = |document: &Document| -> Vec<usize> {
+        let elements = document
+            .node_ids()
+            .filter(|&id| matches!(document.node_kind(id), NodeKind::Element(_)));
+        elements
+            .map(|id| document.namespace_definitions(id).len())
+            .filter(|&count| count > 0)
+            .collect()
+    };
+    assert_eq!(definitions(&parse(input)), [1]);
+
+    let (document, root) = fragment(input, &Context::new(ContextNamespace::Html, "body"));
+    assert_eq!(
+        html(&document, root),
+        input.replace("<selectedcontent>", "<selectedcontent><svg></svg>")
+    );
+    assert_eq!(definitions(&document), [1]);
+}
+
+#[test]
+fn copies_in_selectedcontent_are_limited() {
+    let options = |max_tree_depth| Options {
+        max_tree_depth,
+        ..Options::default()
+    };
+    // html, body, select, div, selectedcontent, i, b: the copy is a level deeper.
+    let deep = b"<select><div><selectedcontent></selectedcontent></div><option><i><b>x<br>";
+    let error = |input: &[u8], max| parse_document(input, &options(max)).err();
+    assert_eq!(error(deep, Some(7)), None);
+    assert_eq!(error(deep, Some(6)), Some(LimitError::TreeTooDeep));
+}
+
+#[test]
+#[cfg_attr(miri, ignore = "copies 32 MiB")]
+fn many_selectedcontents_are_limited() {
+    let options = Options {
+        max_tree_depth: Some(400),
+        ..Options::default()
+    };
+    let wide = format!(
+        "<select>{}<option>{}",
+        "<selectedcontent></selectedcontent>".repeat(1000),
+        "x".repeat(100_000)
+    );
+    assert_eq!(
+        parse_document(wide.as_bytes(), &options).err(),
+        Some(LimitError::TooManyClones)
+    );
+}

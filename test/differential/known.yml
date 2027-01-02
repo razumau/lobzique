@@ -20,9 +20,8 @@
 - match: \Awpt-parsing/tree-construction/webkit02\.dat#(45|46|47|48)\z
   reason: >-
     Customizable <select> as above. The standard also copies the selected
-    option into <selectedcontent>; html5ever leaves that to a TreeSink hook
-    lobzique doesn't implement, so <selectedcontent> stays empty, unlike in
-    browsers.
+    option into <selectedcontent>, and so does lobzique. gumbo drops the
+    <button> and <selectedcontent>.
 - match: \Awpt-parsing/tree-construction/tests_innerHTML_1\.dat#76\z
   reason: >-
     html5ever keeps <input> when parsing a fragment in a select context; the
