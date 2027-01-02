@@ -1,6 +1,7 @@
 ## [Unreleased]
 
 - On the facade, `gem "nokogiri"` works after the facade is loaded, so the XML part of representable loads (#33).
+- In an HTML document, an element put in the XHTML namespace by `add_namespace_definition`, `namespace=` or a copy from an XML document shows it in `namespace`, as on Nokogiri. Before, `namespace` was `nil`, and sanitize could keep an element that it removes on Nokogiri (#31).
 - The facade has `Nokogiri::Gumbo`, with `DEFAULT_MAX_TREE_DEPTH` and the other limits (#32).
 - `XML::Schema` loads only the first schema that is imported for a namespace, and the main one for its own, as Nokogiri does. A later import is a warning. Before, two copies of a schema made it raise (#30).
 

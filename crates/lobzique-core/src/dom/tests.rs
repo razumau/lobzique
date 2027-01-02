@@ -1171,6 +1171,24 @@ fn a_default_foreign_namespace_has_no_prefix_in_an_html_document() {
 }
 
 #[test]
+fn an_html_element_shows_the_html_namespace_only_if_it_was_put_there() {
+    const XHTML: &str = "http://www.w3.org/1999/xhtml";
+    let mut doc = html();
+    let element = doc.create_element_named("p");
+    assert_eq!(shown(&doc, element), None);
+    doc.add_namespace_definition(element, None, XHTML);
+    assert_eq!(shown(&doc, element), Some((None, XHTML)));
+    let copy = doc.copy(element, CopyDepth::Deep).unwrap();
+    assert_eq!(shown(&doc, copy), Some((None, XHTML)));
+
+    doc.set_namespace(element, Some(definition(Some("h"), XHTML)));
+    assert_eq!(shown(&doc, element), Some((Some("h"), XHTML)));
+    doc.set_namespace(element, None);
+    assert_eq!(shown(&doc, element), None);
+    doc.check_invariants().unwrap();
+}
+
+#[test]
 fn an_undeclared_default_namespace_is_not_inherited_over() {
     let mut doc = Document::new(DocumentKind::Xml);
     let root = doc.create_element_named("a");
